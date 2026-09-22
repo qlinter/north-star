@@ -1,0 +1,45 @@
+{
+  "name": "northstar",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=24.14.0 <25"
+  },
+  "scripts": {
+    "dev": "next dev --hostname 127.0.0.1 --port 3000",
+    "build": "next build",
+    "start": "next start --hostname 127.0.0.1 --port 3000",
+    "lint": "eslint src tests scripts/check.mjs scripts/smoke.mjs scripts/launcher*.mjs scripts/data-worker.mjs scripts/verify-live.mjs --max-warnings 0",
+    "typecheck": "next typegen && tsc --noEmit",
+    "test": "node --conditions=react-server --test tests/*.test.mjs scripts/feasibility/deepseek.test.mjs",
+    "check": "node scripts/check.mjs",
+    "smoke": "node scripts/smoke.mjs",
+    "test:ui": "node scripts/verify-live.mjs",
+    "data:sync": "node --use-env-proxy --env-file-if-exists=.env.local --conditions=react-server scripts/data-worker.mjs --once",
+    "data:worker": "node --use-env-proxy --env-file-if-exists=.env.local --conditions=react-server scripts/data-worker.mjs",
+    "format": "prettier --write src tests scripts/check.mjs scripts/smoke.mjs scripts/launcher*.mjs scripts/data-worker.mjs scripts/verify-live.mjs *.mjs *.json",
+    "format:check": "prettier --check src tests scripts/check.mjs scripts/smoke.mjs scripts/launcher*.mjs scripts/data-worker.mjs scripts/verify-live.mjs *.mjs *.json",
+    "launch": "node scripts/launcher.mjs start",
+    "stop": "node scripts/launcher.mjs stop",
+    "status": "node scripts/launcher.mjs status"
+  },
+  "dependencies": {
+    "better-sqlite3": "13.0.3",
+    "drizzle-orm": "0.45.2",
+    "next": "16.3.5",
+    "react": "19.3.0",
+    "react-dom": "19.3.0",
+    "server-only": "0.0.1",
+    "zod": "4.6.5"
+  },
+  "devDependencies": {
+    "@types/better-sqlite3": "9.6.0",
+    "@types/node": "24.13.6",
+    "@types/react": "19.3.0",
+    "eslint": "9.39.5",
+    "eslint-config-next": "16.3.5",
+    "prettier": "3.9.8",
+    "typescript": "6.0.3"
+  }
+}

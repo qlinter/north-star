@@ -1,0 +1,323 @@
+import 'server-only';
+import Database from 'better-sqlite3';
+import { mkdirSync } from 'node:fs';
+import path from 'node:path';
+import { createHash, randomUUID } from 'node:crypto';
+import { feedBindings, jobs, sources } from '../../config/feeds.ts';
+import {
+  Reading,
+  type ReadingValue,
+  type Dashboard,
+  type FeedJob,
+} from '../../shared/dashboard.ts';
+import { readServerConfig } from '../config.ts';
+import { backupDatabase, migrateResearch } from './research-schema.ts';
+
+export function migrate(db: Database.Database) {
+  db.pragma('foreign_keys = ON');
+  db.pragma('busy_timeout = 5000');
+  db.pragma('journal_mode = WAL');
+  const version = db.pragma('user_version', { simple: true }) as number;
+  if (version > 2) throw new Error('Unsupported database version');
+  if (version === 1) backupDatabase(db);
+  db.transaction(() => {
+    db.exec(`
+      CREATE TABLE IF NOT EXISTS feed_meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);
+      CREATE TABLE IF NOT EXISTS feed_sources (id TEXT PRIMARY KEY, definition TEXT NOT NULL);
+      CREATE TABLE IF NOT EXISTS feed_bindings (id TEXT PRIMARY KEY, source TEXT NOT NULL REFERENCES feed_sources(id), definition TEXT NOT NULL);
+      CREATE TABLE IF NOT EXISTS feed_jobs (
+        id TEXT PRIMARY KEY, source TEXT NOT NULL REFERENCES feed_sources(id), state TEXT NOT NULL DEFAULT 'queued',
+        next_run TEXT NOT NULL, last_attempt TEXT, last_success TEXT, error TEXT, failures INTEGER NOT NULL DEFAULT 0,
+        owner TEXT, lease_until TEXT
+      );
+      CREATE TABLE IF NOT EXISTS feed_observations (
+        id TEXT PRIMARY KEY, binding_id TEXT NOT NULL REFERENCES feed_bindings(id), value TEXT NOT NULL,
+        observed_at TEXT NOT NULL, source_published_at TEXT, period_start TEXT, period_end TEXT,
+        fetched_at TEXT NOT NULL, available_at TEXT NOT NULL, revision INTEGER NOT NULL,
+        supersedes_id TEXT REFERENCES feed_observations(id), response_sha256 TEXT NOT NULL,
+        adapter_version TEXT NOT NULL, UNIQUE(binding_id, observed_at, revision)
+      );
+      CREATE INDEX IF NOT EXISTS feed_observation_lookup ON feed_observations(binding_id, observed_at DESC, revision DESC);
+      CREATE TABLE IF NOT EXISTS feed_runs (
+        id TEXT PRIMARY KEY, job_id TEXT NOT NULL REFERENCES feed_jobs(id), started_at TEXT NOT NULL,
+        finished_at TEXT NOT NULL, state TEXT NOT NULL, error TEXT, response_sha256 TEXT, count INTEGER NOT NULL
+      );
+      CREATE TABLE IF NOT EXISTS feed_refresh_requests (id TEXT PRIMARY KEY, created_at TEXT NOT NULL);
+      CREATE TABLE IF NOT EXISTS feed_snapshots (id TEXT PRIMARY KEY, created_at TEXT NOT NULL, content TEXT NOT NULL);
+      PRAGMA user_version = 2;
+    `);
+    migrateResearch(db);
+    for (const source of sources)
+      db.prepare('INSERT OR IGNORE INTO feed_sources VALUES (?, ?)').run(
+        source.id,
+        JSON.stringify(source),
+      );
+    for (const binding of feedBindings) {
+      const existing = db
+        .prepare('SELECT definition FROM feed_bindings WHERE id = ?')
+        .get(binding.id) as { definition: string } | undefined;
+      // Display labels and public links can be repaired without changing metric semantics.
+      const prior = existing
+        ? { ...JSON.parse(existing.definition), label: binding.label, url: binding.url }
+        : null;
+      if (prior && JSON.stringify(prior) !== JSON.stringify(binding))
+        throw new Error('Binding changed without a version increment');
+      db.prepare(
+        'INSERT INTO feed_bindings VALUES (?, ?, ?) ON CONFLICT(id) DO UPDATE SET definition=excluded.definition WHERE definition<>excluded.definition',
+      ).run(binding.id, binding.source, JSON.stringify(binding));
+    }
+    for (const job of jobs)
+      db.prepare('INSERT OR IGNORE INTO feed_jobs (id, source, next_run) VALUES (?, ?, ?)').run(
+        job.id,
+        job.source,
+        new Date(0).toISOString(),
+      );
+    db.prepare('INSERT OR IGNORE INTO feed_meta VALUES (?, ?)').run('csrf', randomUUID());
+  }).immediate();
+}
+export function openFeedDatabase() {
+  const config = readServerConfig();
+  if (!config.ok) throw new Error('Invalid local configuration');
+  mkdirSync(config.dataDirectory, { recursive: true });
+  const db = new Database(path.join(config.dataDirectory, 'northstar.sqlite'));
+  try {
+    migrate(db);
+    return db;
+  } catch (error) {
+    db.close();
+    throw error;
+  }
+}
+export function withFeedDatabase<T>(run: (db: Database.Database) => T): T {
+  const db = openFeedDatabase();
+  try {
+    return run(db);
+  } finally {
+    db.close();
+  }
+}
+export function csrfToken(db: Database.Database): string {
+  return (db.prepare("SELECT value FROM feed_meta WHERE key = 'csrf'").get() as { value: string })
+    .value;
+}
+export function heartbeat(db: Database.Database, now = new Date().toISOString()) {
+  db.prepare(
+    "INSERT INTO feed_meta VALUES ('worker_heartbeat', ?) ON CONFLICT(key) DO UPDATE SET value=excluded.value",
+  ).run(now);
+}
+export function claim(db: Database.Database, owner: string, now: string) {
+  return db
+    .transaction(() => {
+      const row = db
+        .prepare(
+          `SELECT id FROM feed_jobs j WHERE next_run <= ? AND (owner IS NULL OR lease_until <= ?)
+           AND NOT EXISTS (SELECT 1 FROM feed_jobs other WHERE other.source=j.source AND other.owner IS NOT NULL AND other.lease_until>?)
+           AND NOT EXISTS (SELECT 1 FROM feed_meta m WHERE m.key='source_after:'||j.source AND m.value>?)
+           ORDER BY next_run, CASE id WHEN 'cmc-quotes' THEN 0 WHEN 'cg-quotes' THEN 9 ELSE 1 END, id LIMIT 1`,
+        )
+        .get(now, now, now, now) as { id: string } | undefined;
+      if (!row) return null;
+      const lease = new Date(Date.parse(now) + 60000).toISOString();
+      db.prepare(
+        "UPDATE feed_jobs SET owner=?, lease_until=?, state='running', last_attempt=? WHERE id=?",
+      ).run(owner, lease, now, row.id);
+      return jobs.find((job) => job.id === row.id)!;
+    })
+    .immediate();
+}
+export type RunResult = {
+  readings: ReadingValue[];
+  hash: string | null;
+  state: 'succeeded' | 'partial' | 'failed' | 'blocked' | 'standby';
+  error: string | null;
+  source_backoff_seconds?: number;
+};
+export function finish(
+  db: Database.Database,
+  jobId: string,
+  owner: string,
+  result: RunResult,
+  started: string,
+  finished: string,
+) {
+  return db
+    .transaction(() => {
+      const job = db.prepare('SELECT * FROM feed_jobs WHERE id=?').get(jobId) as {
+        owner: string;
+        lease_until: string;
+        failures: number;
+      };
+      if (job.owner !== owner || job.lease_until <= finished) return false;
+      const checked = result.readings.map((value) => Reading.parse(value));
+      const allowed = new Set(
+        feedBindings.filter((binding) => binding.job === jobId).map((binding) => binding.id),
+      );
+      const seen = new Set<string>();
+      for (const row of checked) {
+        if (!allowed.has(row.binding_id) || seen.has(row.binding_id))
+          throw new Error('Invalid or duplicate binding');
+        seen.add(row.binding_id);
+        if (
+          Date.parse(row.observed_at) > Date.parse(finished) + 60000 ||
+          (row.period_end && row.period_end > finished)
+        )
+          throw new Error('Future observation');
+        const old = db
+          .prepare(
+            'SELECT * FROM feed_observations WHERE binding_id=? AND observed_at=? ORDER BY revision DESC LIMIT 1',
+          )
+          .get(row.binding_id, row.observed_at) as
+          | {
+              id: string;
+              value: string;
+              revision: number;
+              period_start: string | null;
+              period_end: string | null;
+            }
+          | undefined;
+        if (
+          old?.value === row.value &&
+          old.period_start === row.period_start &&
+          old.period_end === row.period_end
+        )
+          continue;
+        db.prepare(
+          `INSERT INTO feed_observations VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        ).run(
+          randomUUID(),
+          row.binding_id,
+          row.value,
+          row.observed_at,
+          row.source_published_at,
+          row.period_start,
+          row.period_end,
+          finished,
+          finished,
+          (old?.revision ?? 0) + 1,
+          old?.id ?? null,
+          result.hash ?? '',
+          'feed-v1',
+        );
+      }
+      const failures = result.state === 'failed' ? job.failures + 1 : 0;
+      const interval = jobs.find((spec) => spec.id === jobId)!.seconds;
+      const wait =
+        result.state === 'blocked' ? 3600 : Math.min(interval * 2 ** Math.min(failures, 6), 21600);
+      if (result.source_backoff_seconds) {
+        const source = jobs.find((spec) => spec.id === jobId)!.source;
+        const sourceAfter = new Date(
+          Date.parse(finished) + result.source_backoff_seconds * 1000,
+        ).toISOString();
+        db.prepare(
+          'INSERT INTO feed_meta VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value=max(value, excluded.value)',
+        ).run(`source_after:${source}`, sourceAfter);
+        db.prepare('UPDATE feed_jobs SET next_run=max(next_run, ?) WHERE source=?').run(
+          sourceAfter,
+          source,
+        );
+      }
+      db.prepare(
+        `UPDATE feed_jobs SET state=?, next_run=?, error=?, failures=?, owner=NULL, lease_until=NULL,
+      last_success=CASE WHEN ? THEN ? ELSE last_success END WHERE id=?`,
+      ).run(
+        result.state,
+        new Date(
+          Date.parse(finished) + Math.max(wait, result.source_backoff_seconds ?? 0) * 1000,
+        ).toISOString(),
+        result.error,
+        failures,
+        Number(checked.length > 0),
+        finished,
+        jobId,
+      );
+      db.prepare('INSERT INTO feed_runs VALUES (?, ?, ?, ?, ?, ?, ?, ?)').run(
+        randomUUID(),
+        jobId,
+        started,
+        finished,
+        result.state,
+        result.error,
+        result.hash,
+        checked.length,
+      );
+      return true;
+    })
+    .immediate();
+}
+export function requestRefresh(db: Database.Database, id: string, now: string) {
+  // Due times and backoff are persistent. Repeated clicks cannot bypass source quotas.
+  return (
+    db.prepare('INSERT OR IGNORE INTO feed_refresh_requests VALUES (?, ?)').run(id, now).changes > 0
+  );
+}
+export function dashboard(db: Database.Database, now = new Date().toISOString()): Dashboard {
+  return db.transaction(() => {
+    const state = db
+      .prepare(
+        'SELECT id, source, state, last_attempt, last_success, next_run, error FROM feed_jobs ORDER BY id',
+      )
+      .all() as FeedJob[];
+    const lastBeat = db
+      .prepare("SELECT value FROM feed_meta WHERE key='worker_heartbeat'")
+      .get() as { value: string } | undefined;
+    const read = db.prepare(
+      'SELECT * FROM feed_observations WHERE binding_id=? AND available_at<=? ORDER BY observed_at DESC, revision DESC LIMIT 1',
+    );
+    const values = feedBindings.map((binding) => {
+      const row = read.get(binding.id, now) as
+        | {
+            id: string;
+            value: string;
+            observed_at: string;
+            source_published_at: string | null;
+            fetched_at: string;
+            period_start: string | null;
+            period_end: string | null;
+            revision: number;
+          }
+        | undefined;
+      const job = state.find((job) => job.id === binding.job)!;
+      return {
+        ...binding,
+        observation_id: row?.id ?? null,
+        value: row?.value ?? null,
+        observed_at: row?.observed_at ?? null,
+        source_published_at: row?.source_published_at ?? null,
+        fetched_at: row?.fetched_at ?? null,
+        period_start: row?.period_start ?? null,
+        period_end: row?.period_end ?? null,
+        revision: row?.revision ?? null,
+        stale: Boolean(
+          row &&
+          Date.parse(now) -
+            Date.parse(row.period_end ?? row.source_published_at ?? row.observed_at) >
+            binding.maxAgeSeconds * 1000,
+        ),
+        issue:
+          job.error ??
+          (job.last_attempt && row && row.fetched_at < job.last_attempt && job.state === 'partial'
+            ? '本轮未取得该指标'
+            : null),
+      };
+    });
+    const count = db
+      .prepare('SELECT count(*) AS count FROM feed_observations WHERE available_at<=?')
+      .get(now) as {
+      count: number;
+    };
+    return {
+      as_of: now,
+      values,
+      jobs: state,
+      observation_count: count.count,
+      worker_online: Boolean(lastBeat && Date.parse(now) - Date.parse(lastBeat.value) < 45000),
+      refresh_seconds: 300,
+    };
+  })();
+}
+export function saveSnapshot(db: Database.Database, data: Dashboard) {
+  const content = JSON.stringify(data);
+  const id = createHash('sha256').update(content).digest('hex');
+  db.prepare('INSERT OR IGNORE INTO feed_snapshots VALUES (?, ?, ?)').run(id, data.as_of, content);
+  return id;
+}

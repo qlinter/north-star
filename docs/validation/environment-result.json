@@ -1,0 +1,45 @@
+{
+  "tested_at": "2026-09-21T06:55:27.872Z",
+  "node": "v24.14.0",
+  "platform": "win32",
+  "arch": "x64",
+  "os_release": "10.0.26200",
+  "sqlite": "3.53.4",
+  "better_sqlite3": "13.0.3",
+  "test_scope": "Synthetic data; feasibility primitives only, not production application acceptance",
+  "output": ".local/feasibility/sqlite/2026-09-21T06-55-27.630Z",
+  "checks": [
+    {
+      "name": "WAL and foreign keys",
+      "passed": true
+    },
+    {
+      "name": "Drizzle migration and repeat migration",
+      "passed": true
+    },
+    {
+      "name": "Exact decimal text, idempotence, revision and pinned reference",
+      "passed": true
+    },
+    {
+      "name": "Foreign key rejects broken research reference",
+      "passed": true
+    },
+    {
+      "name": "Concurrent WAL reader and bounded writer contention",
+      "passed": true
+    },
+    {
+      "name": "Online consistent backup while WAL connection is open",
+      "passed": true
+    },
+    {
+      "name": "Failed migration rolls back schema and data",
+      "passed": true
+    },
+    {
+      "name": "Restored database integrity, versions, and research references",
+      "passed": true
+    }
+  ]
+}

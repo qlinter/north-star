@@ -1,0 +1,994 @@
+{
+  "verified_at": "2026-09-21T07:06:50.183Z",
+  "scope": "One-session source feasibility; not continuous availability or production acceptance",
+  "requests": [
+    {
+      "id": "cg-markets",
+      "url": "https://api.coingecko.com/api/v3/coins/markets?vs_currency=usd&ids=bitcoin,ethereum,binancecoin,solana,hyperliquid&sparkline=false",
+      "method": "GET",
+      "fetched_at": "2026-09-21T06:51:16.483Z",
+      "ok": false,
+      "error": {
+        "name": "TypeError",
+        "code": "UND_ERR_CONNECT_TIMEOUT"
+      },
+      "elapsed_ms": 10746
+    },
+    {
+      "id": "cg-global",
+      "url": "https://api.coingecko.com/api/v3/global",
+      "method": "GET",
+      "fetched_at": "2026-09-21T06:51:29.733Z",
+      "ok": false,
+      "error": {
+        "name": "TypeError",
+        "code": "UND_ERR_CONNECT_TIMEOUT"
+      },
+      "elapsed_ms": 10687
+    },
+    {
+      "id": "cg-history-bitcoin",
+      "url": "https://api.coingecko.com/api/v3/coins/bitcoin/market_chart?vs_currency=usd&days=365&interval=daily",
+      "method": "GET",
+      "fetched_at": "2026-09-21T06:51:42.925Z",
+      "ok": false,
+      "error": {
+        "name": "TypeError",
+        "code": "UND_ERR_CONNECT_TIMEOUT"
+      },
+      "elapsed_ms": 10711
+    },
+    {
+      "id": "cg-history-ethereum",
+      "url": "https://api.coingecko.com/api/v3/coins/ethereum/market_chart?vs_currency=usd&days=365&interval=daily",
+      "method": "GET",
+      "fetched_at": "2026-09-21T06:51:56.142Z",
+      "ok": false,
+      "error": {
+        "name": "TypeError",
+        "code": "ECONNREFUSED"
+      },
+      "elapsed_ms": 2104
+    },
+    {
+      "id": "cg-history-binancecoin",
+      "url": "https://api.coingecko.com/api/v3/coins/binancecoin/market_chart?vs_currency=usd&days=365&interval=daily",
+      "method": "GET",
+      "fetched_at": "2026-09-21T06:52:00.750Z",
+      "ok": false,
+      "error": {
+        "name": "TypeError",
+        "code": "UND_ERR_CONNECT_TIMEOUT"
+      },
+      "elapsed_ms": 10650
+    },
+    {
+      "id": "cg-history-solana",
+      "url": "https://api.coingecko.com/api/v3/coins/solana/market_chart?vs_currency=usd&days=365&interval=daily",
+      "method": "GET",
+      "fetched_at": "2026-09-21T06:52:13.903Z",
+      "ok": false,
+      "error": {
+        "name": "TypeError",
+        "code": "UND_ERR_CONNECT_TIMEOUT"
+      },
+      "elapsed_ms": 10686
+    },
+    {
+      "id": "cg-markets",
+      "url": "https://api.coingecko.com/api/v3/coins/markets?vs_currency=usd&ids=bitcoin,ethereum,binancecoin,solana,hyperliquid&sparkline=false",
+      "method": "GET",
+      "fetched_at": "2026-09-21T06:52:47.190Z",
+      "http_status": 200,
+      "ok": true,
+      "server_date": "Mon, 21 Sep 2026 06:52:41 GMT",
+      "content_type": "application/json; charset=utf-8",
+      "sha256": "9b6c6902acf105256e80f4fbbb10c5f267faa802e1f7085da477d60328a9e32f",
+      "bytes": 3910,
+      "raw_path": ".local/feasibility/sources/2026-09-21T06-52-47.188Z/cg-markets.json",
+      "elapsed_ms": 1247
+    },
+    {
+      "id": "cg-global",
+      "url": "https://api.coingecko.com/api/v3/global",
+      "method": "GET",
+      "fetched_at": "2026-09-21T06:52:50.940Z",
+      "http_status": 200,
+      "ok": true,
+      "server_date": "Mon, 21 Sep 2026 06:52:44 GMT",
+      "content_type": "application/json; charset=utf-8",
+      "sha256": "29826b623bbc1ff83347f4a576bd409567914fc11c4b3d89dd661a68f764b96c",
+      "bytes": 3675,
+      "raw_path": ".local/feasibility/sources/2026-09-21T06-52-47.188Z/cg-global.json",
+      "elapsed_ms": 631
+    },
+    {
+      "id": "cg-history-bitcoin",
+      "url": "https://api.coingecko.com/api/v3/coins/bitcoin/market_chart?vs_currency=usd&days=365&interval=daily",
+      "method": "GET",
+      "fetched_at": "2026-09-21T06:52:54.084Z",
+      "http_status": 200,
+      "ok": true,
+      "server_date": "Mon, 21 Sep 2026 06:52:49 GMT",
+      "content_type": "application/json; charset=utf-8",
+      "sha256": "abe8bf827bd07de4eead7fe607633882c36d35999d421bc90bc5196cc71920c8",
+      "bytes": 37754,
+      "raw_path": ".local/feasibility/sources/2026-09-21T06-52-47.188Z/cg-history-bitcoin.json",
+      "elapsed_ms": 2925
+    },
+    {
+      "id": "cg-history-ethereum",
+      "url": "https://api.coingecko.com/api/v3/coins/ethereum/market_chart?vs_currency=usd&days=365&interval=daily",
+      "method": "GET",
+      "fetched_at": "2026-09-21T06:52:59.521Z",
+      "http_status": 200,
+      "ok": true,
+      "server_date": "Mon, 21 Sep 2026 06:52:52 GMT",
+      "content_type": "application/json; charset=utf-8",
+      "sha256": "d8635b2f4d2008519e27678ed5a756a0e5df19002324d63ff71963f77244c2ed",
+      "bytes": 37917,
+      "raw_path": ".local/feasibility/sources/2026-09-21T06-52-47.188Z/cg-history-ethereum.json",
+      "elapsed_ms": 444
+    },
+    {
+      "id": "cg-history-binancecoin",
+      "url": "https://api.coingecko.com/api/v3/coins/binancecoin/market_chart?vs_currency=usd&days=365&interval=daily",
+      "method": "GET",
+      "fetched_at": "2026-09-21T06:53:02.479Z",
+      "http_status": 200,
+      "ok": true,
+      "server_date": "Mon, 21 Sep 2026 06:52:55 GMT",
+      "content_type": "application/json; charset=utf-8",
+      "sha256": "2443659d53c7d3ff02b899474cb372d931cffc8eabe63156d77d0946de8832b7",
+      "bytes": 37561,
+      "raw_path": ".local/feasibility/sources/2026-09-21T06-52-47.188Z/cg-history-binancecoin.json",
+      "elapsed_ms": 521
+    },
+    {
+      "id": "cg-history-solana",
+      "url": "https://api.coingecko.com/api/v3/coins/solana/market_chart?vs_currency=usd&days=365&interval=daily",
+      "method": "GET",
+      "fetched_at": "2026-09-21T06:53:05.505Z",
+      "http_status": 429,
+      "ok": false,
+      "server_date": "Mon, 21 Sep 2026 06:52:58 GMT",
+      "content_type": "application/json",
+      "sha256": "6529e19eb4c125e9bf94e997ea53c292ea8f4d6d0a8f8c25fb400947c088da2e",
+      "bytes": 187,
+      "raw_path": ".local/feasibility/sources/2026-09-21T06-52-47.188Z/cg-history-solana.json",
+      "elapsed_ms": 101
+    },
+    {
+      "id": "cg-history-hyperliquid",
+      "url": "https://api.coingecko.com/api/v3/coins/hyperliquid/market_chart?vs_currency=usd&days=365&interval=daily",
+      "method": "GET",
+      "fetched_at": "2026-09-21T06:53:08.108Z",
+      "http_status": 429,
+      "ok": false,
+      "server_date": "Mon, 21 Sep 2026 06:53:01 GMT",
+      "content_type": "application/json",
+      "sha256": "6529e19eb4c125e9bf94e997ea53c292ea8f4d6d0a8f8c25fb400947c088da2e",
+      "bytes": 187,
+      "raw_path": ".local/feasibility/sources/2026-09-21T06-52-47.188Z/cg-history-hyperliquid.json",
+      "elapsed_ms": 101
+    },
+    {
+      "id": "llama-stablecoins-Ethereum",
+      "url": "https://api.llama.fi/stablecoincharts/Ethereum",
+      "method": "GET",
+      "fetched_at": "2026-09-21T06:53:10.710Z",
+      "http_status": 404,
+      "ok": false,
+      "server_date": "Mon, 21 Sep 2026 06:53:05 GMT",
+      "content_type": null,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0,
+      "raw_path": ".local/feasibility/sources/2026-09-21T06-52-47.188Z/llama-stablecoins-Ethereum.json",
+      "parse_status": "not-json",
+      "elapsed_ms": 1739
+    },
+    {
+      "id": "llama-stablecoins-BSC",
+      "url": "https://api.llama.fi/stablecoincharts/BSC",
+      "method": "GET",
+      "fetched_at": "2026-09-21T06:53:13.159Z",
+      "http_status": 404,
+      "ok": false,
+      "server_date": "Mon, 21 Sep 2026 06:53:06 GMT",
+      "content_type": null,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0,
+      "raw_path": ".local/feasibility/sources/2026-09-21T06-52-47.188Z/llama-stablecoins-BSC.json",
+      "parse_status": "not-json",
+      "elapsed_ms": 941
+    },
+    {
+      "id": "llama-stablecoins-Solana",
+      "url": "https://api.llama.fi/stablecoincharts/Solana",
+      "method": "GET",
+      "fetched_at": "2026-09-21T06:53:14.815Z",
+      "http_status": 404,
+      "ok": false,
+      "server_date": "Mon, 21 Sep 2026 06:53:12 GMT",
+      "content_type": null,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0,
+      "raw_path": ".local/feasibility/sources/2026-09-21T06-52-47.188Z/llama-stablecoins-Solana.json",
+      "parse_status": "not-json",
+      "elapsed_ms": 4526
+    },
+    {
+      "id": "llama-dex-BSC",
+      "url": "https://api.llama.fi/overview/dexs/BSC?excludeTotalDataChart=false&excludeTotalDataChartBreakdown=true",
+      "method": "GET",
+      "fetched_at": "2026-09-21T06:53:20.056Z",
+      "http_status": 200,
+      "ok": true,
+      "server_date": "Mon, 21 Sep 2026 06:53:12 GMT",
+      "content_type": "application/json",
+      "sha256": "e03c53010013711c69e8796313f63cf26b120fede72263613d61e6d305f83d84",
+      "bytes": 271691,
+      "raw_path": ".local/feasibility/sources/2026-09-21T06-52-47.188Z/llama-dex-BSC.json",
+      "elapsed_ms": 300
+    },
+    {
+      "id": "llama-dex-Solana",
+      "url": "https://api.llama.fi/overview/dexs/Solana?excludeTotalDataChart=false&excludeTotalDataChartBreakdown=true",
+      "method": "GET",
+      "fetched_at": "2026-09-21T06:53:21.071Z",
+      "http_status": 200,
+      "ok": true,
+      "server_date": "Mon, 21 Sep 2026 06:53:13 GMT",
+      "content_type": "application/json",
+      "sha256": "afd7a9efd5371cad4adbf09e42f767d197020bcad1df6d50f1729596f5e53475",
+      "bytes": 196824,
+      "raw_path": ".local/feasibility/sources/2026-09-21T06-52-47.188Z/llama-dex-Solana.json",
+      "elapsed_ms": 209
+    },
+    {
+      "id": "llama-fees-ethereum",
+      "url": "https://api.llama.fi/summary/fees/ethereum?dataType=dailyFees",
+      "method": "GET",
+      "fetched_at": "2026-09-21T06:53:21.987Z",
+      "http_status": 200,
+      "ok": true,
+      "server_date": "Mon, 21 Sep 2026 06:53:15 GMT",
+      "content_type": "application/json",
+      "sha256": "3fc2b9064463ee0d0f316eb98cd40ee5b5f884cae4997efb5503ec9ce6432404",
+      "bytes": 270162,
+      "raw_path": ".local/feasibility/sources/2026-09-21T06-52-47.188Z/llama-fees-ethereum.json",
+      "elapsed_ms": 1454
+    },
+    {
+      "id": "llama-fees-bsc",
+      "url": "https://api.llama.fi/summary/fees/bsc?dataType=dailyFees",
+      "method": "GET",
+      "fetched_at": "2026-09-21T06:53:24.150Z",
+      "http_status": 200,
+      "ok": true,
+      "server_date": "Mon, 21 Sep 2026 06:53:17 GMT",
+      "content_type": "application/json",
+      "sha256": "25369e30f8c5a636be1116e23f26091f5b00660b7ff4d6733e2d5a73c17cdb84",
+      "bytes": 126126,
+      "raw_path": ".local/feasibility/sources/2026-09-21T06-52-47.188Z/llama-fees-bsc.json",
+      "elapsed_ms": 1606
+    },
+    {
+      "id": "llama-fees-solana",
+      "url": "https://api.llama.fi/summary/fees/solana?dataType=dailyFees",
+      "method": "GET",
+      "fetched_at": "2026-09-21T06:53:26.465Z",
+      "http_status": 200,
+      "ok": true,
+      "server_date": "Mon, 21 Sep 2026 06:53:20 GMT",
+      "content_type": "application/json",
+      "sha256": "4860b819ff06de9b6e1ad8117e1ad1fa3110c3eb36d3dddfe1217b1345453e0e",
+      "bytes": 129674,
+      "raw_path": ".local/feasibility/sources/2026-09-21T06-52-47.188Z/llama-fees-solana.json",
+      "elapsed_ms": 1570
+    },
+    {
+      "id": "llama-fees-hyperliquid",
+      "url": "https://api.llama.fi/summary/fees/hyperliquid?dataType=dailyFees",
+      "method": "GET",
+      "fetched_at": "2026-09-21T06:53:28.740Z",
+      "http_status": 200,
+      "ok": true,
+      "server_date": "Mon, 21 Sep 2026 06:53:21 GMT",
+      "content_type": "application/json",
+      "sha256": "57a22c2c8de545932fdb151850192ad49ee6900b7060acc26d30a1642db3a37b",
+      "bytes": 96302,
+      "raw_path": ".local/feasibility/sources/2026-09-21T06-52-47.188Z/llama-fees-hyperliquid.json",
+      "elapsed_ms": 507
+    },
+    {
+      "id": "cm-btc-cost",
+      "url": "https://community-api.coinmetrics.io/v4/timeseries/asset-metrics?assets=btc&metrics=CapRealUSD,CapMVRVCur,CapMrktCurUSD&frequency=1d&page_size=40&limit_per_asset=40&sort=time_desc",
+      "method": "GET",
+      "fetched_at": "2026-09-21T06:53:29.952Z",
+      "http_status": 400,
+      "ok": false,
+      "server_date": "Mon, 21 Sep 2026 06:53:24 GMT",
+      "content_type": "application/json",
+      "sha256": "b8d401882a25c1e07d807a73efc4a41aa75978024ac3f2664e6e9ed6899b1637",
+      "bytes": 152,
+      "raw_path": ".local/feasibility/sources/2026-09-21T06-52-47.188Z/cm-btc-cost.json",
+      "elapsed_ms": 1321
+    },
+    {
+      "id": "cm-btc-catalog",
+      "url": "https://community-api.coinmetrics.io/v4/catalog/asset-metrics?assets=btc",
+      "method": "GET",
+      "fetched_at": "2026-09-21T06:53:31.982Z",
+      "http_status": 400,
+      "ok": false,
+      "server_date": "Mon, 21 Sep 2026 06:53:25 GMT",
+      "content_type": "application/json",
+      "sha256": "a998ec7dd303e9e59021c829b8b8039a325182e0f5a9e98cc8740ff71bc3bb50",
+      "bytes": 86,
+      "raw_path": ".local/feasibility/sources/2026-09-21T06-52-47.188Z/cm-btc-catalog.json",
+      "elapsed_ms": 359
+    },
+    {
+      "id": "sol-supply",
+      "url": "https://api.mainnet-beta.solana.com",
+      "method": "POST",
+      "request_body": {
+        "jsonrpc": "2.0",
+        "id": 1,
+        "method": "getSupply",
+        "params": [
+          {
+            "commitment": "finalized",
+            "excludeNonCirculatingAccountsList": true
+          }
+        ]
+      },
+      "fetched_at": "2026-09-21T06:53:33.052Z",
+      "http_status": 200,
+      "ok": true,
+      "server_date": "Mon, 21 Sep 2026 06:53:31 GMT",
+      "content_type": "application/json; charset=utf-8",
+      "sha256": "8651dfe934f75a14e2130907021982da4d2fd04594bb7dfc14f0b56354d0ca44",
+      "bytes": 224,
+      "raw_path": ".local/feasibility/sources/2026-09-21T06-52-47.188Z/sol-supply.json",
+      "elapsed_ms": 5552
+    },
+    {
+      "id": "hl-context",
+      "url": "https://api.hyperliquid.xyz/info",
+      "method": "POST",
+      "request_body": {
+        "type": "metaAndAssetCtxs"
+      },
+      "fetched_at": "2026-09-21T06:53:39.316Z",
+      "http_status": 200,
+      "ok": true,
+      "server_date": "Mon, 21 Sep 2026 06:53:32 GMT",
+      "content_type": "application/json",
+      "sha256": "fa02a63379934fea3b070028f510ddec79c8ac3863217aea9c34c46540b6f055",
+      "bytes": 72416,
+      "raw_path": ".local/feasibility/sources/2026-09-21T06-52-47.188Z/hl-context.json",
+      "elapsed_ms": 697
+    },
+    {
+      "id": "cg-history-solana",
+      "url": "https://api.coingecko.com/api/v3/coins/solana/market_chart?vs_currency=usd&days=365&interval=daily",
+      "method": "GET",
+      "fetched_at": "2026-09-21T06:56:43.393Z",
+      "http_status": 200,
+      "ok": true,
+      "server_date": "Mon, 21 Sep 2026 06:56:39 GMT",
+      "content_type": "application/json; charset=utf-8",
+      "sha256": "f619999948ebf2d8405062d8c8a4785c81fff640d882ea6c1b2483f52ea31d91",
+      "bytes": 37646,
+      "raw_path": ".local/feasibility/sources/2026-09-21T06-56-43.391Z/cg-history-solana.json",
+      "elapsed_ms": 3395
+    },
+    {
+      "id": "cg-history-hyperliquid",
+      "url": "https://api.coingecko.com/api/v3/coins/hyperliquid/market_chart?vs_currency=usd&days=365&interval=daily",
+      "method": "GET",
+      "fetched_at": "2026-09-21T06:57:01.802Z",
+      "http_status": 200,
+      "ok": true,
+      "server_date": "Mon, 21 Sep 2026 06:56:58 GMT",
+      "content_type": "application/json; charset=utf-8",
+      "sha256": "ecb897d2f896993531f3e25c29122bfb5e91509ea78f4b1e2f9c04d83c22ac8a",
+      "bytes": 37720,
+      "raw_path": ".local/feasibility/sources/2026-09-21T06-56-43.391Z/cg-history-hyperliquid.json",
+      "elapsed_ms": 4312
+    },
+    {
+      "id": "llama-stablecoins-Ethereum",
+      "url": "https://stablecoins.llama.fi/stablecoincharts/Ethereum",
+      "method": "GET",
+      "fetched_at": "2026-09-21T06:57:21.129Z",
+      "http_status": 200,
+      "ok": true,
+      "server_date": "Mon, 21 Sep 2026 06:57:14 GMT",
+      "content_type": "application/json",
+      "sha256": "d9036553528a785d7a0dd72e7a35f5b9adef45d62082de8728fe134466900920",
+      "bytes": 1620117,
+      "raw_path": ".local/feasibility/sources/2026-09-21T06-56-43.391Z/llama-stablecoins-Ethereum.json",
+      "elapsed_ms": 946
+    },
+    {
+      "id": "llama-stablecoins-BSC",
+      "url": "https://stablecoins.llama.fi/stablecoincharts/BSC",
+      "method": "GET",
+      "fetched_at": "2026-09-21T06:57:23.085Z",
+      "http_status": 200,
+      "ok": true,
+      "server_date": "Mon, 21 Sep 2026 06:57:15 GMT",
+      "content_type": "application/json",
+      "sha256": "6c8f9e6325bd2efbbbf8886270f25062f33fba15a4170ff0bdaa3b3f4a7aea46",
+      "bytes": 670567,
+      "raw_path": ".local/feasibility/sources/2026-09-21T06-56-43.391Z/llama-stablecoins-BSC.json",
+      "elapsed_ms": 347
+    },
+    {
+      "id": "llama-stablecoins-Solana",
+      "url": "https://stablecoins.llama.fi/stablecoincharts/Solana",
+      "method": "GET",
+      "fetched_at": "2026-09-21T06:57:24.436Z",
+      "http_status": 200,
+      "ok": true,
+      "server_date": "Mon, 21 Sep 2026 06:57:17 GMT",
+      "content_type": "application/json",
+      "sha256": "169c190f9b0bdd704642aaa06d772fc65d6ece5c126a406664d963987ae82484",
+      "bytes": 772335,
+      "raw_path": ".local/feasibility/sources/2026-09-21T06-56-43.391Z/llama-stablecoins-Solana.json",
+      "elapsed_ms": 291
+    },
+    {
+      "id": "cm-btc-cost",
+      "url": "https://community-api.coinmetrics.io/v4/timeseries/asset-metrics?assets=btc&metrics=CapRealUSD,CapMVRVCur,CapMrktCurUSD&frequency=1d&page_size=40&limit_per_asset=40&sort=time&direction=desc",
+      "method": "GET",
+      "fetched_at": "2026-09-21T06:57:25.739Z",
+      "http_status": 400,
+      "ok": false,
+      "server_date": "Mon, 21 Sep 2026 06:57:19 GMT",
+      "content_type": "application/json",
+      "sha256": "06570f42b13586cd52d12070c95ee84f8dad989844c7d2e5835542a1292b3fe7",
+      "bytes": 89,
+      "raw_path": ".local/feasibility/sources/2026-09-21T06-56-43.391Z/cm-btc-cost.json",
+      "elapsed_ms": 788
+    },
+    {
+      "id": "cm-btc-catalog",
+      "url": "https://community-api.coinmetrics.io/v4/catalog/asset-metrics",
+      "method": "GET",
+      "fetched_at": "2026-09-21T06:57:27.539Z",
+      "http_status": 200,
+      "ok": true,
+      "server_date": "Mon, 21 Sep 2026 06:57:20 GMT",
+      "content_type": "application/json",
+      "sha256": "5c378190d8a9776811ea9eedbd1a74eb89fbab8c08bfdd7dcd7e49d98d7ce40d",
+      "bytes": 446290,
+      "raw_path": ".local/feasibility/sources/2026-09-21T06-56-43.391Z/cm-btc-catalog.json",
+      "elapsed_ms": 1069
+    },
+    {
+      "id": "sol-supply",
+      "url": "https://api.mainnet-beta.solana.com",
+      "method": "POST",
+      "request_body": {
+        "jsonrpc": "2.0",
+        "id": 1,
+        "method": "getSupply",
+        "params": [
+          {
+            "commitment": "finalized",
+            "excludeNonCirculatingAccountsList": true
+          }
+        ]
+      },
+      "fetched_at": "2026-09-21T06:57:29.610Z",
+      "http_status": 200,
+      "ok": true,
+      "server_date": "Mon, 21 Sep 2026 06:57:27 GMT",
+      "content_type": "application/json; charset=utf-8",
+      "sha256": "5d1d544e6471021320851120ff69c1e34b52721b97948a0fee7975434b3a9c3a",
+      "bytes": 224,
+      "raw_path": ".local/feasibility/sources/2026-09-21T06-56-43.391Z/sol-supply.json",
+      "elapsed_ms": 6003
+    },
+    {
+      "id": "cm-btc-cost",
+      "url": "https://community-api.coinmetrics.io/v4/timeseries/asset-metrics?assets=btc&metrics=CapRealUSD,CapMVRVCur,CapMrktCurUSD&frequency=1d&page_size=40&start_time=2026-08-15",
+      "method": "GET",
+      "fetched_at": "2026-09-21T06:59:50.227Z",
+      "http_status": 403,
+      "ok": false,
+      "server_date": "Mon, 21 Sep 2026 06:59:44 GMT",
+      "content_type": "application/json",
+      "sha256": "79bcb4a2c52a377337662b4e657df79b767d5cb9987e4e9ac8cb9855fb560489",
+      "bytes": 152,
+      "raw_path": ".local/feasibility/sources/2026-09-21T06-59-50.225Z/cm-btc-cost.json",
+      "elapsed_ms": 1145
+    },
+    {
+      "id": "glassnode-lth",
+      "url": "https://api.glassnode.com/v1/metrics/supply/lth_sum?a=BTC&i=24h",
+      "method": "GET",
+      "fetched_at": "2026-09-21T06:59:52.387Z",
+      "http_status": 401,
+      "ok": false,
+      "server_date": "Mon, 21 Sep 2026 06:59:45 GMT",
+      "content_type": "text/html",
+      "sha256": "30b35e8b2174fdb7a53c8c565c43cedb40f702bfeb9768a15ccf109c39cb59a9",
+      "bytes": 1110,
+      "raw_path": ".local/feasibility/sources/2026-09-21T06-59-50.225Z/glassnode-lth.json",
+      "parse_status": "not-json",
+      "elapsed_ms": 731
+    },
+    {
+      "id": "bsc-burn-tx",
+      "url": "https://bsc-dataseed.bnbchain.org",
+      "method": "POST",
+      "request_body": {
+        "jsonrpc": "2.0",
+        "id": 1,
+        "method": "eth_getTransactionByHash",
+        "params": [
+          "0xa9c1d03773a2edd29d5fe24bef231fb404b0c193661941a41457f8317fc49fa7"
+        ]
+      },
+      "fetched_at": "2026-09-21T06:59:54.121Z",
+      "http_status": 200,
+      "ok": true,
+      "server_date": "Mon, 21 Sep 2026 06:59:47 GMT",
+      "content_type": "application/json; charset=utf-8",
+      "sha256": "d9ca53c7254237923dca5b7cfd75252c206103b039cf5a04125131aebfbc3ba5",
+      "bytes": 724,
+      "raw_path": ".local/feasibility/sources/2026-09-21T06-59-50.225Z/bsc-burn-tx.json",
+      "elapsed_ms": 862
+    },
+    {
+      "id": "bsc-burn-receipt",
+      "url": "https://bsc-dataseed.bnbchain.org",
+      "method": "POST",
+      "request_body": {
+        "jsonrpc": "2.0",
+        "id": 1,
+        "method": "eth_getTransactionReceipt",
+        "params": [
+          "0xa9c1d03773a2edd29d5fe24bef231fb404b0c193661941a41457f8317fc49fa7"
+        ]
+      },
+      "fetched_at": "2026-09-21T06:59:55.992Z",
+      "http_status": 200,
+      "ok": true,
+      "server_date": "Mon, 21 Sep 2026 06:59:48 GMT",
+      "content_type": "application/json; charset=utf-8",
+      "sha256": "ca7f5599a6356cda9f288e6a5878d25ad04d8387442534ce74a48c17c3027df2",
+      "bytes": 1029,
+      "raw_path": ".local/feasibility/sources/2026-09-21T06-59-50.225Z/bsc-burn-receipt.json",
+      "elapsed_ms": 179
+    },
+    {
+      "id": "llama-perps",
+      "url": "https://api.llama.fi/summary/derivatives/hyperliquid?excludeTotalDataChart=false&excludeTotalDataChartBreakdown=false",
+      "method": "GET",
+      "fetched_at": "2026-09-21T06:59:57.180Z",
+      "http_status": 402,
+      "ok": false,
+      "server_date": "Mon, 21 Sep 2026 06:59:51 GMT",
+      "content_type": "text/plain",
+      "sha256": "77af6ecfa9bf69c017f1d642d816fa1db0e8bdb8a5dd77009c8454b6441c0f2a",
+      "bytes": 66,
+      "raw_path": ".local/feasibility/sources/2026-09-21T06-59-50.225Z/llama-perps.json",
+      "parse_status": "not-json",
+      "elapsed_ms": 1296
+    },
+    {
+      "id": "llama-perps-fees",
+      "url": "https://api.llama.fi/summary/fees/hyperliquid-perps?dataType=dailyFees",
+      "method": "GET",
+      "fetched_at": "2026-09-21T06:59:59.481Z",
+      "http_status": 200,
+      "ok": true,
+      "server_date": "Mon, 21 Sep 2026 06:59:53 GMT",
+      "content_type": "application/json",
+      "sha256": "e21dbd25fe0d2aa6d8fbbef7446cdf7ccb0a50fef51198d577d7ec6815437622",
+      "bytes": 56270,
+      "raw_path": ".local/feasibility/sources/2026-09-21T06-59-50.225Z/llama-perps-fees.json",
+      "elapsed_ms": 1437
+    },
+    {
+      "id": "github-fee-paths",
+      "url": "https://api.github.com/repos/DefiLlama/dimension-adapters/git/trees/master?recursive=1",
+      "method": "GET",
+      "fetched_at": "2026-09-21T07:00:01.924Z",
+      "http_status": 200,
+      "ok": true,
+      "server_date": "Mon, 21 Sep 2026 06:59:55 GMT",
+      "content_type": "application/json; charset=utf-8",
+      "sha256": "67316e6d51427d567b56f99f0861366bd60593801cb359eff26114316f738c42",
+      "bytes": 1081569,
+      "raw_path": ".local/feasibility/sources/2026-09-21T06-59-50.225Z/github-fee-paths.json",
+      "elapsed_ms": 1056
+    },
+    {
+      "id": "github-ultrasound-paths",
+      "url": "https://api.github.com/repos/ultrasoundmoney/eth-analysis-rs/git/trees/main?recursive=1",
+      "method": "GET",
+      "fetched_at": "2026-09-21T07:00:03.989Z",
+      "http_status": 200,
+      "ok": true,
+      "server_date": "Mon, 21 Sep 2026 06:59:57 GMT",
+      "content_type": "application/json; charset=utf-8",
+      "sha256": "cdf2e711b21ef966cd31e4eac59a3e0e5a16d305b14b74d9bd92eb7419c36354",
+      "bytes": 111366,
+      "raw_path": ".local/feasibility/sources/2026-09-21T06-59-50.225Z/github-ultrasound-paths.json",
+      "elapsed_ms": 482
+    },
+    {
+      "id": "eth-supply-dashboard",
+      "url": "https://ultrasound.money/api/v2/fees/supply-dashboard-analysis",
+      "method": "GET",
+      "fetched_at": "2026-09-21T07:05:11.955Z",
+      "parser_version": "probe-v2-lossless-integers",
+      "http_status": 503,
+      "ok": false,
+      "server_date": "Mon, 21 Sep 2026 07:05:05 GMT",
+      "content_type": null,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0,
+      "raw_path": ".local/feasibility/sources/2026-09-21T07-05-11.953Z/eth-supply-dashboard.json",
+      "parse_status": "not-json",
+      "elapsed_ms": 848
+    },
+    {
+      "id": "eth-burn-sums",
+      "url": "https://ultrasound.money/api/v2/fees/burn-sums",
+      "method": "GET",
+      "fetched_at": "2026-09-21T07:05:13.813Z",
+      "parser_version": "probe-v2-lossless-integers",
+      "http_status": 200,
+      "ok": true,
+      "server_date": "Mon, 21 Sep 2026 07:05:07 GMT",
+      "content_type": "application/json",
+      "sha256": "85093d36166a970cd96241de59e9b0982a6471e68ad38e8b58556640fbc63918",
+      "bytes": 882,
+      "raw_path": ".local/feasibility/sources/2026-09-21T07-05-11.953Z/eth-burn-sums.json",
+      "elapsed_ms": 581
+    },
+    {
+      "id": "bsc-burn-block",
+      "url": "https://bsc-dataseed.bnbchain.org",
+      "method": "POST",
+      "request_body": {
+        "jsonrpc": "2.0",
+        "id": 1,
+        "method": "eth_getBlockByHash",
+        "params": [
+          "0xdddbf6a0ab97a0131aeeae098e76896a8a7cf7e3b1afc88186e5d9e045d2accf",
+          false
+        ]
+      },
+      "fetched_at": "2026-09-21T07:05:15.406Z",
+      "parser_version": "probe-v2-lossless-integers",
+      "http_status": 200,
+      "ok": true,
+      "server_date": "Mon, 21 Sep 2026 07:05:08 GMT",
+      "content_type": "application/json; charset=utf-8",
+      "sha256": "1937776976c01a6febd10507f62ec42b1120a5df422704c346e9052b9e2ca9ea",
+      "bytes": 8290,
+      "raw_path": ".local/feasibility/sources/2026-09-21T07-05-11.953Z/bsc-burn-block.json",
+      "elapsed_ms": 944
+    }
+  ],
+  "checks": {
+    "archived_response_hashes": "passed",
+    "coingecko_history": [
+      {
+        "id": "bitcoin",
+        "fields": {
+          "prices": {
+            "sample_count": 366,
+            "utc_midnight_samples": 365,
+            "non_midnight_samples": 1,
+            "first_utc": "2025-09-22T00:00:00.000Z",
+            "last_utc": "2026-09-21T00:00:00.000Z",
+            "gaps": 0,
+            "invalid": 0,
+            "available_return_windows": [
+              1,
+              7,
+              30,
+              90
+            ]
+          },
+          "market_caps": {
+            "sample_count": 366,
+            "utc_midnight_samples": 365,
+            "non_midnight_samples": 1,
+            "first_utc": "2025-09-22T00:00:00.000Z",
+            "last_utc": "2026-09-21T00:00:00.000Z",
+            "gaps": 0,
+            "invalid": 0,
+            "available_return_windows": [
+              1,
+              7,
+              30,
+              90
+            ]
+          },
+          "total_volumes": {
+            "sample_count": 366,
+            "utc_midnight_samples": 365,
+            "non_midnight_samples": 1,
+            "first_utc": "2025-09-22T00:00:00.000Z",
+            "last_utc": "2026-09-21T00:00:00.000Z",
+            "gaps": 0,
+            "invalid": 0,
+            "available_return_windows": [
+              1,
+              7,
+              30,
+              90
+            ]
+          }
+        }
+      },
+      {
+        "id": "ethereum",
+        "fields": {
+          "prices": {
+            "sample_count": 366,
+            "utc_midnight_samples": 365,
+            "non_midnight_samples": 1,
+            "first_utc": "2025-09-22T00:00:00.000Z",
+            "last_utc": "2026-09-21T00:00:00.000Z",
+            "gaps": 0,
+            "invalid": 0,
+            "available_return_windows": [
+              1,
+              7,
+              30,
+              90
+            ]
+          },
+          "market_caps": {
+            "sample_count": 366,
+            "utc_midnight_samples": 365,
+            "non_midnight_samples": 1,
+            "first_utc": "2025-09-22T00:00:00.000Z",
+            "last_utc": "2026-09-21T00:00:00.000Z",
+            "gaps": 0,
+            "invalid": 0,
+            "available_return_windows": [
+              1,
+              7,
+              30,
+              90
+            ]
+          },
+          "total_volumes": {
+            "sample_count": 366,
+            "utc_midnight_samples": 365,
+            "non_midnight_samples": 1,
+            "first_utc": "2025-09-22T00:00:00.000Z",
+            "last_utc": "2026-09-21T00:00:00.000Z",
+            "gaps": 0,
+            "invalid": 0,
+            "available_return_windows": [
+              1,
+              7,
+              30,
+              90
+            ]
+          }
+        }
+      },
+      {
+        "id": "binancecoin",
+        "fields": {
+          "prices": {
+            "sample_count": 366,
+            "utc_midnight_samples": 365,
+            "non_midnight_samples": 1,
+            "first_utc": "2025-09-22T00:00:00.000Z",
+            "last_utc": "2026-09-21T00:00:00.000Z",
+            "gaps": 0,
+            "invalid": 0,
+            "available_return_windows": [
+              1,
+              7,
+              30,
+              90
+            ]
+          },
+          "market_caps": {
+            "sample_count": 366,
+            "utc_midnight_samples": 365,
+            "non_midnight_samples": 1,
+            "first_utc": "2025-09-22T00:00:00.000Z",
+            "last_utc": "2026-09-21T00:00:00.000Z",
+            "gaps": 0,
+            "invalid": 0,
+            "available_return_windows": [
+              1,
+              7,
+              30,
+              90
+            ]
+          },
+          "total_volumes": {
+            "sample_count": 366,
+            "utc_midnight_samples": 365,
+            "non_midnight_samples": 1,
+            "first_utc": "2025-09-22T00:00:00.000Z",
+            "last_utc": "2026-09-21T00:00:00.000Z",
+            "gaps": 0,
+            "invalid": 0,
+            "available_return_windows": [
+              1,
+              7,
+              30,
+              90
+            ]
+          }
+        }
+      },
+      {
+        "id": "solana",
+        "fields": {
+          "prices": {
+            "sample_count": 366,
+            "utc_midnight_samples": 365,
+            "non_midnight_samples": 1,
+            "first_utc": "2025-09-22T00:00:00.000Z",
+            "last_utc": "2026-09-21T00:00:00.000Z",
+            "gaps": 0,
+            "invalid": 0,
+            "available_return_windows": [
+              1,
+              7,
+              30,
+              90
+            ]
+          },
+          "market_caps": {
+            "sample_count": 366,
+            "utc_midnight_samples": 365,
+            "non_midnight_samples": 1,
+            "first_utc": "2025-09-22T00:00:00.000Z",
+            "last_utc": "2026-09-21T00:00:00.000Z",
+            "gaps": 0,
+            "invalid": 0,
+            "available_return_windows": [
+              1,
+              7,
+              30,
+              90
+            ]
+          },
+          "total_volumes": {
+            "sample_count": 366,
+            "utc_midnight_samples": 365,
+            "non_midnight_samples": 1,
+            "first_utc": "2025-09-22T00:00:00.000Z",
+            "last_utc": "2026-09-21T00:00:00.000Z",
+            "gaps": 0,
+            "invalid": 0,
+            "available_return_windows": [
+              1,
+              7,
+              30,
+              90
+            ]
+          }
+        }
+      },
+      {
+        "id": "hyperliquid",
+        "fields": {
+          "prices": {
+            "sample_count": 366,
+            "utc_midnight_samples": 365,
+            "non_midnight_samples": 1,
+            "first_utc": "2025-09-22T00:00:00.000Z",
+            "last_utc": "2026-09-21T00:00:00.000Z",
+            "gaps": 0,
+            "invalid": 0,
+            "available_return_windows": [
+              1,
+              7,
+              30,
+              90
+            ]
+          },
+          "market_caps": {
+            "sample_count": 366,
+            "utc_midnight_samples": 365,
+            "non_midnight_samples": 1,
+            "first_utc": "2025-09-22T00:00:00.000Z",
+            "last_utc": "2026-09-21T00:00:00.000Z",
+            "gaps": 0,
+            "invalid": 0,
+            "available_return_windows": [
+              1,
+              7,
+              30,
+              90
+            ]
+          },
+          "total_volumes": {
+            "sample_count": 366,
+            "utc_midnight_samples": 365,
+            "non_midnight_samples": 1,
+            "first_utc": "2025-09-22T00:00:00.000Z",
+            "last_utc": "2026-09-21T00:00:00.000Z",
+            "gaps": 0,
+            "invalid": 0,
+            "available_return_windows": [
+              1,
+              7,
+              30,
+              90
+            ]
+          }
+        }
+      }
+    ],
+    "market": [
+      {
+        "id": "bitcoin",
+        "symbol": "btc",
+        "name": "Bitcoin",
+        "last_updated": "2026-09-21T06:50:10.000Z",
+        "max_supply_available": true,
+        "cap_reconciliation_error_pct": 0.020913195189311565
+      },
+      {
+        "id": "ethereum",
+        "symbol": "eth",
+        "name": "Ethereum",
+        "last_updated": "2026-09-21T06:50:10.000Z",
+        "max_supply_available": false,
+        "cap_reconciliation_error_pct": 0.0488120400092982
+      },
+      {
+        "id": "binancecoin",
+        "symbol": "bnb",
+        "name": "BNB",
+        "last_updated": "2026-09-21T06:50:10.000Z",
+        "max_supply_available": true,
+        "cap_reconciliation_error_pct": 0.03929770986770312
+      },
+      {
+        "id": "solana",
+        "symbol": "sol",
+        "name": "Solana",
+        "last_updated": "2026-09-21T06:50:10.000Z",
+        "max_supply_available": false,
+        "cap_reconciliation_error_pct": 0.04009673113391702
+      },
+      {
+        "id": "hyperliquid",
+        "symbol": "hype",
+        "name": "Hyperliquid",
+        "last_updated": "2026-09-21T06:50:10.000Z",
+        "max_supply_available": true,
+        "cap_reconciliation_error_pct": 0.026371296049120977
+      }
+    ],
+    "bnb_burn": {
+      "hash": "0xa9c1d03773a2edd29d5fe24bef231fb404b0c193661941a41457f8317fc49fa7",
+      "amount_bnb": "1615827.795",
+      "success": true,
+      "block_time": "2026-07-15T08:06:26.000Z",
+      "announcement_matches": true
+    },
+    "solana_supply": {
+      "slot": 448980809,
+      "total_lamports": "634453713201713411",
+      "circulating_lamports": "587437608557568007",
+      "non_circulating_lamports": "47016104644145404",
+      "exact_sum_matches": true
+    }
+  }
+}

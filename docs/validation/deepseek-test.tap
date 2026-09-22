@@ -1,0 +1,70 @@
+TAP version 13
+# Subtest: maps standard request and normalizes JSON and cached token usage
+ok 1 - maps standard request and normalizes JSON and cached token usage
+  ---
+  duration_ms: 22.2218
+  type: 'test'
+  ...
+# Subtest: returns whitelisted tool call for application validation, without executing it
+ok 2 - returns whitelisted tool call for application validation, without executing it
+  ---
+  duration_ms: 0.6282
+  type: 'test'
+  ...
+# Subtest: rejects unknown tools and invalid JSON arguments
+ok 3 - rejects unknown tools and invalid JSON arguments
+  ---
+  duration_ms: 0.9911
+  type: 'test'
+  ...
+# Subtest: streams across UTF-8 and CRLF boundaries, assembles fragmented tool arguments and final usage
+ok 4 - streams across UTF-8 and CRLF boundaries, assembles fragmented tool arguments and final usage
+  ---
+  duration_ms: 2.8364
+  type: 'test'
+  ...
+# Subtest: missing usage stays pending and truncated JSON cannot become a completed answer
+ok 5 - missing usage stays pending and truncated JSON cannot become a completed answer
+  ---
+  duration_ms: 0.5329
+  type: 'test'
+  ...
+# Subtest: rejects a prematurely closed stream
+ok 6 - rejects a prematurely closed stream
+  ---
+  duration_ms: 0.3483
+  type: 'test'
+  ...
+# Subtest: rate limit produces sanitized error and does not auto-retry
+ok 7 - rate limit produces sanitized error and does not auto-retry
+  ---
+  duration_ms: 0.4044
+  type: 'test'
+  ...
+# Subtest: pre-cancelled request never reaches transport
+ok 8 - pre-cancelled request never reaches transport
+  ---
+  duration_ms: 0.3432
+  type: 'test'
+  ...
+# Subtest: timeout and mid-flight cancellation preserve unknown billing
+ok 9 - timeout and mid-flight cancellation preserve unknown billing
+  ---
+  duration_ms: 21.3626
+  type: 'test'
+  ...
+# Subtest: configuration rejects credential forwarding and malformed requests before network
+ok 10 - configuration rejects credential forwarding and malformed requests before network
+  ---
+  duration_ms: 0.5383
+  type: 'test'
+  ...
+1..10
+# tests 10
+# suites 0
+# pass 10
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 154.1814

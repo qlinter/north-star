@@ -1,0 +1,36 @@
+{
+  "checked_at": "2026-09-21",
+  "scope": "Small factual samples for personal feasibility checks; not an automated feed or a full source archive.",
+  "samples": [
+    {
+      "id": "btc-etf-week",
+      "metric_id": "btc.etf_net_flow_usd",
+      "source_url": "https://farside.co.uk/bitcoin-etf-flow-all-data/",
+      "source_label": "Farside Investors",
+      "source_unit": "USD million",
+      "acquisition": "manual webpage verification",
+      "dates": ["2026-09-14", "2026-09-15", "2026-09-16", "2026-09-17", "2026-09-18"],
+      "reported_daily_total_usd_million": ["159.9", "-450.4", "-295.9", "159.5", "433.0"],
+      "daily_total_usd": ["159900000", "-450400000", "-295900000", "159500000", "433000000"],
+      "five_trading_day_total_usd": "6100000",
+      "limitations": ["Reported rounded values; source revisions remain possible", "Fund membership and reporting completeness need versioned registration", "Weekly maintenance time and long-term retention policy are not yet validated"]
+    },
+    {
+      "id": "bnb-burn-36",
+      "metric_id": "bnb.auto_burn",
+      "source_url": "https://www.bnbchain.org/en/blog/36th-bnb-burn",
+      "source_label": "BNB Chain",
+      "announcement_date": "2026-07-15",
+      "reported_amount_bnb": "1615827.795",
+      "transaction_hash": "0xa9c1d03773a2edd29d5fe24bef231fb404b0c193661941a41457f8317fc49fa7",
+      "chain_id": 56,
+      "executed_at": "2026-07-15T08:06:26.000Z",
+      "recipient": "0x000000000000000000000000000000000000dead",
+      "receipt_status": "0x1",
+      "amount_matches_transaction": true,
+      "additional_adjustment_disclosure": "not separately disclosed in the checked announcement; do not infer a zero adjustment",
+      "quarter_start_total_supply": null,
+      "burn_to_supply_ratio": null
+    }
+  ]
+}

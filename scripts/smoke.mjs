@@ -1,0 +1,73 @@
+import assert from 'node:assert/strict';
+
+const base = new URL(process.argv[2] || 'http://127.0.0.1:3000');
+if (!['127.0.0.1', 'localhost', '[::1]'].includes(base.hostname))
+  throw new Error('Smoke checks are restricted to the local app');
+const healthResponse = await fetch(new URL('/api/health', base));
+assert.equal(healthResponse.status, 200);
+const health = await healthResponse.json();
+assert.equal(health.storage.driver, 'ok');
+assert.ok(Number.isSafeInteger(health.observations) && health.observations >= 0);
+assert.equal(health.stage, 'live-data');
+assert.equal(health.storage.state, 'ready');
+assert.equal(health.model.calls_enabled, false);
+const feedResponse = await fetch(new URL('/api/dashboard', base));
+assert.equal(feedResponse.status, 200);
+const feed = await feedResponse.json();
+assert.ok(Array.isArray(feed.dashboard.values));
+assert.ok(feed.dashboard.jobs.length > 0);
+const refreshBody = JSON.stringify({ request_id: crypto.randomUUID() });
+const refreshHeaders = {
+  'content-type': 'application/json',
+  'x-northstar-token': feed.token,
+  origin: base.origin,
+};
+const foreign = await fetch(new URL('/api/data/refresh', base), {
+  method: 'POST',
+  headers: { ...refreshHeaders, origin: 'https://example.com' },
+  body: refreshBody,
+});
+assert.equal(foreign.status, 403);
+for (const created of [true, false]) {
+  const response = await fetch(new URL('/api/data/refresh', base), {
+    method: 'POST',
+    headers: refreshHeaders,
+    body: refreshBody,
+  });
+  assert.equal(response.status, 202);
+  assert.equal((await response.json()).created, created);
+}
+const root = await fetch(base, { redirect: 'manual' });
+assert.equal(root.status, 307);
+assert.equal(root.headers.get('location'), '/overview');
+const pages = [
+  '/overview',
+  '/assets',
+  '/research',
+  '/tracking',
+  '/data-health',
+  '/settings',
+  '/settings/model',
+  '/settings/data',
+  ...['btc', 'eth', 'bnb', 'sol', 'hype'].flatMap((asset) =>
+    ['overview', 'long', 'short', 'research'].map((view) => `/assets/${asset}?view=${view}`),
+  ),
+];
+for (const route of pages) {
+  const response = await fetch(new URL(route, base));
+  assert.equal(response.status, 200, route);
+  assert.equal(response.headers.get('x-frame-options'), 'DENY');
+  assert.match(await response.text(), /<main/);
+}
+assert.equal((await fetch(new URL('/assets/unknown', base))).status, 404);
+const closed = await fetch(new URL('/api/assistant/runs', base), {
+  method: 'POST',
+  headers: { 'content-type': 'application/json' },
+  body: '{}',
+});
+assert.equal(closed.status, 404);
+assert.equal((await closed.json()).error.code, 'NOT_FOUND');
+assert.equal((await fetch(new URL('/api/health', base), { method: 'POST' })).status, 405);
+console.log(
+  `Smoke passed: ${pages.length} pages, redirect, unknown asset, native SQLite, paid endpoint closed, read-only health.`,
+);
