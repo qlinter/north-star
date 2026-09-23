@@ -1,34 +1,26 @@
 # 可行性试验
 
-本目录是 NS-001–004 的隔离试验，不是正式应用。依赖通过本机 Windows + Node 24 实测并锁定；真实响应和 SQLite 文件在项目 `.local/feasibility/` 下，已忽略。不要把这些合成数据库当作正式观测库。
+本目录保留早期隔离环境、来源探测和 SQLite 恢复试验，不是正式应用。现行运行方式见[运行手册](../../docs/operations.md)，历史证据见[历史记录](../../docs/archive/history.md)。真实响应和合成数据库保存在忽略的 `.local/feasibility/`，不会自动导入正式库。
 
-在本目录运行：
+## 环境与 Provider
 
-```powershell
-npm ci
-$env:NEXT_TELEMETRY_DISABLED='1'
-npm run build
-npm run start
-```
+在本目录执行 `npm ci` 后，可用 `npm run build`、`npm start` 验证独立 Next.js 原生加载；服务只绑定 `127.0.0.1:3217`，结束后 Ctrl+C 停止。`npm run probe:sqlite` 验证数据库备份恢复。
 
-`start` 仅绑定 `127.0.0.1:3217`；`/api/health` 在生产路由中实际加载 better-sqlite3 和 Drizzle。验证后用 Ctrl+C 停止。
+先在仓库根目录安装共享依赖，再运行本目录的 `npm run check:provider` 或 `npm run test:provider`。DeepSeek 标准接口在 [deepseek.ts](../../src/server/llm/providers/deepseek.ts)，测试已统一移至 [tests/deepseek.test.mjs](../../tests/deepseek.test.mjs)，根目录 `npm test` 也会运行。它们注入合成响应，不读取真实 Key、不连接模型服务。
 
-```powershell
-npm run probe:sqlite
-npm run check:provider
-npm run test:provider
-```
+## 公开来源探测
 
-从仓库根目录验证公开数据：
+从仓库根目录按需执行：
 
 ```powershell
 node --use-env-proxy scripts/feasibility/source-probe.mjs cg-markets
 node scripts/feasibility/summarize-sources.mjs
 node scripts/feasibility/source-matrix.mjs
+node --use-env-proxy scripts/feasibility/btc-core-probe.mjs
 ```
 
-`--use-env-proxy` 使用本机已设置的代理，不修改代理或系统配置。命令可选一个或多个固定 probe ID；省略 ID 会运行全部查询。每请求有限超时、不自动重试；429 后等待并只补测失败项，不反复运行整个集合。`summarize-sources` 需要本轮全部必要样本存在，校验归档哈希、五币日序列、BNB 交易与 SOL 精确供给；单项取样不足时会失败，不生成虚假通过。
+`source-probe` 可指定一个或多个固定 ID；省略会运行全部。请求有限超时且不自动重试，遇到 429 不反复跑完整集合。`--use-env-proxy` 使用现有代理环境变量，不修改系统配置。汇总脚本要求必要样本和哈希有效，缺少样本时失败，不伪造通过。
 
-矩阵是 2026-09-21 这一轮的可复现结论，后续新实测需先更新生成脚本的结论，不能直接用旧矩阵覆盖新判断。日期窗口合并写作 `7|30` 表示候选绑定族，正式 NS-008 还需按版本化配置拆分；指标 ID 沿用文档 02。
+来源矩阵是 2026-09-21 的历史结论，`7|30` 等是当时的候选窗口族。后续实测需要更新脚本和依据，不能用旧矩阵覆盖新判断；旧任务编号不对应现行开发计划。
 
-DeepSeek 适配器在 `src/server/llm/providers/deepseek.ts`。B 阶段为其添加了 `server-only` 编译边界；先在仓库根目录执行 `npm ci` 安装共享依赖，再运行此处 Provider 测试（命令已带 `--conditions=react-server`）。测试注入本地假响应，不读真实 Key、不连接模型服务。配置示例在仓库根目录 `.env.example`；本目录没有收费调用脚本或对外模型路由。后续接入应用前必须补齐持久预算、会话范围、工具参数 schema 与引用校验。
+`btc-core-probe` 请求无凭证端点，将响应、HTTP 状态、哈希和样本边界保存到 `.local/feasibility/btc-core/`。其中免费端点有额度限制，不自动重试。2026-09-23 的结果见[成本组记录](../../docs/archive/history.md#2026-09-23--btc-核心数据来源与成本组接入)。这些是手动来源实验；当前应用只自动更新行情。

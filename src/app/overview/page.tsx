@@ -1,24 +1,26 @@
 import Link from 'next/link';
 import { PageHeading } from '../../components/ui';
-import { FeedBoard, SourceStatus } from '../../components/feed-board';
+import { MarketBoard } from '../../components/market/market-board';
+import { SourceStatus } from '../../components/market/source-status';
 export const metadata = { title: '总览' };
 export default function Overview() {
   return (
     <>
       <PageHeading
-        eyebrow="RESEARCH OVERVIEW"
-        title="市场变化，在这里汇合。"
-        description="筛选五币行情、杠杆风险与链上资金，先看事实，再回到来源。"
+        eyebrow="MARKET & GUIDES"
+        title="看行情，找到值得观察的指标。"
+        description="保留五币最新行情，从每个标的进入核心指标来源与阅读指引。"
         action={
-          <Link className="button" href="/tracking">
-            管理跟踪 →
+          <Link className="button" href="/assets">
+            浏览指标指引 →
           </Link>
         }
       />
-      <FeedBoard />
+      <MarketBoard />
       <SourceStatus />
       <div className="notice">
-        已支持最新数据观察、固定证据和版本化笔记。完整历史图表、核心基本面组与模型研究仍在开发，最新值不替代完整研究窗口。
+        Northstar
+        是本地数据聚合指引中心。标的页按三组核心问题整理外部来源，每项指标都附有可展开的意义说明。
       </div>
     </>
   );

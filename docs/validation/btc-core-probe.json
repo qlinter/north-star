@@ -1,0 +1,250 @@
+{
+  "checked_at": "2026-09-23",
+  "mode": "Unauthenticated public read-only probes; isolated from runtime",
+  "reports": [
+    {
+      "started_at": "2026-09-23T08-17-38.910Z",
+      "results": [
+        {
+          "id": "cm-btc-cost",
+          "url": "https://community-api.coinmetrics.io/v4/timeseries/asset-metrics?assets=btc&metrics=CapRealUSD,CapMVRVCur,CapMrktCurUSD&frequency=1d&page_size=40&start_time=2026-08-15",
+          "method": "GET",
+          "fetched_at": "2026-09-23T08:17:38.912Z",
+          "parser_version": "probe-v2-lossless-integers",
+          "http_status": 403,
+          "ok": false,
+          "server_date": "Wed, 23 Sep 2026 08:17:34 GMT",
+          "content_type": "application/json",
+          "sha256": "79bcb4a2c52a377337662b4e657df79b767d5cb9987e4e9ac8cb9855fb560489",
+          "bytes": 152,
+          "raw_path": ".local/feasibility/sources/2026-09-23T08-17-38.910Z/cm-btc-cost.json",
+          "sample": {
+            "error": {
+              "type": "forbidden",
+              "message": "Requested metric 'CapRealUSD' with frequency '1d' for asset 'btc' is not available with supplied credentials."
+            }
+          },
+          "elapsed_ms": 1089
+        },
+        {
+          "id": "cm-btc-catalog",
+          "url": "https://community-api.coinmetrics.io/v4/catalog/asset-metrics",
+          "method": "GET",
+          "fetched_at": "2026-09-23T08:17:41.009Z",
+          "parser_version": "probe-v2-lossless-integers",
+          "http_status": 200,
+          "ok": true,
+          "server_date": "Wed, 23 Sep 2026 08:17:36 GMT",
+          "content_type": "application/json",
+          "sha256": "27c7a04016fa10a7776bfa47cc2a328aa15a04254e7fb6587f75aa4a6d0b8d09",
+          "bytes": 446296,
+          "raw_path": ".local/feasibility/sources/2026-09-23T08-17-38.910Z/cm-btc-catalog.json",
+          "sample": {
+            "metrics": [
+              {
+                "metric": "CapMVRVCur",
+                "unit": "Dimensionless"
+              }
+            ]
+          },
+          "elapsed_ms": 1103
+        },
+        {
+          "id": "glassnode-lth",
+          "url": "https://api.glassnode.com/v1/metrics/supply/lth_sum?a=BTC&i=24h",
+          "method": "GET",
+          "fetched_at": "2026-09-23T08:17:43.115Z",
+          "parser_version": "probe-v2-lossless-integers",
+          "http_status": 401,
+          "ok": false,
+          "server_date": "Wed, 23 Sep 2026 08:17:38 GMT",
+          "content_type": "text/html",
+          "sha256": "ce38079df15ec5f795754e86bf85ec2a90d3048407b6148659f06bd440dfd36a",
+          "bytes": 1110,
+          "raw_path": ".local/feasibility/sources/2026-09-23T08-17-38.910Z/glassnode-lth.json",
+          "parse_status": "not-json",
+          "elapsed_ms": 1860
+        }
+      ]
+    },
+    {
+      "checked_at": "2026-09-23T08:18:46.742Z",
+      "results": [
+        {
+          "id": "cm-mvrv",
+          "url": "https://community-api.coinmetrics.io/v4/timeseries/asset-metrics?assets=btc&metrics=CapMVRVCur,CapMrktCurUSD&frequency=1d&page_size=40&start_time=2026-08-14",
+          "checked_at": "2026-09-23T08:18:46.744Z",
+          "http_status": 200,
+          "content_type": "application/json",
+          "response_sha256": "a356f57f37f7a29a15c4135fcd5d43ca717e3729bb1df4bb3404cea6d2e7be2f",
+          "bytes": 5720,
+          "sample": {
+            "count": 40,
+            "first": {
+              "asset": "btc",
+              "time": "2026-08-14T00:00:00.000000000Z",
+              "CapMVRVCur": "1.194702960097774507",
+              "CapMrktCurUSD": "1262911020666.652789166277665658"
+            },
+            "last": {
+              "asset": "btc",
+              "time": "2026-09-22T00:00:00.000000000Z",
+              "CapMVRVCur": "1.612151310687801884",
+              "CapMrktCurUSD": "1731692944156.58697582855492501"
+            }
+          }
+        },
+        {
+          "id": "coinglass-etf",
+          "url": "https://open-api-v4.coinglass.com/api/etf/bitcoin/flow-history",
+          "checked_at": "2026-09-23T08:18:47.330Z",
+          "http_status": 200,
+          "content_type": "application/json",
+          "response_sha256": "fd194268413178da4c094e445405480459c4e3d88e115c3a3013e47601ef7631",
+          "bytes": 39,
+          "sample": {
+            "code": "401",
+            "msg": "API key missing."
+          }
+        },
+        {
+          "id": "bgeo-realized-cap",
+          "url": "https://bitcoin-data.com/v1/realized-cap?startday=2026-08-14",
+          "checked_at": "2026-09-23T08:18:48.126Z",
+          "http_status": 200,
+          "content_type": "application/json",
+          "response_sha256": "9c924f6f915bb065d6f65276bbc859e542816e883f048c653fee9b6a0e33255e",
+          "bytes": 2917,
+          "sample": {
+            "count": 40,
+            "first": {
+              "d": "2026-08-14",
+              "unixTs": 1786665600,
+              "realizedCap": 1057325995949.98
+            },
+            "last": {
+              "d": "2026-09-22",
+              "unixTs": 1790035200,
+              "realizedCap": 1076014127152.48
+            }
+          }
+        },
+        {
+          "id": "bgeo-mvrv",
+          "url": "https://bitcoin-data.com/v1/mvrv?startday=2026-08-14",
+          "checked_at": "2026-09-23T08:18:50.096Z",
+          "http_status": 200,
+          "content_type": "application/json",
+          "response_sha256": "b686070faa4e205890ae6de77adc6a666cedf4ef4fcd37019dbe2103b916e659",
+          "bytes": 1800,
+          "sample": {
+            "count": 34,
+            "first": {
+              "d": "2026-08-14",
+              "unixTs": 1786665600,
+              "mvrv": 1.2062
+            },
+            "last": {
+              "d": "2026-09-16",
+              "unixTs": 1789516800,
+              "mvrv": 1.4415
+            }
+          }
+        },
+        {
+          "id": "bgeo-market-cap",
+          "url": "https://bitcoin-data.com/v1/market-cap?startday=2026-08-14",
+          "checked_at": "2026-09-23T08:18:50.376Z",
+          "http_status": 200,
+          "content_type": "application/json",
+          "response_sha256": "4412ae6b0b3595795f533515bf8761a51bfbcdbc9acd57a6f75055c520885e37",
+          "bytes": 2411,
+          "sample": {
+            "count": 34,
+            "first": {
+              "d": "2026-08-14",
+              "unixTs": 1786665600,
+              "marketCap": 1275388851416.85
+            },
+            "last": {
+              "d": "2026-09-16",
+              "unixTs": 1789516800,
+              "marketCap": 1540560602065.3
+            }
+          }
+        },
+        {
+          "id": "bgeo-etf-flow-btc",
+          "url": "https://bitcoin-data.com/v1/etf-flow-btc?startday=2026-08-14",
+          "checked_at": "2026-09-23T08:18:50.659Z",
+          "http_status": 200,
+          "content_type": "application/json",
+          "response_sha256": "4345c347f50d7a589a43525a6e0213b731e02553e5ceb0d2a73d6dab9a37b645",
+          "bytes": 1700,
+          "sample": {
+            "count": 25,
+            "first": {
+              "d": "2026-08-14",
+              "unixTs": "1.7866656E9",
+              "etfFlow": "-893.13097603"
+            },
+            "last": {
+              "d": "2026-09-18",
+              "unixTs": "1.7896896E9",
+              "etfFlow": "5349.36709163"
+            }
+          }
+        },
+        {
+          "id": "farside-page",
+          "url": "https://farside.co.uk/bitcoin-etf-flow-all-data/",
+          "checked_at": "2026-09-23T08:18:50.934Z",
+          "http_status": 403,
+          "content_type": "text/html; charset=UTF-8",
+          "response_sha256": "534b1b21b48fea52b10ae6a3236f4ddfe0ebfc742259a09aab37662e2b6b145f",
+          "bytes": 5524,
+          "sample": {
+            "format": "not-json"
+          }
+        }
+      ]
+    },
+    {
+      "checked_at": "2026-09-23T08:20:35.111Z",
+      "results": [
+        {
+          "id": "bgeo-lth",
+          "url": "https://bitcoin-data.com/v1/long-term-hodler-supply-btc?startday=2026-08-14",
+          "checked_at": "2026-09-23T08:20:35.113Z",
+          "http_status": 200,
+          "content_type": "application/json",
+          "response_sha256": "45f8a126c9bbe9218002f84357a683df80dd0594fe8bf3c263ac428141fbfc02",
+          "bytes": 3396,
+          "sample": {
+            "count": 40,
+            "first": {
+              "d": "2026-08-14",
+              "unixTs": 1786665600,
+              "longTermHodlerSupplyBtc": 16643830.22234974
+            },
+            "last": {
+              "d": "2026-09-22",
+              "unixTs": 1790035200,
+              "longTermHodlerSupplyBtc": 16494956.6307352
+            }
+          }
+        }
+      ]
+    }
+  ],
+  "ratio_validation": {
+    "paired_days": 34,
+    "max_absolute_error": 0.000049777850682053426,
+    "tolerance": 0.000051
+  },
+  "limitations": [
+    "BGeometrics MVRV and market-cap free endpoints delay last seven days per OpenAPI",
+    "LTH method and ETF USD unit/fund set unverified; not ingested",
+    "Farside direct HTTP 403, public page readable via web tool"
+  ]
+}

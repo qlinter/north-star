@@ -8,7 +8,7 @@
     "start": "next start --hostname 127.0.0.1 --port 3217",
     "probe:sqlite": "node sqlite-probe.mjs",
     "probe:sources": "node source-probe.mjs",
-    "test:provider": "node --conditions=react-server --test deepseek.test.mjs",
+    "test:provider": "node --conditions=react-server --test ../../tests/deepseek.test.mjs",
     "check:provider": "tsc --noEmit --strict --skipLibCheck --target ES2022 --module nodenext ../../src/server/llm/providers/deepseek.ts"
   },
   "dependencies": {

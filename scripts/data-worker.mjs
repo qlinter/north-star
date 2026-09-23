@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { setTimeout as delay } from 'node:timers/promises';
 import { openFeedDatabase } from '../src/server/db/feeds.ts';
-import { dashboard } from '../src/server/db/feeds.ts';
+import { guideDashboard } from '../src/server/db/feeds.ts';
 import { workOnce } from '../src/server/data/worker.ts';
 
 // A child of the app exits on IPC disconnect, including forced Windows shutdown.
@@ -21,7 +21,7 @@ try {
     if (!worked) await delay(2000);
   } while (!stopping);
   if (once) {
-    const result = dashboard(db);
+    const result = guideDashboard(db);
     console.log(
       JSON.stringify(
         {

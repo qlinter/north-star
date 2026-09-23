@@ -201,7 +201,7 @@ test('v1 upgrade backs up before additive migration; restored backup retains not
       'DROP TABLE research_requests; DROP TABLE research_notes; DROP TABLE research_snapshot_observations; DROP TABLE research_snapshots; PRAGMA user_version=1',
     );
     migrate(db);
-    assert.equal(db.pragma('user_version', { simple: true }), 2);
+    assert.equal(db.pragma('user_version', { simple: true }), 4);
     assert.equal(db.prepare('SELECT id FROM feed_observations').get().id, row.id);
     const backups = (await readdir(path.join(directory, 'backups'))).filter((file) =>
       file.endsWith('.sqlite'),

@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { Decimal, Timestamp } from './contracts/primitives.ts';
+import type { MetricSourceReviewRecord } from './contracts/sources.ts';
 
 export const Reading = z
   .strictObject({
@@ -31,7 +32,7 @@ export type Binding = {
   subject: string;
   metric: string;
   label: string;
-  unit: 'USD' | 'ratio' | 'index' | 'token';
+  unit: 'USD' | 'ratio' | 'index' | 'token' | 'multiple';
   source: string;
   job: string;
   group: FeedGroup;
@@ -61,6 +62,7 @@ export type FeedJob = {
   error: string | null;
 };
 export type Dashboard = {
+  source_reviews?: MetricSourceReviewRecord[];
   as_of: string;
   values: FeedValue[];
   jobs: FeedJob[];

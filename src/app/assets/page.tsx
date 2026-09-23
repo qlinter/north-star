@@ -7,8 +7,8 @@ export default function Assets() {
     <>
       <PageHeading
         eyebrow="CORE ASSETS"
-        title="持续跟踪，保持自己的问题。"
-        description="从共同的量价背景，进入每个标的独有的长期逻辑。"
+        title="选择标的，从核心问题开始。"
+        description="每个标的提供三组核心指标、外部数据入口和可折叠的阅读说明。"
       />
       <AssetList assets={assets} />
     </>

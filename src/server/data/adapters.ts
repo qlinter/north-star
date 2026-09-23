@@ -224,8 +224,10 @@ export function parseFeed(job: string, input: unknown, fetchedAt: string): Readi
   }
   return readings;
 }
-export async function fetchFeed(job: string, keys: DataKeys, transport: typeof fetch = fetch) {
-  const spec = sourceRequest(job, keys);
+export async function fetchSourceText(
+  spec: { url: string; headers: Record<string, string>; body?: string },
+  transport: typeof fetch = fetch,
+) {
   const response = await transport(spec.url, {
     headers: spec.headers,
     body: spec.body,
@@ -266,7 +268,10 @@ export async function fetchFeed(job: string, keys: DataKeys, transport: typeof f
     }
     chunks.push(next.value);
   }
-  const raw = Buffer.concat(chunks).toString('utf8');
+  return Buffer.concat(chunks).toString('utf8');
+}
+export async function fetchFeed(job: string, keys: DataKeys, transport: typeof fetch = fetch) {
+  const raw = await fetchSourceText(sourceRequest(job, keys), transport);
   const fetchedAt = new Date().toISOString();
   const readings = parseFeed(job, parseExactJson(raw), fetchedAt);
   if (!readings.length) throw new SourceError('failed', '未取得符合身份、时间与数值要求的数据');

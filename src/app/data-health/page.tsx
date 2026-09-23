@@ -1,5 +1,6 @@
 import { PageHeading } from '../../components/ui';
-import { RefreshBar, SourceStatus } from '../../components/feed-board';
+import { RefreshBar } from '../../components/market/refresh-bar';
+import { SourceStatus } from '../../components/market/source-status';
 import { getHealth } from '../../server/health';
 export const metadata = { title: '数据状态' };
 export default function DataHealth() {
@@ -9,7 +10,7 @@ export default function DataHealth() {
       <PageHeading
         eyebrow="DATA HEALTH"
         title="知道数据，也知道边界。"
-        description="每个来源独立更新；旧值保留原时间，失败和权限缺口始终可见。"
+        description="这里只显示首页行情的采集状态；标的页外链由对应网站更新。"
       />
       <RefreshBar />
       <div className="metric-cards">
@@ -26,12 +27,12 @@ export default function DataHealth() {
         <section className="panel metric-card">
           <span>更新策略</span>
           <h2>行情 5 分钟</h2>
-          <p>链上每小时检查；后台随应用启动，关闭网页继续执行</p>
+          <p>仅运行行情主备任务；后台随应用启动，关闭网页继续执行</p>
         </section>
       </div>
       <SourceStatus detailed />
       <div className="notice">
-        已保存观测修订、所选证据快照和笔记版本，项目内备份恢复已验证。图表回填、逐绑定到期完整率、完整窗口快照及独立备份验收尚未完成。公开页面链接不计作数值覆盖。
+        历史观测、证据和笔记仍保留。历史回填、链上与合约指标的自动采集已暂停；标的页提供外部数据入口。
       </div>
     </>
   );

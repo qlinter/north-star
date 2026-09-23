@@ -37,12 +37,20 @@ function Evidence({ snapshot }: { snapshot: ResearchSnapshot }) {
         数据可知截止：{time(snapshot.data_as_of)} · 保存于 {time(snapshot.created_at)}（北京时间）
       </p>
       <p>数值与修订已固定。当前采集不会改写此处内容；空项和公开页面不计作事实。</p>
+      {snapshot.chart_dataset_id && (
+        <p>
+          <a href={`/api/history/btc/${snapshot.chart_dataset_id}?format=csv`}>
+            下载这条历史证据的固定数据 CSV →
+          </a>
+        </p>
+      )}
       {snapshot.entries.map((entry) => (
         <details key={entry.binding.id}>
           <summary>
             {entry.binding.asset.toUpperCase()} · {entry.binding.label} ·{' '}
             {entry.observation?.value ?? '缺失'} {entry.binding.unit} · {entry.source.name}
             {entry.quality === 'stale' ? ' · 保存时已过期' : ''}
+            {entry.quality === 'historical' ? ' · 历史观测' : ''}
           </summary>
           <p>{entry.binding.scope}</p>
           {entry.observation && (
@@ -70,7 +78,13 @@ function Evidence({ snapshot }: { snapshot: ResearchSnapshot }) {
   );
 }
 
-export function ResearchJournal({ initialAsset = 'btc' }: { initialAsset?: string }) {
+export function ResearchJournal({
+  initialAsset = 'btc',
+  initialSnapshot,
+}: {
+  initialAsset?: string;
+  initialSnapshot?: string;
+}) {
   const { data } = useData();
   const [asset, setAsset] = useState(
     assets.some((a) => a.slug === initialAsset) ? initialAsset : 'btc',
@@ -88,6 +102,39 @@ export function ResearchJournal({ initialAsset = 'btc' }: { initialAsset?: strin
   const [restored, setRestored] = useState(false);
   const pending = useRef<{ signature: string; request_id: string } | null>(null);
   const locked = useRef(false);
+
+  async function importChartPoint() {
+    const fixed = await readJson<ResearchSnapshot>(
+      `/api/datasets/${encodeURIComponent(initialSnapshot!)}`,
+    );
+    setSnapshot(fixed);
+    setCandidates(null);
+    setDraft({
+      note_id: crypto.randomUUID(),
+      expected_revision: 0,
+      snapshot_id: fixed.snapshot_id,
+      asset_ids: fixed.asset_ids,
+      title: 'BTC 历史观测研究',
+      long_term_facts: '',
+      short_term_facts: '',
+      synthesis: '',
+      counter_evidence: '',
+      evidence_gaps: '',
+      review_questions: '',
+      next_review_at: null,
+      evidence_refs: fixed.entries.flatMap((entry) =>
+        entry.observation
+          ? [
+              {
+                kind: 'observation' as const,
+                observation_id: entry.observation.id,
+                revision: entry.observation.revision,
+              },
+            ]
+          : [],
+      ),
+    });
+  }
 
   async function post<T>(url: string, body: object): Promise<T> {
     const signature = JSON.stringify({ url, body });
@@ -187,6 +234,19 @@ export function ResearchJournal({ initialAsset = 'btc' }: { initialAsset?: strin
       <p className="journal-message" role="status">
         {message || '研究与草稿仅保存在本机，不会发送给模型。'}
       </p>
+      {initialSnapshot && (
+        <section className="panel journal-panel">
+          <h2>来自历史图表的固定观测</h2>
+          <p>创建笔记后可从证据区重开原图。已有草稿时，请先保存或取消草稿。</p>
+          <button
+            className="button"
+            disabled={busy || !!draft || !restored}
+            onClick={() => void run(importChartPoint)}
+          >
+            以图表观测新建笔记
+          </button>
+        </section>
+      )}
       <section className="panel journal-panel">
         <h2>从当前观察开始</h2>
         <p>先选择并固定证据，再写判断。当前只保存所选观测，不把最新值当作完整历史窗口。</p>

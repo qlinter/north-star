@@ -1,0 +1,22 @@
+import { withFeedDatabase } from '../../../../../server/db/feeds';
+import { readHistory } from '../../../../../server/db/history';
+import { historyCsv } from '../../../../../shared/history';
+import { journalFailure, journalResponse } from '../../../../../server/research/http';
+export const runtime = 'nodejs';
+export async function GET(request: Request, { params }: { params: Promise<{ id: string }> }) {
+  try {
+    const { id } = await params;
+    const dataset = withFeedDatabase((db) => readHistory(db, id));
+    if (new URL(request.url).searchParams.get('format') === 'csv')
+      return new Response('\uFEFF' + historyCsv(dataset), {
+        headers: {
+          'content-type': 'text/csv; charset=utf-8',
+          'cache-control': 'no-store',
+          'content-disposition': `attachment; filename="btc-${dataset.days}d-${id.slice(0, 12)}.csv"`,
+        },
+      });
+    return journalResponse(dataset);
+  } catch (error) {
+    return journalFailure(error);
+  }
+}

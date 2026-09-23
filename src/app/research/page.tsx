@@ -4,9 +4,9 @@ export const metadata = { title: '研究' };
 export default async function Research({
   searchParams,
 }: {
-  searchParams: Promise<{ asset?: string }>;
+  searchParams: Promise<{ asset?: string; snapshot?: string }>;
 }) {
-  const { asset } = await searchParams;
+  const { asset, snapshot } = await searchParams;
   return (
     <>
       <PageHeading
@@ -14,7 +14,7 @@ export default async function Research({
         title="留住判断，也留住改变的理由。"
         description="把事实、解释与假设分开，固定当时的证据，再记录判断与复盘。"
       />
-      <ResearchJournal initialAsset={asset} />
+      <ResearchJournal initialAsset={asset} initialSnapshot={snapshot} />
     </>
   );
 }

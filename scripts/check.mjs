@@ -2,6 +2,7 @@ import { spawnSync } from 'node:child_process';
 
 // Invoke executables through Node to preserve exit codes on Windows without cmd quoting.
 for (const [name, args] of [
+  ['documentation', ['scripts/check-docs.mjs']],
   ['types', ['node_modules/next/dist/bin/next', 'typegen']],
   ['typecheck', ['node_modules/typescript/bin/tsc', '--noEmit']],
   [
@@ -11,6 +12,7 @@ for (const [name, args] of [
       'src',
       'tests',
       'scripts/check.mjs',
+      'scripts/check-docs.mjs',
       'scripts/smoke.mjs',
       'scripts/launcher*.mjs',
       'scripts/data-worker.mjs',
@@ -19,15 +21,7 @@ for (const [name, args] of [
       '0',
     ],
   ],
-  [
-    'tests',
-    [
-      '--conditions=react-server',
-      '--test',
-      'tests/*.test.mjs',
-      'scripts/feasibility/deepseek.test.mjs',
-    ],
-  ],
+  ['tests', ['--conditions=react-server', '--test', 'tests/*.test.mjs']],
 ]) {
   console.log(`Checking ${name}…`);
   const result = spawnSync(process.execPath, args, { stdio: 'inherit' });

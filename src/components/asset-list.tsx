@@ -37,8 +37,8 @@ export function AssetList({ assets }: { assets: AssetConfig[] }) {
             <span className="category">{asset.category}</span>
             <h2>{asset.question}</h2>
             <div className="asset-card-bottom">
-              <span>{asset.groups.length} 组长期核心</span>
-              <span className="badge">尚未接入</span>
+              <span>{asset.groups.length} 组核心指标</span>
+              <span className="badge">查看指引 →</span>
             </div>
           </Link>
         ))}

@@ -145,10 +145,10 @@ test('migration is repeatable and newer schema is rejected without a downgrade',
   await withTestDatabase(async (db) => {
     migrate(db);
     migrate(db);
-    assert.equal(db.prepare('SELECT count(*) n FROM feed_sources').get().n, 5);
-    db.pragma('user_version=3');
+    assert.equal(db.prepare('SELECT count(*) n FROM feed_sources').get().n, 7);
+    db.pragma('user_version=5');
     assert.throws(() => migrate(db), /Unsupported/);
-    assert.equal(db.pragma('user_version', { simple: true }), 3);
+    assert.equal(db.pragma('user_version', { simple: true }), 5);
   });
 });
 test('lease prevents duplicate work, expires after crash and fences old owner writes', async () => {

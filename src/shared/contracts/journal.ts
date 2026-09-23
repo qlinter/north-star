@@ -4,6 +4,10 @@ import { NoteRead, NoteWrite } from './research.ts';
 import type { Binding } from '../dashboard.ts';
 
 export const SnapshotWrite = WriteRequest.extend({
+  chart_dataset_id: z
+    .string()
+    .regex(/^[a-f0-9]{64}$/)
+    .optional(),
   data_as_of: Timestamp,
   selections: z
     .array(
@@ -37,9 +41,10 @@ export type SnapshotEntry = {
     response_sha256: string;
     adapter_version: string;
   };
-  quality: 'missing' | 'stale' | 'available';
+  quality: 'missing' | 'stale' | 'available' | 'historical';
 };
 export type ResearchSnapshot = {
+  chart_dataset_id?: string;
   snapshot_id: string;
   schema: 'selected-observations-v1';
   data_as_of: string;

@@ -4,6 +4,7 @@ import { mkdirSync } from 'node:fs';
 import path from 'node:path';
 import { createHash, randomUUID } from 'node:crypto';
 import { feedBindings, jobs, sources } from '../../config/feeds.ts';
+import { guideJobIds, isGuideJob } from '../../config/guide-policy.ts';
 import {
   Reading,
   type ReadingValue,
@@ -12,14 +13,18 @@ import {
 } from '../../shared/dashboard.ts';
 import { readServerConfig } from '../config.ts';
 import { backupDatabase, migrateResearch } from './research-schema.ts';
+import { DAY, historyEnd, isHistoryJob } from '../../config/history.ts';
+import { migrateWorkspace } from './workspace.ts';
+import { BTC_CORE_JOB } from '../../config/btc-core.ts';
+import { migrateSourceReviews, readSourceReviews } from './source-reviews.ts';
 
 export function migrate(db: Database.Database) {
   db.pragma('foreign_keys = ON');
   db.pragma('busy_timeout = 5000');
   db.pragma('journal_mode = WAL');
   const version = db.pragma('user_version', { simple: true }) as number;
-  if (version > 2) throw new Error('Unsupported database version');
-  if (version === 1) backupDatabase(db);
+  if (version > 4) throw new Error('Unsupported database version');
+  if (version > 0 && version < 4) backupDatabase(db);
   db.transaction(() => {
     db.exec(`
       CREATE TABLE IF NOT EXISTS feed_meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);
@@ -44,9 +49,11 @@ export function migrate(db: Database.Database) {
       );
       CREATE TABLE IF NOT EXISTS feed_refresh_requests (id TEXT PRIMARY KEY, created_at TEXT NOT NULL);
       CREATE TABLE IF NOT EXISTS feed_snapshots (id TEXT PRIMARY KEY, created_at TEXT NOT NULL, content TEXT NOT NULL);
-      PRAGMA user_version = 2;
+      PRAGMA user_version = 4;
     `);
     migrateResearch(db);
+    migrateWorkspace(db);
+    migrateSourceReviews(db);
     for (const source of sources)
       db.prepare('INSERT OR IGNORE INTO feed_sources VALUES (?, ?)').run(
         source.id,
@@ -105,17 +112,23 @@ export function heartbeat(db: Database.Database, now = new Date().toISOString())
     "INSERT INTO feed_meta VALUES ('worker_heartbeat', ?) ON CONFLICT(key) DO UPDATE SET value=excluded.value",
   ).run(now);
 }
-export function claim(db: Database.Database, owner: string, now: string) {
+export function claim(
+  db: Database.Database,
+  owner: string,
+  now: string,
+  allowedJobs: readonly string[] = guideJobIds,
+) {
+  if (!allowedJobs.length) return null;
   return db
     .transaction(() => {
       const row = db
         .prepare(
-          `SELECT id FROM feed_jobs j WHERE next_run <= ? AND (owner IS NULL OR lease_until <= ?)
+          `SELECT id FROM feed_jobs j WHERE j.id IN (${allowedJobs.map(() => '?').join(',')}) AND next_run <= ? AND (owner IS NULL OR lease_until <= ?)
            AND NOT EXISTS (SELECT 1 FROM feed_jobs other WHERE other.source=j.source AND other.owner IS NOT NULL AND other.lease_until>?)
            AND NOT EXISTS (SELECT 1 FROM feed_meta m WHERE m.key='source_after:'||j.source AND m.value>?)
-           ORDER BY next_run, CASE id WHEN 'cmc-quotes' THEN 0 WHEN 'cg-quotes' THEN 9 ELSE 1 END, id LIMIT 1`,
+           ORDER BY next_run, CASE id WHEN 'cmc-quotes' THEN 0 WHEN 'cg-quotes' THEN 9 WHEN 'history-cb-btc-recent' THEN 7 WHEN 'history-cb-btc-older' THEN 8 ELSE 1 END, id LIMIT 1`,
         )
-        .get(now, now, now, now) as { id: string } | undefined;
+        .get(...allowedJobs, now, now, now, now) as { id: string } | undefined;
       if (!row) return null;
       const lease = new Date(Date.parse(now) + 60000).toISOString();
       db.prepare(
@@ -150,13 +163,29 @@ export function finish(
       if (job.owner !== owner || job.lease_until <= finished) return false;
       const checked = result.readings.map((value) => Reading.parse(value));
       const allowed = new Set(
-        feedBindings.filter((binding) => binding.job === jobId).map((binding) => binding.id),
+        feedBindings
+          .filter(
+            (binding) =>
+              binding.job === jobId ||
+              (jobId === 'history-cb-btc-older' && binding.id === 'coinbase:btc:dailyClose:v1'),
+          )
+          .map((binding) => binding.id),
       );
       const seen = new Set<string>();
       for (const row of checked) {
-        if (!allowed.has(row.binding_id) || seen.has(row.binding_id))
+        const key =
+          isHistoryJob(jobId) || jobId === BTC_CORE_JOB
+            ? `${row.binding_id}:${row.observed_at}`
+            : row.binding_id;
+        if (!allowed.has(row.binding_id) || seen.has(key))
           throw new Error('Invalid or duplicate binding');
-        seen.add(row.binding_id);
+        seen.add(key);
+        if (
+          isHistoryJob(jobId) &&
+          (Date.parse(row.observed_at) % DAY !== 0 ||
+            Date.parse(row.observed_at) > historyEnd(finished))
+        )
+          throw new Error('Invalid historical boundary');
         if (
           Date.parse(row.observed_at) > Date.parse(finished) + 60000 ||
           (row.period_end && row.period_end > finished)
@@ -196,13 +225,25 @@ export function finish(
           (old?.revision ?? 0) + 1,
           old?.id ?? null,
           result.hash ?? '',
-          'feed-v1',
+          jobId === BTC_CORE_JOB
+            ? 'btc-cost-v1'
+            : isHistoryJob(jobId)
+              ? 'btc-history-v1'
+              : 'feed-v1',
         );
       }
       const failures = result.state === 'failed' ? job.failures + 1 : 0;
       const interval = jobs.find((spec) => spec.id === jobId)!.seconds;
       const wait =
-        result.state === 'blocked' ? 3600 : Math.min(interval * 2 ** Math.min(failures, 6), 21600);
+        jobId === BTC_CORE_JOB
+          ? interval
+          : result.state === 'blocked'
+            ? 3600
+            : result.state === 'failed'
+              ? Math.min(interval * 2 ** Math.min(failures, 6), 21600)
+              : result.state === 'partial'
+                ? Math.min(interval, 21600)
+                : interval;
       if (result.source_backoff_seconds) {
         const source = jobs.find((spec) => spec.id === jobId)!.source;
         const sourceAfter = new Date(
@@ -251,6 +292,14 @@ export function requestRefresh(db: Database.Database, id: string, now: string) {
   );
 }
 export function dashboard(db: Database.Database, now = new Date().toISOString()): Dashboard {
+  return readDashboard(db, now, false);
+}
+
+export function guideDashboard(db: Database.Database, now = new Date().toISOString()): Dashboard {
+  return readDashboard(db, now, true);
+}
+
+function readDashboard(db: Database.Database, now: string, guideOnly: boolean): Dashboard {
   return db.transaction(() => {
     const state = db
       .prepare(
@@ -263,43 +312,45 @@ export function dashboard(db: Database.Database, now = new Date().toISOString())
     const read = db.prepare(
       'SELECT * FROM feed_observations WHERE binding_id=? AND available_at<=? ORDER BY observed_at DESC, revision DESC LIMIT 1',
     );
-    const values = feedBindings.map((binding) => {
-      const row = read.get(binding.id, now) as
-        | {
-            id: string;
-            value: string;
-            observed_at: string;
-            source_published_at: string | null;
-            fetched_at: string;
-            period_start: string | null;
-            period_end: string | null;
-            revision: number;
-          }
-        | undefined;
-      const job = state.find((job) => job.id === binding.job)!;
-      return {
-        ...binding,
-        observation_id: row?.id ?? null,
-        value: row?.value ?? null,
-        observed_at: row?.observed_at ?? null,
-        source_published_at: row?.source_published_at ?? null,
-        fetched_at: row?.fetched_at ?? null,
-        period_start: row?.period_start ?? null,
-        period_end: row?.period_end ?? null,
-        revision: row?.revision ?? null,
-        stale: Boolean(
-          row &&
-          Date.parse(now) -
-            Date.parse(row.period_end ?? row.source_published_at ?? row.observed_at) >
-            binding.maxAgeSeconds * 1000,
-        ),
-        issue:
-          job.error ??
-          (job.last_attempt && row && row.fetched_at < job.last_attempt && job.state === 'partial'
-            ? '本轮未取得该指标'
-            : null),
-      };
-    });
+    const values = feedBindings
+      .filter((binding) => (guideOnly ? isGuideJob(binding.job) : !isHistoryJob(binding.job)))
+      .map((binding) => {
+        const row = read.get(binding.id, now) as
+          | {
+              id: string;
+              value: string;
+              observed_at: string;
+              source_published_at: string | null;
+              fetched_at: string;
+              period_start: string | null;
+              period_end: string | null;
+              revision: number;
+            }
+          | undefined;
+        const job = state.find((job) => job.id === binding.job)!;
+        return {
+          ...binding,
+          observation_id: row?.id ?? null,
+          value: row?.value ?? null,
+          observed_at: row?.observed_at ?? null,
+          source_published_at: row?.source_published_at ?? null,
+          fetched_at: row?.fetched_at ?? null,
+          period_start: row?.period_start ?? null,
+          period_end: row?.period_end ?? null,
+          revision: row?.revision ?? null,
+          stale: Boolean(
+            row &&
+            Date.parse(now) -
+              Date.parse(row.period_end ?? row.source_published_at ?? row.observed_at) >
+              binding.maxAgeSeconds * 1000,
+          ),
+          issue:
+            job.error ??
+            (job.last_attempt && row && row.fetched_at < job.last_attempt && job.state === 'partial'
+              ? '本轮未取得该指标'
+              : null),
+        };
+      });
     const count = db
       .prepare('SELECT count(*) AS count FROM feed_observations WHERE available_at<=?')
       .get(now) as {
@@ -307,8 +358,9 @@ export function dashboard(db: Database.Database, now = new Date().toISOString())
     };
     return {
       as_of: now,
+      source_reviews: guideOnly ? [] : readSourceReviews(db),
       values,
-      jobs: state,
+      jobs: guideOnly ? state.filter((job) => isGuideJob(job.id)) : state,
       observation_count: count.count,
       worker_online: Boolean(lastBeat && Date.parse(now) - Date.parse(lastBeat.value) < 45000),
       refresh_seconds: 300,

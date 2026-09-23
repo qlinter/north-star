@@ -15,7 +15,8 @@ const feedResponse = await fetch(new URL('/api/dashboard', base));
 assert.equal(feedResponse.status, 200);
 const feed = await feedResponse.json();
 assert.ok(Array.isArray(feed.dashboard.values));
-assert.ok(feed.dashboard.jobs.length > 0);
+assert.deepEqual(feed.dashboard.jobs.map((job) => job.id).sort(), ['cg-quotes', 'cmc-quotes']);
+assert.ok(feed.dashboard.values.every((value) => ['cg-quotes', 'cmc-quotes'].includes(value.job)));
 const refreshBody = JSON.stringify({ request_id: crypto.randomUUID() });
 const refreshHeaders = {
   'content-type': 'application/json',

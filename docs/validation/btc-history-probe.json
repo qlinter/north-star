@@ -1,0 +1,32 @@
+[
+  {
+    "job": "history-cg-btc",
+    "tested_at": "2026-09-23T05:10:29.626Z",
+    "state": "succeeded",
+    "count": 1095,
+    "first": "2025-09-24T00:00:00.000Z",
+    "last": "2026-09-23T00:00:00.000Z",
+    "hash": "406272e0619bdc40712435fc11242cf5d41c08ead344ac276ece6c367d1e0414",
+    "error": null
+  },
+  {
+    "job": "history-cb-btc-recent",
+    "tested_at": "2026-09-23T05:10:30.206Z",
+    "state": "succeeded",
+    "count": 90,
+    "first": "2026-06-26T00:00:00.000Z",
+    "last": "2026-09-23T00:00:00.000Z",
+    "hash": "e731ca8bb2ac5645ecc5b48daabc0a7d2a8ca00de5719df9c81f86da2f419ead",
+    "error": null
+  },
+  {
+    "job": "history-cb-btc-older",
+    "tested_at": "2026-09-23T05:10:30.591Z",
+    "state": "succeeded",
+    "count": 275,
+    "first": "2025-09-24T00:00:00.000Z",
+    "last": "2026-06-25T00:00:00.000Z",
+    "hash": "259b20b67f757a4da19686eecef464148628077f9556b86b2c70a94a763ee321",
+    "error": null
+  }
+]

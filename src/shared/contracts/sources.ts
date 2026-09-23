@@ -74,3 +74,39 @@ export const SourceResolution = z
       });
   });
 export type SourceResolutionRecord = z.infer<typeof SourceResolution>;
+
+// Metric/module targets also exist before a numeric feed binding has been qualified.
+export const MetricSourceReview = z.strictObject({
+  review_id: Id,
+  asset: Id,
+  module_id: Id,
+  metric_id: Id,
+  checked_at: Timestamp,
+  status: z.enum(['connected', 'external', 'unverified']),
+  conclusion: z.string().min(1),
+  attempts: z
+    .array(
+      SourceAttempt.omit({ binding_id: true }).extend({
+        http_status: z.number().int().min(100).max(599).optional(),
+        response_sha256: z
+          .string()
+          .regex(/^[a-f0-9]{64}$/)
+          .optional(),
+      }),
+    )
+    .min(1),
+  external_links: z.array(
+    z
+      .strictObject({
+        link_id: Id,
+        source_name: z.string().min(1),
+        page_url: PublicPageUrl,
+        scope: z.string().min(1),
+        access_requirement: z.enum(['public', 'login', 'paid', 'unknown']),
+        checked_at: Timestamp.nullable(),
+        check_status: z.enum(['pending', 'available', 'unavailable']),
+      })
+      .refine((link) => link.check_status === 'pending' || link.checked_at !== null),
+  ),
+});
+export type MetricSourceReviewRecord = z.infer<typeof MetricSourceReview>;

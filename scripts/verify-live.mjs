@@ -8,10 +8,11 @@ import Database from 'better-sqlite3';
 
 const root = path.resolve(import.meta.dirname, '..');
 const testRoot = path.join(root, '.local', 'tests');
-const output = path.join(root, '.local', 'validation', 'live-data');
+const output = path.join(root, '.local', 'validation', 'guide-ui');
 await mkdir(testRoot, { recursive: true });
 await mkdir(output, { recursive: true });
-const profile = await mkdtemp(path.join(testRoot, 'browser-'));
+const profile = await mkdtemp(path.join(testRoot, 'guide-browser-'));
+const dataDir = await mkdtemp(path.join(output, 'data-'));
 const chrome = [
   'C:/Program Files/Google/Chrome/Application/chrome.exe',
   'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe',
@@ -74,7 +75,12 @@ try {
   server = spawn(
     process.execPath,
     ['node_modules/next/dist/bin/next', 'start', '--hostname', '127.0.0.1', '--port', '3107'],
-    { cwd: root, windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] },
+    {
+      cwd: root,
+      windowsHide: true,
+      stdio: ['ignore', 'ignore', 'pipe'],
+      env: { ...process.env, NORTHSTAR_DATA_DIR: dataDir, NORTHSTAR_DISABLE_WORKER: '1' },
+    },
   );
   server.stderr.on('data', (chunk) => errors.push(String(chunk)));
   await until(async () => (await fetch(`${base}/api/health`)).ok, 'server ready');
@@ -132,82 +138,165 @@ try {
     deviceScaleFactor: 1,
     mobile: false,
   });
-  await cdp('Page.navigate', { url: `${base}/overview` });
+  const fixture = new Database(path.join(dataDir, 'northstar.sqlite'));
+  const stamp = new Date().toISOString();
+  fixture
+    .prepare(
+      'INSERT INTO feed_observations (id,binding_id,value,observed_at,source_published_at,fetched_at,available_at,revision,response_sha256,adapter_version) VALUES (?,?,?,?,?,?,?,1,?,?)',
+    )
+    .run(
+      crypto.randomUUID(),
+      'coinmarketcap:btc:price:v1',
+      '12345.6789',
+      stamp,
+      stamp,
+      stamp,
+      stamp,
+      'a'.repeat(64),
+      'ui-fixture',
+    );
+  fixture.close();
+  const checks = [];
+  async function navigate(route, selector) {
+    await cdp('Page.navigate', { url: base + route });
+    await until(
+      () =>
+        evaluate(
+          `!!document.querySelector(${JSON.stringify(selector)}) && document.readyState === 'complete' && location.href === ${JSON.stringify(base + route)}`,
+        ),
+      route,
+    );
+  }
+  await navigate('/overview', '.feed-panel');
   await until(
-    () =>
-      evaluate(
-        "document.querySelectorAll('tbody tr').length === 5 && document.body.innerText.includes('核心观察')",
-      ),
-    'overview rows',
+    () => evaluate("document.body.innerText.includes('12,345.68')"),
+    'cached price fixture',
   );
-  await delay(800);
-  assert.equal(await evaluate("document.querySelectorAll('.primary-nav a').length"), 3);
-  assert.equal(await evaluate("document.querySelectorAll('.source-card').length"), 5);
+  assert.equal(await evaluate("document.querySelectorAll('tbody tr').length"), 5);
+  assert.equal(await evaluate("document.querySelectorAll('.primary-nav a').length"), 2);
+  assert.equal(await evaluate("document.querySelectorAll('.source-card').length"), 2);
+  assert.equal(await evaluate("!!document.querySelector('[role=tablist]')"), false);
+  await evaluate("document.querySelector('.feed-value summary').click()");
+  assert.equal(
+    await evaluate("document.querySelector('.feed-value[open]').innerText.includes('12345.6789')"),
+    true,
+  );
   await screenshot('overview-desktop.png');
-  await evaluate("document.querySelector('#feed-tab-derivatives').click()");
-  await until(
-    () => evaluate("document.body.innerText.includes('当前小时资金费率')"),
-    'derivative panel',
+  checks.push(
+    'five quotes, exact cached value/source disclosure, two active sources, guide navigation',
   );
-  assert.equal(await evaluate("document.body.innerText.includes('不代表全市场')"), true);
-  await screenshot('derivatives-desktop.png');
-  await evaluate("document.querySelector('#feed-tab-chain').click()");
-  await until(() => evaluate("document.body.innerText.includes('美元锚定稳定币')"), 'chain panel');
-  await screenshot('chain-desktop.png');
-  await evaluate("document.querySelector('#feed-panel .feed-value summary').click()");
-  assert.equal(await evaluate("document.querySelector('#feed-panel .feed-value').open"), true);
-  await evaluate("document.querySelector('.assistant-button').click()");
-  assert.equal(await evaluate("document.querySelector('dialog').open"), true);
-  await cdp('Input.dispatchKeyEvent', {
-    type: 'keyDown',
-    key: 'Escape',
-    code: 'Escape',
-    windowsVirtualKeyCode: 27,
-  });
-  await until(() => evaluate("!document.querySelector('dialog').open"), 'close assistant');
+  const payload = await fetch(base + '/api/dashboard').then((r) => r.json());
+  assert.deepEqual(payload.dashboard.jobs.map((j) => j.id).sort(), ['cg-quotes', 'cmc-quotes']);
+  assert.ok(payload.dashboard.values.every((v) => ['cg-quotes', 'cmc-quotes'].includes(v.job)));
+  // Navigate via the user's entry point, then check each asset and legacy query strings.
+  await evaluate('document.querySelector(\'tbody a[href="/assets/btc"]\').click()');
+  await until(() => evaluate("!!document.querySelector('.guide-card')"), 'asset link');
+  for (const [asset, count] of [
+    ['btc', 4],
+    ['eth', 6],
+    ['bnb', 4],
+    ['sol', 4],
+    ['hype', 6],
+  ]) {
+    await navigate(`/assets/${asset}?view=long&chart=old-snapshot`, '.guide-card');
+    assert.equal(await evaluate("document.querySelectorAll('.guide-card').length"), count);
+    assert.equal(await evaluate("document.querySelectorAll('.guide-group').length"), 3);
+    assert.equal(await evaluate("document.querySelectorAll('.guide-explanation[open]').length"), 0);
+    assert.equal(
+      await evaluate(
+        "document.querySelectorAll('.history-panel,.asset-workspace,.feed-value').length",
+      ),
+      0,
+    );
+    assert.equal(
+      await evaluate(
+        "[...document.querySelectorAll('.guide-links a')].every(a=>a.href.startsWith('https://') && a.target==='_blank' && a.rel.includes('noopener'))",
+      ),
+      true,
+    );
+    await evaluate("document.querySelector('.guide-explanation summary').focus()");
+    await cdp('Input.dispatchKeyEvent', {
+      type: 'keyDown',
+      key: 'Enter',
+      code: 'Enter',
+      windowsVirtualKeyCode: 13,
+      text: '\r',
+    });
+    await cdp('Input.dispatchKeyEvent', {
+      type: 'keyUp',
+      key: 'Enter',
+      code: 'Enter',
+      windowsVirtualKeyCode: 13,
+      text: '\r',
+    });
+    assert.equal(await evaluate("document.querySelector('.guide-explanation').open"), true);
+    assert.equal(
+      await evaluate(
+        "document.querySelector('.guide-explanation[open]').innerText.includes('容易误读的地方')",
+      ),
+      true,
+    );
+    await cdp('Input.dispatchKeyEvent', {
+      type: 'keyDown',
+      key: 'Enter',
+      code: 'Enter',
+      windowsVirtualKeyCode: 13,
+      text: '\r',
+    });
+    await cdp('Input.dispatchKeyEvent', {
+      type: 'keyUp',
+      key: 'Enter',
+      code: 'Enter',
+      windowsVirtualKeyCode: 13,
+      text: '\r',
+    });
+    assert.equal(await evaluate("document.querySelector('.guide-explanation').open"), false);
+  }
+  checks.push(
+    '24 core cards across five assets, external links, default collapsed explanations, Enter expands/collapses, old queries show guides',
+  );
+  await navigate('/assets/btc', '.guide-card');
+  await evaluate("document.querySelector('.guide-explanation summary').click()");
+  await screenshot('btc-guide-desktop.png');
+  await evaluate('document.querySelector(\'.guide-jump a[href="#group-3"]\').click()');
+  await until(() => evaluate("location.hash === '#group-3'"), 'group navigation');
+  assert.equal(await evaluate("document.querySelector('#group-3 h2').innerText"), '长期持有结构');
   await cdp('Emulation.setDeviceMetricsOverride', {
     width: 390,
     height: 844,
     deviceScaleFactor: 1,
     mobile: false,
   });
-  await evaluate("document.querySelector('#feed-tab-market').click()");
-  await delay(300);
-  const dimensions = await evaluate(
-    '({content: document.documentElement.scrollWidth, viewport: window.innerWidth})',
-  );
-  assert.ok(dimensions.content <= dimensions.viewport, JSON.stringify(dimensions));
-  await screenshot('overview-mobile.png');
-  const refresh = await evaluate(
-    `(async()=>{const d=await fetch('/api/dashboard').then(r=>r.json());const r=await fetch('/api/data/refresh',{method:'POST',headers:{'content-type':'application/json','x-northstar-token':d.token},body:JSON.stringify({request_id:crypto.randomUUID()})});return r.status})()`,
-  );
-  assert.equal(refresh, 202);
-  const health = await fetch(`${base}/api/health`).then((response) => response.json());
-  assert.equal(health.ingestion, 'worker_online');
-  // The exact process started here is stopped; IPC should also stop its worker.
-  server.kill();
-  await delay(1500);
-  const db = new Database(path.join(root, '.local', 'northstar', 'northstar.sqlite'), {
-    readonly: true,
+  for (const route of ['/overview', '/assets/btc', '/assets/eth', '/assets/hype']) {
+    await navigate(route, route === '/overview' ? '.feed-panel' : '.guide-card');
+    if (route !== '/overview')
+      await evaluate("document.querySelector('.guide-explanation summary').click()");
+    const dimensions = await evaluate(
+      '({content:document.documentElement.scrollWidth,viewport:innerWidth})',
+    );
+    assert.ok(dimensions.content <= dimensions.viewport, route + JSON.stringify(dimensions));
+  }
+  await screenshot('hype-guide-mobile.png');
+  checks.push('group anchors, 390px overview and expanded BTC/ETH/HYPE with no page overflow');
+  const refreshed = await fetch(base + '/api/data/refresh', {
+    method: 'POST',
+    headers: {
+      origin: base,
+      'content-type': 'application/json',
+      'x-northstar-token': payload.token,
+    },
+    body: JSON.stringify({ request_id: crypto.randomUUID() }),
   });
-  const beat = () =>
-    db.prepare("SELECT value FROM feed_meta WHERE key='worker_heartbeat'").get()?.value;
-  const firstBeat = beat();
-  await delay(3000);
-  assert.equal(beat(), firstBeat);
-  db.close();
+  assert.equal(refreshed.status, 202);
+  assert.deepEqual(errors, []);
   const report = {
     checked_at: new Date().toISOString(),
-    pages: 28,
-    desktop: '1440x1100',
-    mobile: dimensions,
+    isolated_data: dataDir,
+    worker_disabled: true,
+    checks,
     browser_errors: errors,
-    refresh_status: refresh,
-    worker_exit_verified: true,
-    health,
   };
   await writeFile(path.join(output, 'report.json'), JSON.stringify(report, null, 2));
-  assert.deepEqual(errors, []);
   console.log(JSON.stringify(report, null, 2));
 } finally {
   if (socket?.readyState === WebSocket.OPEN) {
@@ -219,5 +308,5 @@ try {
   await delay(500);
   if (path.dirname(path.resolve(profile)) !== testRoot)
     throw new Error('Unsafe browser cleanup path');
-  await rm(profile, { recursive: true, force: true }).catch(() => {});
+  await rm(profile, { recursive: true, force: true, maxRetries: 6, retryDelay: 300 });
 }

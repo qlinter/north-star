@@ -10,6 +10,8 @@ import {
   type SnapshotEntry,
 } from '../../shared/contracts/journal.ts';
 import type { Binding } from '../../shared/dashboard.ts';
+import { isHistoryJob } from '../../config/history.ts';
+import type { HistoryDataset } from '../../shared/history.ts';
 
 export class JournalError extends Error {
   code: 'INVALID_REQUEST' | 'NOT_FOUND' | 'CONFLICT';
@@ -56,6 +58,32 @@ export function captureSnapshot(db: Database.Database, input: unknown): Research
         const now = new Date().toISOString();
         const cutoff = new Date(payload.data_as_of).toISOString();
         if (cutoff > now) throw new JournalError('INVALID_REQUEST', '数据截止不能晚于当前时间。');
+        if (payload.chart_dataset_id) {
+          const stored = db
+            .prepare('SELECT content FROM feed_snapshots WHERE id=?')
+            .get(payload.chart_dataset_id) as { content: string } | undefined;
+          if (!stored || hash(stored.content) !== payload.chart_dataset_id)
+            throw new JournalError('INVALID_REQUEST', '图表快照不存在或校验失败。');
+          const chart: HistoryDataset = JSON.parse(stored.content);
+          if (
+            !['btc-history-v1', 'btc-history-v2'].includes(chart.schema) ||
+            chart.data_as_of !== cutoff ||
+            payload.selections.some(
+              (s) =>
+                !chart.series.some(
+                  (series) =>
+                    series.binding.id === s.binding_id &&
+                    series.points.some(
+                      (p) =>
+                        p.observation &&
+                        p.observation.id === s.observation_id &&
+                        p.observation.revision === s.revision,
+                    ),
+                ),
+            )
+          )
+            throw new JournalError('INVALID_REQUEST', '所选证据不属于该图表快照。');
+        }
         if (
           new Set(payload.selections.map((row) => row.binding_id)).size !==
           payload.selections.length
@@ -115,10 +143,17 @@ export function captureSnapshot(db: Database.Database, input: unknown): Research
             binding,
             source: { id: source.id, name: source.name, url: source.url },
             observation,
-            quality: observation ? (stale ? 'stale' : 'available') : 'missing',
+            quality: observation
+              ? isHistoryJob(binding.job)
+                ? 'historical'
+                : stale
+                  ? 'stale'
+                  : 'available'
+              : 'missing',
           };
         });
         const snapshot: ResearchSnapshot = {
+          ...(payload.chart_dataset_id ? { chart_dataset_id: payload.chart_dataset_id } : {}),
           snapshot_id: randomUUID(),
           schema: 'selected-observations-v1',
           data_as_of: cutoff,

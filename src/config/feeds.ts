@@ -1,4 +1,6 @@
 import type { Binding } from '../shared/dashboard.ts';
+import { historyBindings, historyJobs } from './history.ts';
+import { btcCoreBindings, BTC_CORE_JOB } from './btc-core.ts';
 
 export const feedAssets = [
   { slug: 'btc', symbol: 'BTC', cmc: '1', gecko: 'bitcoin', cmcSlug: 'bitcoin', chain: null },
@@ -22,6 +24,18 @@ export const feedAssets = [
   },
 ] as const;
 export const sources = [
+  {
+    id: 'bgeometrics',
+    name: 'BGeometrics',
+    url: 'https://charts.bgeometrics.com/capitalization.html',
+    description: 'BTC 日成本数据；免费 MVRV/市值延迟七天，RC 与分子按同源同日核对。',
+  },
+  {
+    id: 'coinbase',
+    name: 'Coinbase Exchange',
+    url: 'https://www.coinbase.com/',
+    description: 'BTC-USD 完整日收盘价，聚合历史价格缺口的独立参考。',
+  },
   {
     id: 'coinmarketcap',
     name: 'CoinMarketCap',
@@ -50,11 +64,13 @@ export const sources = [
     id: 'coingecko',
     name: 'CoinGecko',
     url: 'https://www.coingecko.com/',
-    description: 'CoinMarketCap 行情失败时的备用来源；明确标注来源切换。',
+    description: 'CoinMarketCap 最新行情的备用来源，以及 BTC 日频量价历史主源。',
   },
 ] as const;
 export type JobSpec = { id: string; source: string; seconds: number };
 export const jobs: JobSpec[] = [
+  { id: BTC_CORE_JOB, source: 'bgeometrics', seconds: 86400 },
+  ...historyJobs,
   { id: 'cmc-quotes', source: 'coinmarketcap', seconds: 300 },
   { id: 'cmc-global', source: 'coinmarketcap', seconds: 300 },
   { id: 'cmc-fear', source: 'coinmarketcap', seconds: 3600 },
@@ -241,4 +257,4 @@ add(
   [['fearGreed', '恐惧与贪婪', 'index']],
   86400,
 );
-export const feedBindings = bindings;
+export const feedBindings = [...bindings, ...historyBindings, ...btcCoreBindings];

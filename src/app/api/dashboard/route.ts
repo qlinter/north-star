@@ -1,11 +1,11 @@
-import { csrfToken, dashboard, withFeedDatabase } from '../../../server/db/feeds';
+import { csrfToken, guideDashboard, withFeedDatabase } from '../../../server/db/feeds';
 import { errorResponse } from '../../../server/http';
 export const runtime = 'nodejs';
 export function GET() {
   try {
     return withFeedDatabase((db) =>
       Response.json(
-        { dashboard: dashboard(db), token: csrfToken(db) },
+        { dashboard: guideDashboard(db), token: csrfToken(db) },
         { headers: { 'Cache-Control': 'no-store' } },
       ),
     );

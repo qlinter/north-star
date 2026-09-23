@@ -2,7 +2,7 @@ import 'server-only';
 import { Health } from '../shared/contracts/health.ts';
 import { publicConfiguration } from './config.ts';
 import { probeSqlite } from './db/probe.ts';
-import { dashboard, withFeedDatabase } from './db/feeds.ts';
+import { guideDashboard, withFeedDatabase } from './db/feeds.ts';
 import type { Dashboard } from '../shared/dashboard.ts';
 
 export function getHealth() {
@@ -10,7 +10,7 @@ export function getHealth() {
   let data: Dashboard | null = null;
   try {
     available = probeSqlite();
-    data = withFeedDatabase(dashboard);
+    data = withFeedDatabase(guideDashboard);
   } catch {
     /* Report a stable public status, never a native error/path. */
   }
