@@ -8,6 +8,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { setTimeout as delay } from 'node:timers/promises';
 import { fingerprint, ownsProcess, supportedNode } from './launcher-core.mjs';
+import { classifyHealth } from './launcher-health.mjs';
 
 const exec = promisify(execFile);
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -74,15 +75,15 @@ async function portIsOpen() {
     socket.setTimeout(1500, () => finish(true)); // Uncertain ownership is treated as occupied.
   });
 }
-async function healthy() {
+async function readiness() {
   try {
     const response = await fetch('http://127.0.0.1:3000/api/health', {
       signal: AbortSignal.timeout(2000),
       redirect: 'error',
     });
-    return response.ok && (await response.json()).app === 'northstar';
+    return classifyHealth(response.status, await response.json());
   } catch {
-    return false;
+    return { state: 'unreachable' };
   }
 }
 
@@ -199,11 +200,12 @@ async function start() {
   const state = await readJson(stateFile);
   const observed = state ? await processInfo(state.pid) : null;
   if (ownsProcess(state, observed, root, entry, process.execPath)) {
-    if (!(await healthy()))
+    const current = await readiness();
+    if (current.state !== 'ready')
       throw new Error(
-        'The managed server is running but is not healthy. Stop it and check .local/launcher/server-error.log.',
+        `The managed server is running but ${current.state === 'storage_unavailable' ? `storage is unavailable (${current.issue})` : 'the health endpoint is unreachable'}. Check .local/launcher/server-error.log.`,
       );
-    log(`Already running (PID ${state.pid}): ${url}`);
+    log(`Already running (PID ${state.pid}; worker ${current.worker}): ${url}`);
     await openBrowser();
     return;
   }
@@ -251,10 +253,15 @@ async function start() {
     };
     await saveJson(stateFile, launched);
     const deadline = Date.now() + 120000;
-    let ready = false;
+    let ready = null;
     while (Date.now() < deadline && child.exitCode === null && child.signalCode === null) {
-      if (await healthy()) {
-        ready = true;
+      const current = await readiness();
+      if (current.state === 'storage_unavailable')
+        throw new Error(
+          `Server started but storage is unavailable (${current.issue}); check .local/launcher/server-error.log.`,
+        );
+      if (current.state === 'ready') {
+        ready = current;
         break;
       }
       await delay(500);
@@ -265,7 +272,7 @@ async function start() {
       throw new Error('Server identity changed during startup.');
     committed = true;
     child.unref();
-    log(`Ready (PID ${child.pid}): ${url}`);
+    log(`Ready (PID ${child.pid}; worker ${ready.worker}): ${url}`);
     log('The server runs in the background. Use the stop launcher to close it.');
     await openBrowser();
   } finally {
@@ -327,11 +334,12 @@ async function main() {
       entry,
       process.execPath,
     );
-    log(
-      owned
-        ? `Managed server PID ${state.pid}; ${(await healthy()) ? 'ready' : 'not healthy'}: ${url}`
-        : 'No verified launcher-managed server.',
-    );
+    if (owned) {
+      const current = await readiness();
+      log(
+        `Managed server PID ${state.pid}; ${current.state}${current.issue ? ` (${current.issue})` : ''}${current.worker ? `; worker ${current.worker}` : ''}: ${url}`,
+      );
+    } else log('No verified launcher-managed server.');
     return;
   }
   await withLock(action === 'stop' ? stop : start);

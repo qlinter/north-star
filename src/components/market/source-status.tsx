@@ -1,5 +1,4 @@
 'use client';
-import Link from 'next/link';
 import { sources } from '../../config/feeds';
 import { marketSources } from '../../shared/market-policy';
 import { useData } from '../data-provider';
@@ -13,18 +12,12 @@ const stateNames: Record<string, string> = {
   failed: '更新失败',
   standby: '备用待命',
 };
-export function SourceStatus({ detailed = false }: { detailed?: boolean }) {
+export function SourceStatus() {
   const { data } = useData();
   return (
     <section className="panel source-panel">
       <div className="section-heading">
-        <div>
-          <h2>数据来源</h2>
-          <p>仅更新首页行情；各项核心指标从标的页前往外站查看。</p>
-        </div>
-        <Link className="text-link" href="/settings/data">
-          接入配置 →
-        </Link>
+        <h2>数据来源</h2>
       </div>
       <div className="source-grid">
         {sources
@@ -50,26 +43,21 @@ export function SourceStatus({ detailed = false }: { detailed?: boolean }) {
                         : '尚无有效值'}
                   </span>
                 </div>
-                <p>
-                  {source.id === 'coinmarketcap'
-                    ? '五币最新行情主来源。'
-                    : '主来源缺少有效行情时启用的备用来源。'}
-                </p>
+                <p>{source.id === 'coinmarketcap' ? '首选行情来源' : '备用行情来源'}</p>
                 {errors.map((error) => (
                   <p className="source-error" key={error}>
                     {error}
                   </p>
                 ))}
-                {detailed &&
-                  jobs.map((job) => (
-                    <div className="job-row" key={job.id}>
-                      <code>{job.id}</code>
-                      <span>{stateNames[job.state] ?? job.state}</span>
-                      <small>
-                        尝试 {dateLabel(job.last_attempt)} · 下次 {dateLabel(job.next_run)}
-                      </small>
-                    </div>
-                  ))}
+                {jobs.map((job) => (
+                  <div className="job-row" key={job.id}>
+                    <span>{stateNames[job.state] ?? job.state}</span>
+                    <small>
+                      最近尝试：{dateLabel(job.last_attempt)}
+                      {job.last_attempt && <> · 下次：{dateLabel(job.next_run)}</>}
+                    </small>
+                  </div>
+                ))}
               </article>
             );
           })}

@@ -5,6 +5,7 @@ import {
   assetProfiles,
   legacyAssetProfiles,
   getAssetProfile,
+  type AssetProfile,
 } from '../../config/asset-workspace.ts';
 import {
   defaultBlocks,
@@ -13,6 +14,23 @@ import {
   type Workspace,
 } from '../../shared/contracts/workspace.ts';
 import { JournalError } from '../research/journal.ts';
+
+function matchesStoredProfile(profile: AssetProfile, stored: string) {
+  if (stored === JSON.stringify(profile)) return true;
+  // The 2026-09-24 guide release accidentally seeded this presentation-only
+  // variant into new databases. Accept that exact published shape without
+  // rewriting immutable rows; all other changes still require a new version.
+  if (profile.asset !== 'hype' || profile.version !== 1) return false;
+  const guideReleaseVariant = {
+    ...profile,
+    modules: profile.modules.map((module) =>
+      module.id === 'hype:question:v1'
+        ? { ...module, description: '交易需求与生态发展，能否支撑持续价值捕获？' }
+        : module,
+    ),
+  };
+  return stored === JSON.stringify(guideReleaseVariant);
+}
 
 export function migrateWorkspace(db: Database.Database) {
   db.exec(`
@@ -26,7 +44,7 @@ export function migrateWorkspace(db: Database.Database) {
     const existing = db
       .prepare('SELECT content FROM asset_profiles WHERE asset=? AND version=?')
       .get(profile.asset, profile.version) as { content: string } | undefined;
-    if (existing && existing.content !== content)
+    if (existing && !matchesStoredProfile(profile, existing.content))
       throw new Error('Asset profile changed without a version increment');
     db.prepare('INSERT OR IGNORE INTO asset_profiles VALUES (?, ?, ?)').run(
       profile.asset,

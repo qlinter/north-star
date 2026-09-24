@@ -64,30 +64,22 @@ export function DataProvider({
   }, [read]);
   useEffect(() => {
     mounted.current = true;
-    const initialCheck = setTimeout(() => {
-      void refresh();
-    }, 0);
-    const poll = setInterval(() => {
+    const check = () => {
       if (!document.hidden)
         void read().catch(() => {
           if (mounted.current) setError('暂时无法读取更新，保留上次显示的数据。');
         });
-    }, 10000);
-    const update = setInterval(() => {
-      if (!document.hidden) void refresh();
-    }, 300000);
-    const visible = () => {
-      if (!document.hidden) void refresh();
     };
-    document.addEventListener('visibilitychange', visible);
+    const initialCheck = setTimeout(check, 0);
+    const poll = setInterval(check, 30000);
+    document.addEventListener('visibilitychange', check);
     return () => {
       mounted.current = false;
       clearTimeout(initialCheck);
       clearInterval(poll);
-      clearInterval(update);
-      document.removeEventListener('visibilitychange', visible);
+      document.removeEventListener('visibilitychange', check);
     };
-  }, [read, refresh]);
+  }, [read]);
   return <Context.Provider value={{ data, error, checking, refresh }}>{children}</Context.Provider>;
 }
 export const useData = () => useContext(Context);

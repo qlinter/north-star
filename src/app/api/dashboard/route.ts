@@ -1,15 +1,19 @@
-import { csrfToken, guideDashboard, withFeedDatabase } from '../../../server/db/feeds';
+import { csrfToken, guideDashboard, withMarketDatabase } from '../../../server/db/feeds';
 import { errorResponse } from '../../../server/http';
+import { startDataWorker } from '../../../server/data/worker-host';
+import { reportLocalFailure } from '../../../server/diagnostics';
 export const runtime = 'nodejs';
 export function GET() {
+  startDataWorker();
   try {
-    return withFeedDatabase((db) =>
+    return withMarketDatabase((db) =>
       Response.json(
         { dashboard: guideDashboard(db), token: csrfToken(db) },
         { headers: { 'Cache-Control': 'no-store' } },
       ),
     );
-  } catch {
+  } catch (error) {
+    reportLocalFailure('market-api', error);
     return errorResponse(
       'STORAGE_UNAVAILABLE',
       '本地数据暂不可读，请检查数据目录与运行日志。',

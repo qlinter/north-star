@@ -12,12 +12,12 @@ export function Shell({ children }: { children: React.ReactNode }) {
         跳至主要内容
       </a>
       <header className="site-header">
-        <Link className="brand" href="/overview" aria-label="Northstar 总览">
+        <Link className="brand" href="/overview" prefetch={false} aria-label="NorthStar 总览">
           <span className="brand-mark">
             <Icon name="star" size={25} />
           </span>
           <span>
-            northstar<span className="brand-caption">数据聚合指引中心</span>
+            NorthStar<span className="brand-caption">Personal Crypto Research OS</span>
           </span>
         </Link>
         <nav className="primary-nav" aria-label="主导航">
@@ -27,6 +27,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
           ].map(([href, title]) => (
             <Link
               href={href}
+              prefetch={false}
               key={href}
               aria-current={pathname.startsWith(href) ? 'page' : undefined}
             >
@@ -35,24 +36,14 @@ export function Shell({ children }: { children: React.ReactNode }) {
           ))}
         </nav>
         <div className="header-actions">
-          <Link className="status-link" href="/data-health">
-            <span className="status-dot" />
-            数据状态
-          </Link>
-          <Link className="icon-button settings-link" href="/settings" aria-label="设置">
+          <Link className="icon-button" href="/settings" prefetch={false} aria-label="设置">
             <Icon name="sliders" />
           </Link>
         </div>
       </header>
       <div className="workspace">
         <main id="main">{children}</main>
-        <footer>
-          <span>Northstar · 从核心问题出发，找到数据来源</span>
-          <span>
-            行情与指标指引 <span className="footer-dot">·</span> USD{' '}
-            <span className="footer-dot">·</span> Asia/Shanghai
-          </span>
-        </footer>
+        <footer>NorthStar</footer>
       </div>
     </>
   );

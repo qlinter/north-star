@@ -2,7 +2,7 @@ export function Icon({
   name,
   size = 20,
 }: {
-  name: 'star' | 'arrow' | 'grid' | 'sliders' | 'spark' | 'book' | 'close';
+  name: 'star' | 'arrow' | 'grid' | 'sliders' | 'refresh';
   size?: number;
 }) {
   const paths = {
@@ -10,9 +10,7 @@ export function Icon({
     arrow: 'M5 12h14M13 6l6 6-6 6',
     grid: 'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z',
     sliders: 'M4 5h16M4 12h16M4 19h16M8 2v6M16 9v6M10 16v6',
-    spark: 'M12 3 14 9l6 2-6 2-2 6-2-6-6-2 6-2zM20 3v4M18 5h4',
-    book: 'M4 3h13a3 3 0 0 1 3 3v15H6a3 3 0 0 1-3-3V6a3 3 0 0 1 3-3M3 17h17M8 7h7M8 11h5',
-    close: 'M6 6l12 12M18 6 6 18',
+    refresh: 'M20 7v5h-5M4 17v-5h5M5.5 9A7 7 0 0 1 18 7l2 5M4 12l2 5a7 7 0 0 0 12.5-2',
   };
   return (
     <svg

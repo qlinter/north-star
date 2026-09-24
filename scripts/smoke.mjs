@@ -41,6 +41,11 @@ for (const created of [true, false]) {
 const root = await fetch(base, { redirect: 'manual' });
 assert.equal(root.status, 307);
 assert.equal(root.headers.get('location'), '/overview');
+for (const route of ['/data-health', '/tracking', '/settings/data', '/settings/model']) {
+  const response = await fetch(new URL(route, base), { redirect: 'manual' });
+  assert.equal(response.status, 307, route);
+  assert.equal(response.headers.get('location'), '/settings', route);
+}
 const pages = [
   '/overview',
   '/assets',

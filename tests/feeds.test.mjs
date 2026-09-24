@@ -226,6 +226,44 @@ test('failed refresh retains old timestamps, derives stale and cannot bypass bac
     );
   });
 });
+test('quote fallback retries transient failures on its normal cadence and honors rate limits', async () => {
+  await withTestDatabase(async (db) => {
+    migrate(db);
+    for (let i = 0; i < 3; i++) {
+      const started = `2026-09-22T04:0${i}:00.000Z`;
+      const finished = `2026-09-22T04:0${i}:10.000Z`;
+      db.prepare("UPDATE feed_jobs SET next_run=? WHERE id='cg-quotes'").run(started);
+      assert.equal(claim(db, 'backup', started, ['cg-quotes']).id, 'cg-quotes');
+      finish(
+        db,
+        'cg-quotes',
+        'backup',
+        { readings: [], hash: null, state: 'failed', error: 'network timeout' },
+        started,
+        finished,
+      );
+      assert.equal(
+        db.prepare("SELECT next_run FROM feed_jobs WHERE id='cg-quotes'").get().next_run,
+        `2026-09-22T04:0${i + 5}:10.000Z`,
+      );
+    }
+    const started = '2026-09-22T04:10:00.000Z';
+    db.prepare("UPDATE feed_jobs SET next_run=? WHERE id='cg-quotes'").run(started);
+    assert.equal(claim(db, 'backup', started, ['cg-quotes']).id, 'cg-quotes');
+    finish(
+      db,
+      'cg-quotes',
+      'backup',
+      { readings: [], hash: null, state: 'failed', error: 'HTTP 429', source_backoff_seconds: 900 },
+      started,
+      '2026-09-22T04:10:10.000Z',
+    );
+    assert.ok(
+      db.prepare("SELECT next_run FROM feed_jobs WHERE id='cg-quotes'").get().next_run >=
+        '2026-09-22T04:25:10.000Z',
+    );
+  });
+});
 test('invalid binding rolls back the entire publication batch', async () => {
   await withTestDatabase(async (db) => {
     migrate(db);

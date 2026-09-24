@@ -8,6 +8,15 @@ export const Health = z.strictObject({
   storage: z.strictObject({
     state: z.enum(['not_initialized', 'unavailable', 'ready']),
     driver: z.enum(['ok', 'unavailable']),
+    issue: z
+      .enum([
+        'CONFIG_INVALID',
+        'SCHEMA_UNSUPPORTED',
+        'SCHEMA_INCOMPLETE',
+        'DATABASE_UNAVAILABLE',
+        'DATABASE_ERROR',
+      ])
+      .nullable(),
     message: z.string(),
   }),
   ingestion: z.enum(['not_started', 'worker_online', 'worker_offline']),

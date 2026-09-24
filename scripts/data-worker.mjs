@@ -1,39 +1,49 @@
 import { randomUUID } from 'node:crypto';
 import { setTimeout as delay } from 'node:timers/promises';
-import { openFeedDatabase } from '../src/server/db/feeds.ts';
+import { openMarketDatabase } from '../src/server/db/feeds.ts';
 import { guideDashboard } from '../src/server/db/feeds.ts';
 import { workOnce } from '../src/server/data/worker.ts';
+import { localIssue } from '../src/server/diagnostics.ts';
 
 // A child of the app exits on IPC disconnect, including forced Windows shutdown.
 if (process.send) process.on('disconnect', () => process.exit(0));
 const once = process.argv.includes('--once');
-const db = openFeedDatabase(),
-  owner = randomUUID();
-let stopping = false;
-for (const signal of ['SIGINT', 'SIGTERM'])
-  process.on(signal, () => {
-    stopping = true;
-  });
 try {
-  do {
-    const worked = await workOnce(db, owner);
-    if (!worked && once) break;
-    if (!worked) await delay(2000);
-  } while (!stopping);
-  if (once) {
-    const result = guideDashboard(db);
-    console.log(
-      JSON.stringify(
-        {
-          observations: result.observation_count,
-          jobs: result.jobs.map(({ id, state, error }) => ({ id, state, error })),
-        },
-        null,
-        2,
-      ),
-    );
-    if (result.jobs.some((job) => job.state === 'failed')) process.exitCode = 1;
+  const db = openMarketDatabase(),
+    owner = randomUUID();
+  // Keep routine quote writes from retaining the default ~4 MiB WAL window.
+  db.pragma('wal_autocheckpoint = 256');
+  let stopping = false;
+  for (const signal of ['SIGINT', 'SIGTERM'])
+    process.on(signal, () => {
+      stopping = true;
+    });
+  try {
+    do {
+      const worked = await workOnce(db, owner);
+      if (!worked && once) break;
+      if (!worked) await delay(2000);
+    } while (!stopping);
+    if (once) {
+      const result = guideDashboard(db);
+      console.log(
+        JSON.stringify(
+          {
+            observations: result.observation_count,
+            jobs: result.jobs.map(({ id, state, error }) => ({ id, state, error })),
+          },
+          null,
+          2,
+        ),
+      );
+      if (result.jobs.some((job) => job.state === 'failed')) process.exitCode = 1;
+    }
+  } finally {
+    db.close();
   }
-} finally {
-  db.close();
+} catch (error) {
+  const issue = localIssue(error);
+  if (process.send) process.send({ type: 'fatal', issue });
+  else console.error(`[Northstar] Data worker: ${issue}. Check local configuration and storage.`);
+  process.exitCode = 1;
 }

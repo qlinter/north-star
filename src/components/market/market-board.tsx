@@ -68,19 +68,8 @@ export function MarketBoard() {
   return (
     <>
       <RefreshBar />
-      <section className="panel feed-panel">
-        <div className="section-heading">
-          <div>
-            <h2>五币行情</h2>
-            <p>点击标的进入核心指标指引；点开数值查看精确值、时间与来源。</p>
-          </div>
-          <span className="subtle-label">5 ASSETS</span>
-        </div>
+      <section className="panel feed-panel" aria-label="行情数据">
         <div className="table-scroll" tabIndex={0} role="region" aria-label="五币行情表格">
-          <p className="feed-explanation">
-            优先展示价格有效且覆盖更完整的同源行情；缺项的其他来源数值单列为补充。时间为该行价格时间，行情约
-            5 分钟更新。
-          </p>
           <table>
             <caption className="sr-only">五币最新聚合行情</caption>
             <thead>
@@ -91,7 +80,7 @@ export function MarketBoard() {
                 <th>7d 涨跌</th>
                 <th>市值</th>
                 <th>24h 成交额</th>
-                <th>来源时间</th>
+                <th>来源 &amp; 时间</th>
               </tr>
             </thead>
             <tbody>
@@ -102,7 +91,6 @@ export function MarketBoard() {
                     <td>
                       <Link href={`/assets/${asset.slug}`}>
                         <AssetIdentity asset={asset} />
-                        <span className="text-link">核心指标 →</span>
                       </Link>
                     </td>
                     {row.cells.map((cell) => (
@@ -112,7 +100,11 @@ export function MarketBoard() {
                     ))}
                     <td>
                       <small>
-                        {row.source === 'coingecko' ? 'CoinGecko · 备用' : 'CoinMarketCap'}
+                        {row.price?.value !== null && row.price?.value !== undefined
+                          ? row.source === 'coingecko'
+                            ? 'CoinGecko'
+                            : 'CoinMarketCap'
+                          : '—'}
                         <br />
                         {dateLabel(row.price?.source_published_at ?? null)}
                       </small>

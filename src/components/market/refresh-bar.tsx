@@ -1,27 +1,23 @@
 'use client';
 import { useData } from '../data-provider';
+import { Icon } from '../icon';
 export function RefreshBar() {
-  const { data, error, checking, refresh } = useData();
-  const running = data?.jobs.some((job) => job.state === 'running');
+  const { error, checking, refresh } = useData();
   return (
     <div className="refresh-bar">
-      <div aria-live="polite">
-        <strong>
-          {error ??
-            (running
-              ? '正在获取到期数据…'
-              : data?.worker_online
-                ? '后台更新已开启'
-                : '等待后台连接')}
-        </strong>
-        <p>行情约 5 分钟 · 先显示缓存 · 北京时间</p>
-        {data && !data.worker_online && (
-          <p>后台未在线或正在启动，缓存仍可查看。若持续如此，请重启 Northstar。</p>
-        )}
-      </div>
-      <button className="button" disabled={checking} onClick={() => void refresh()}>
-        {checking ? '刷新中…' : '刷新'}
+      <button
+        className="icon-button refresh-button"
+        type="button"
+        disabled={checking}
+        title={error ?? '刷新行情'}
+        aria-label={checking ? '刷新中' : '刷新行情'}
+        onClick={() => void refresh()}
+      >
+        <Icon name="refresh" size={20} />
       </button>
+      <span className="sr-only" aria-live="polite">
+        {checking ? '刷新中' : error}
+      </span>
     </div>
   );
 }

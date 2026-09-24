@@ -1,5 +1,14 @@
-import { assets } from './assets.ts';
 import { feedBindings } from './feeds.ts';
+
+// Frozen identities and copy from the published v1 workspace. Current guide
+// headings must never change a persisted profile under the same version.
+const legacyAssets = [
+  { slug: 'btc', question: '需求与持有结构，是否支持长期价值？' },
+  { slug: 'eth', question: '链上需求能否转化为 ETH 的价值捕获？' },
+  { slug: 'bnb', question: '生态使用与实际销毁，如何影响供需？' },
+  { slug: 'sol', question: '活跃交易是否形成持续的付费需求？' },
+  { slug: 'hype', question: '协议使用、实际回购与供给释放是否匹配？' },
+];
 
 export type ModuleDefinition = {
   id: string;
@@ -62,7 +71,7 @@ const core: Record<string, [string, string, ModuleDefinition['group'], string, s
 };
 
 // IDs include the presentation/semantic version. Registry edits require a profile version bump.
-export const legacyAssetProfiles: AssetProfile[] = assets.map((asset) => {
+export const legacyAssetProfiles: AssetProfile[] = legacyAssets.map((asset) => {
   const modules: ModuleDefinition[] = [];
   const add = (
     key: string,

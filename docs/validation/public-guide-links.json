@@ -1,0 +1,243 @@
+{
+  "reviewed_at": "2026-09-24",
+  "scope": "五币核心指标全部入口；仅验证基础数据公开可读，不要求整站所有增值功能免费。未登录、未订阅、未连接钱包。",
+  "limitations": "一次人工复核不保证未来可用性或所有地区访问。网站可出现付费功能广告，但所选指标不能以登录、订阅为读取前提。纯 HTTP 200、空图或说明文本不算动态数据已验证。",
+  "sources": [
+    {
+      "url": "https://blobscan.com/",
+      "access": "public",
+      "checked_at": "2026-09-24",
+      "method": "anonymous-browser-render",
+      "evidence": "匿名浏览器呈现 blob gas 价格、使用统计、最近区块和交易费用。"
+    },
+    {
+      "url": "https://bnbburn.info/",
+      "access": "public",
+      "checked_at": "2026-09-24",
+      "method": "anonymous-browser-render",
+      "evidence": "匿名浏览器加载后呈现实时销毁、已执行季度销毁、下一季度估计和区块记录；初始 HTML 的零占位不是数据。"
+    },
+    {
+      "url": "https://defillama.com/chain/bsc",
+      "access": "public",
+      "checked_at": "2026-09-24",
+      "method": "anonymous-page-content",
+      "evidence": "未登录读取到指定链 TVL、协议排名与费用等总览；ETH / BSC / SOL 同时含 Active Addresses / Transactions。"
+    },
+    {
+      "url": "https://defillama.com/chain/ethereum",
+      "access": "public",
+      "checked_at": "2026-09-24",
+      "method": "anonymous-page-content",
+      "evidence": "未登录读取到指定链 TVL、协议排名与费用等总览；ETH / BSC / SOL 同时含 Active Addresses / Transactions。"
+    },
+    {
+      "url": "https://defillama.com/chain/hyperliquid-l1",
+      "access": "public",
+      "checked_at": "2026-09-24",
+      "method": "anonymous-page-content",
+      "evidence": "未登录读取到指定链 TVL、协议排名与费用等总览；ETH / BSC / SOL 同时含 Active Addresses / Transactions。"
+    },
+    {
+      "url": "https://defillama.com/chain/solana",
+      "access": "public",
+      "checked_at": "2026-09-24",
+      "method": "anonymous-page-content",
+      "evidence": "未登录读取到指定链 TVL、协议排名与费用等总览；ETH / BSC / SOL 同时含 Active Addresses / Transactions。"
+    },
+    {
+      "url": "https://defillama.com/dexs/chain/bsc",
+      "access": "public",
+      "checked_at": "2026-09-24",
+      "method": "anonymous-page-content",
+      "evidence": "未登录读取到指定链 DEX 成交及协议排名，不依赖付费 API 或企业面板。"
+    },
+    {
+      "url": "https://defillama.com/dexs/chain/ethereum",
+      "access": "public",
+      "checked_at": "2026-09-24",
+      "method": "anonymous-page-content",
+      "evidence": "未登录读取到指定链 DEX 成交及协议排名，不依赖付费 API 或企业面板。"
+    },
+    {
+      "url": "https://defillama.com/dexs/chain/hyperliquid-l1",
+      "access": "public",
+      "checked_at": "2026-09-24",
+      "method": "anonymous-page-content",
+      "evidence": "未登录读取到指定链 DEX 成交及协议排名，不依赖付费 API 或企业面板。"
+    },
+    {
+      "url": "https://defillama.com/dexs/chain/solana",
+      "access": "public",
+      "checked_at": "2026-09-24",
+      "method": "anonymous-page-content",
+      "evidence": "未登录读取到指定链 DEX 成交及协议排名，不依赖付费 API 或企业面板。"
+    },
+    {
+      "url": "https://defillama.com/protocol/hyperliquid-perps",
+      "access": "public",
+      "checked_at": "2026-09-24",
+      "method": "anonymous-page-content",
+      "evidence": "未登录读取到 Hyperliquid Perps 费用、收入、成交、清算与 OI，并阅读其统计方法。"
+    },
+    {
+      "url": "https://defillama.com/stablecoins/bsc",
+      "access": "public",
+      "checked_at": "2026-09-24",
+      "method": "anonymous-page-content",
+      "evidence": "未登录读取到指定链稳定币总量、7 日 / 30 日变化及币种列表。"
+    },
+    {
+      "url": "https://defillama.com/stablecoins/ethereum",
+      "access": "public",
+      "checked_at": "2026-09-24",
+      "method": "anonymous-page-content",
+      "evidence": "未登录读取到指定链稳定币总量、7 日 / 30 日变化及币种列表。"
+    },
+    {
+      "url": "https://defillama.com/stablecoins/hyperliquid-l1",
+      "access": "public",
+      "checked_at": "2026-09-24",
+      "method": "anonymous-page-content",
+      "evidence": "未登录读取到指定链稳定币总量、7 日 / 30 日变化及币种列表。"
+    },
+    {
+      "url": "https://defillama.com/stablecoins/solana",
+      "access": "public",
+      "checked_at": "2026-09-24",
+      "method": "anonymous-page-content",
+      "evidence": "未登录读取到指定链稳定币总量、7 日 / 30 日变化及币种列表。"
+    },
+    {
+      "url": "https://farside.co.uk/bitcoin-etf-flow-all-data/",
+      "access": "public",
+      "checked_at": "2026-09-24",
+      "method": "anonymous-page-content",
+      "evidence": "未登录读取到 ETF 每日基金列、合计与 US$m 单位；导航中的 Login 不阻挡表格。"
+    },
+    {
+      "url": "https://farside.co.uk/eth/",
+      "access": "public",
+      "checked_at": "2026-09-24",
+      "method": "anonymous-page-content",
+      "evidence": "未登录读取到 ETF 每日基金列、合计与 US$m 单位；导航中的 Login 不阻挡表格。"
+    },
+    {
+      "url": "https://hypurrscan.io/address/0xfefefefefefefefefefefefefefefefefefefefe",
+      "access": "public",
+      "checked_at": "2026-09-24",
+      "method": "anonymous-browser-render",
+      "evidence": "匿名浏览器显示 AF 地址余额与已执行 Buy 成交的数量、价格、时间；无需连接钱包，不声称提供完整日汇总。"
+    },
+    {
+      "url": "https://l2beat.com/layer2s/summary",
+      "access": "public",
+      "checked_at": "2026-09-24",
+      "method": "anonymous-browser-render",
+      "evidence": "匿名浏览器加载后呈现 TVS、活动曲线、项目规模与 Stage；使用新 canonical 地址。"
+    },
+    {
+      "url": "https://mempool.space/",
+      "access": "public",
+      "checked_at": "2026-09-24",
+      "method": "anonymous-browser-render",
+      "evidence": "匿名浏览器呈现待确认交易、区块高度、费率和费用；自动重定向中文页面，登录可选。"
+    },
+    {
+      "url": "https://mempool.space/mining",
+      "access": "public",
+      "checked_at": "2026-09-24",
+      "method": "anonymous-browser-render",
+      "evidence": "匿名浏览器呈现近 144 区块奖励、矿池出块分布、算力、难度与历史调整。"
+    },
+    {
+      "url": "https://status.solana.com/",
+      "access": "public",
+      "checked_at": "2026-09-24",
+      "method": "anonymous-page-content",
+      "evidence": "未登录读取到网络组件状态、可用性与历史事件。"
+    },
+    {
+      "url": "https://ultrasound.money/",
+      "access": "public",
+      "checked_at": "2026-09-24",
+      "method": "anonymous-browser-render",
+      "evidence": "匿名浏览器实际呈现 ETH supply change、issued、burned、当前供给与 blob 相关费用。"
+    },
+    {
+      "url": "https://www.coingecko.com/en/coins/hyperliquid",
+      "access": "public",
+      "checked_at": "2026-09-24",
+      "method": "anonymous-page-content",
+      "evidence": "未登录读取到对应代币概览中的流通供给、总量、市值和 FDV，不要求 API Key。"
+    },
+    {
+      "url": "https://www.coingecko.com/en/coins/solana",
+      "access": "public",
+      "checked_at": "2026-09-24",
+      "method": "anonymous-page-content",
+      "evidence": "未登录读取到对应代币概览中的流通供给、总量、市值和 FDV，不要求 API Key。"
+    },
+    {
+      "url": "https://www.lookintobitcoin.com/charts/hodl-waves/",
+      "access": "public",
+      "checked_at": "2026-09-24",
+      "method": "anonymous-browser-render",
+      "evidence": "匿名浏览器实际呈现 100% 堆叠币龄图与各币龄图例，不需要订阅。",
+      "replaces": "BGeometrics HODL 图",
+      "change_reason": "原图区在匿名复核时未正常加载，改用已渲染的公开基础图；币龄图不等同于实体调整 LTH。"
+    },
+    {
+      "url": "https://www.lookintobitcoin.com/charts/mvrv-zscore/",
+      "access": "public",
+      "checked_at": "2026-09-24",
+      "method": "anonymous-browser-render",
+      "evidence": "匿名浏览器实际呈现 Realized Cap、Market Cap、MVRV 图例与 Z-Score 图线。基础图不需要账户；告警、快更新和 API 为另外的产品。",
+      "replaces": "BGeometrics capitalization / MVRV 图",
+      "change_reason": "原图区在匿名复核时未正常加载，改用已渲染的公开基础图；沿用已核对的指标口径。"
+    },
+    {
+      "url": "https://www.validatorqueue.com/",
+      "access": "public",
+      "checked_at": "2026-09-24",
+      "method": "anonymous-page-content",
+      "evidence": "未登录读取到 Entry / Exit 队列数量、等待时间、质押 ETH、验证者与收益率。"
+    },
+    {
+      "url": "https://www.validators.app/validators?locale=en&network=mainnet",
+      "access": "public",
+      "checked_at": "2026-09-24",
+      "method": "anonymous-browser-render",
+      "evidence": "公开主网列表显示 active stake、佣金、版本、运行质量字段；匿名浏览器也完成复核。"
+    }
+  ],
+  "excluded": [
+    {
+      "source": "Glassnode LTH / Tokenomist",
+      "reason": "不满足本轮免登录免订阅的选源约束，不作为当前指标入口；不将付费明细或未知解锁表包装成公开数据。"
+    },
+    {
+      "source": "BGeometrics capitalization / MVRV / HODL / SOPR",
+      "reason": "条款说明图表免费，但本轮匿名浏览器图区未正常加载；成本与币龄改用已渲染的 Look Into Bitcoin 基础图。不据此判定原站收费。"
+    },
+    {
+      "source": "Bitbo realized-price / hodl-waves；Solscan",
+      "reason": "本轮匿名访问停在人机验证，未确认数据呈现；不作为当前入口，不推断必须付费。"
+    },
+    {
+      "source": "Blockchain.com MVRV",
+      "reason": "匿名浏览器出现 canvas drawImage 错误，未采用；网络维度改用 mempool。"
+    },
+    {
+      "source": "Etherscan / BscScan 原生费用图",
+      "reason": "本轮未确认可用，改用 DefiLlama 公开 USD 费用；明确改变单位和口径，不冒充原生数量。"
+    }
+  ],
+  "changes": [
+    "BTC LTH 改为 UTXO 币龄分布，明确非同口径。",
+    "ETH 发行与多类销毁合并一组，新增 ETF、DeFi、活跃、质押和 L2。",
+    "BNB 增加 TVL、活跃、应用收入与 BEP-95。",
+    "SOL 未验证的 7 日供给差分改为当前供给，增加验证者和状态。",
+    "HYPE 不展示未验证的未来 30 日解锁及 7 日供给差分；增加 OI、清算、生态资金与应用。"
+  ]
+}

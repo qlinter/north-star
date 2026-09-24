@@ -1,8 +1,8 @@
-# Northstar
+# NorthStar
 
 本地加密资产数据聚合指引中心，关注 BTC / ETH / BNB / SOL / HYPE。
 
-首页保留五币最新行情；标的详情提供 **24 项核心指标**的外部来源、用途和可折叠说明。后台仅运行行情主备任务。已有观测、固定证据、笔记和布局记录继续保留；真实模型调用关闭。
+首页保留五币最新行情；标的详情提供 **43 项核心指标**的公开外链、用途和可折叠说明，无需登录或订阅。详情静态生成，不读取数据库、不轮询行情；行情页按需启动两个主备任务。设置只保留行情状态与使用说明。旧私人记录保留，真实模型调用关闭。
 
 ## 本地启动
 
@@ -16,7 +16,7 @@ npm run check
 npm run dev
 ```
 
-打开 [Northstar](http://127.0.0.1:3000/overview)。配置、生产启动和数据恢复见[运行手册](docs/operations.md)。
+打开 [NorthStar](http://127.0.0.1:3000/overview)。配置、生产启动和数据恢复见[运行手册](docs/operations.md)。
 
 ## 项目文档
 
@@ -28,6 +28,6 @@ npm run dev
 | [开发计划](docs/development.md) | 当前进度、本轮交付、下一步与验收 |
 | [历史记录](docs/archive/history.md) | 已发生的关键决策、验证及原始证据索引 |
 
-指标完整文案和链接以 [metric-guide.ts](src/config/metric-guide.ts) 为准，依赖版本以 [package-lock.json](package-lock.json) 为准，不在多份文档重复抄录。历史 JSON / CSV / TAP 证据保存在 [docs/validation](docs/validation/)，早期实验命令见[可行性试验说明](scripts/feasibility/README.md)。
+指标完整文案和链接以 [metric-guide.ts](src/config/metric-guide.ts) 为准，依赖版本以 [package-lock.json](package-lock.json) 为准，不在多份文档重复抄录。历史 JSON / CSV / TAP 证据保存在 [docs/validation](docs/validation/)，按需探测命令见[手动来源探测](scripts/feasibility/README.md)。
 
 维护时直接更新对应文档；只有重大决策和验证结论进入历史记录。旧完整工作台方案和失效操作说明不再混入当前文档，需要时从 Git 历史查看。`npm run docs:check` 检查仓库内文档链接和标题锚点。

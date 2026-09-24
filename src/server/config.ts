@@ -10,8 +10,18 @@ export function readDataKeys(environment: NodeJS.ProcessEnv = process.env) {
   };
 }
 
-const Configuration = z.object({
+const StorageConfiguration = z.object({
   NORTHSTAR_DATA_DIR: z.string().trim().min(1).default('.local/northstar'),
+});
+
+// Quote storage must remain usable when the optional, inactive model is misconfigured.
+export function readStorageConfig(environment: NodeJS.ProcessEnv = process.env) {
+  const result = StorageConfiguration.safeParse(environment);
+  if (!result.success) throw new Error('Invalid local configuration');
+  return { dataDirectory: path.resolve(result.data.NORTHSTAR_DATA_DIR) };
+}
+
+const Configuration = StorageConfiguration.extend({
   DEEPSEEK_API_KEY: z.string().default(''),
   DEEPSEEK_MODEL: z
     .string()

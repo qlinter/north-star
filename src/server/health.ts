@@ -2,17 +2,19 @@ import 'server-only';
 import { Health } from '../shared/contracts/health.ts';
 import { publicConfiguration } from './config.ts';
 import { probeSqlite } from './db/probe.ts';
-import { guideDashboard, withFeedDatabase } from './db/feeds.ts';
+import { guideDashboard, withMarketDatabase } from './db/feeds.ts';
+import { reportLocalFailure, type LocalIssue } from './diagnostics.ts';
 import type { Dashboard } from '../shared/dashboard.ts';
 
 export function getHealth() {
   let available = false;
   let data: Dashboard | null = null;
+  let issue: LocalIssue | null = null;
   try {
     available = probeSqlite();
-    data = withFeedDatabase(guideDashboard);
-  } catch {
-    /* Report a stable public status, never a native error/path. */
+    data = withMarketDatabase(guideDashboard);
+  } catch (error) {
+    issue = reportLocalFailure('health', error);
   }
   return Health.parse({
     app: 'northstar',
@@ -21,6 +23,7 @@ export function getHealth() {
     storage: {
       state: data ? 'ready' : 'unavailable',
       driver: available ? 'ok' : 'unavailable',
+      issue,
       message: data
         ? 'SQLite 已保存来源、筛选观测、修订及刷新任务'
         : '本地存储暂不可用，请检查本机目录和安装',

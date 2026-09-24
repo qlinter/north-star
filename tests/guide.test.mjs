@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { withTestDatabase } from './helpers/database.mjs';
 import {
   migrate,
@@ -9,17 +10,32 @@ import {
   requestRefresh,
 } from '../src/server/db/feeds.ts';
 import { workOnce } from '../src/server/data/worker.ts';
-import { metricGuides } from '../src/config/metric-guide.ts';
-import { assetProfiles } from '../src/config/asset-workspace.ts';
+import { metricGuides, guideReviewedAt } from '../src/config/metric-guide.ts';
+import { assets } from '../src/config/assets.ts';
+import { matchesGuideQuery } from '../src/shared/guide-search.ts';
 
-test('guide preserves the complete per-asset core selection with safe source links', () => {
-  for (const profile of assetProfiles) {
-    const expected = profile.modules
-      .filter((m) => /^g[123]$/.test(m.group))
-      .map((m) => m.id.split(':')[1])
-      .sort();
-    const actual = metricGuides[profile.asset];
-    assert.deepEqual(actual.map((m) => m.key).sort(), expected);
+test('guide search matches asset and metric concepts with all typed terms', () => {
+  const asset = assets.find((entry) => entry.slug === 'btc');
+  const metric = metricGuides.btc.find((entry) => entry.key === 'mvrv');
+  assert.ok(asset && metric);
+  assert.equal(matchesGuideQuery('BTC MVRV', asset, metric), true);
+  assert.equal(matchesGuideQuery('bitcoin  估值', asset, metric), true);
+  assert.equal(matchesGuideQuery('ETH MVRV', asset, metric), false);
+  assert.equal(matchesGuideQuery('  ', asset, metric), true);
+});
+
+test('current guides cover three dimensions and only reviewed public source pages', () => {
+  const review = JSON.parse(
+    readFileSync(new URL('../docs/validation/public-guide-links.json', import.meta.url), 'utf8'),
+  );
+  const reviewed = new Map(review.sources.map((source) => [source.url, source]));
+  const used = new Set();
+  assert.equal(review.reviewed_at, guideReviewedAt);
+  assert.deepEqual(Object.keys(metricGuides).sort(), assets.map((a) => a.slug).sort());
+  for (const asset of assets) {
+    const actual = metricGuides[asset.slug];
+    assert.ok(actual.length >= 8);
+    assert.deepEqual([...new Set(actual.map((m) => m.group))].sort(), [1, 2, 3]);
     assert.equal(new Set(actual.map((m) => m.key)).size, actual.length);
     for (const metric of actual) {
       assert.ok(metric.definition && metric.reading && metric.caution && metric.purpose);
@@ -27,9 +43,14 @@ test('guide preserves the complete per-asset core selection with safe source lin
       for (const source of metric.links) {
         assert.equal(new URL(source.url).protocol, 'https:');
         assert.ok(source.note);
+        const entry = reviewed.get(source.url);
+        assert.equal(entry?.access, 'public', source.url);
+        assert.ok(entry.evidence && entry.method);
+        used.add(source.url);
       }
     }
   }
+  assert.deepEqual([...used].sort(), [...reviewed.keys()].sort());
 });
 
 test('default worker skips every legacy job even after refresh and restart registration', async () => {

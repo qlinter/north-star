@@ -11,7 +11,7 @@ import {
   type Dashboard,
   type FeedJob,
 } from '../../shared/dashboard.ts';
-import { readServerConfig } from '../config.ts';
+import { readStorageConfig } from '../config.ts';
 import { backupDatabase, migrateResearch } from './research-schema.ts';
 import { DAY, historyEnd, isHistoryJob } from '../../config/history.ts';
 import { migrateWorkspace } from './workspace.ts';
@@ -82,26 +82,79 @@ export function migrate(db: Database.Database) {
     db.prepare('INSERT OR IGNORE INTO feed_meta VALUES (?, ?)').run('csrf', randomUUID());
   }).immediate();
 }
-export function openFeedDatabase() {
-  const config = readServerConfig();
-  if (!config.ok) throw new Error('Invalid local configuration');
+function openDatabase(prepare: (db: Database.Database) => void) {
+  const config = readStorageConfig();
   mkdirSync(config.dataDirectory, { recursive: true });
   const db = new Database(path.join(config.dataDirectory, 'northstar.sqlite'));
   try {
-    migrate(db);
+    prepare(db);
     return db;
   } catch (error) {
     db.close();
     throw error;
   }
 }
-export function withFeedDatabase<T>(run: (db: Database.Database) => T): T {
-  const db = openFeedDatabase();
+export function openFeedDatabase() {
+  return openDatabase(migrate);
+}
+
+// A v4 market read only needs the quote schema. Research/profile compatibility is
+// checked by the legacy routes, never on each homepage request or worker restart.
+export function prepareMarketDatabase(db: Database.Database) {
+  db.pragma('foreign_keys = ON');
+  db.pragma('busy_timeout = 5000');
+  db.pragma('journal_mode = WAL');
+  const version = db.pragma('user_version', { simple: true }) as number;
+  if (version > 4) throw new Error('Unsupported database version');
+  if (version < 4) {
+    migrate(db);
+    return;
+  }
+  const requiredTables = [
+    'feed_meta',
+    'feed_sources',
+    'feed_bindings',
+    'feed_jobs',
+    'feed_observations',
+    'feed_runs',
+    'feed_refresh_requests',
+  ];
+  const rows = db
+    .prepare(
+      `SELECT name FROM sqlite_master WHERE type='table' AND name IN (${requiredTables.map(() => '?').join(',')})`,
+    )
+    .all(...requiredTables) as { name: string }[];
+  if (rows.length !== requiredTables.length) throw new Error('Market schema incomplete');
+  const activeJobs = db
+    .prepare('SELECT id FROM feed_jobs WHERE id IN (?, ?)')
+    .all(...guideJobIds) as { id: string }[];
+  if (activeJobs.length !== guideJobIds.length) throw new Error('Market jobs incomplete');
+  const activeBindings = feedBindings.filter((binding) => isGuideJob(binding.job));
+  const bindingCount = db
+    .prepare(
+      `SELECT count(*) AS count FROM feed_bindings WHERE id IN (${activeBindings.map(() => '?').join(',')})`,
+    )
+    .get(...activeBindings.map((binding) => binding.id)) as { count: number };
+  if (bindingCount.count !== activeBindings.length) throw new Error('Market bindings incomplete');
+}
+
+export function openMarketDatabase() {
+  return openDatabase(prepareMarketDatabase);
+}
+
+function withDatabase<T>(open: () => Database.Database, run: (db: Database.Database) => T): T {
+  const db = open();
   try {
     return run(db);
   } finally {
     db.close();
   }
+}
+export function withMarketDatabase<T>(run: (db: Database.Database) => T): T {
+  return withDatabase(openMarketDatabase, run);
+}
+export function withFeedDatabase<T>(run: (db: Database.Database) => T): T {
+  return withDatabase(openFeedDatabase, run);
 }
 export function csrfToken(db: Database.Database): string {
   return (db.prepare("SELECT value FROM feed_meta WHERE key = 'csrf'").get() as { value: string })
@@ -240,7 +293,9 @@ export function finish(
           : result.state === 'blocked'
             ? 3600
             : result.state === 'failed'
-              ? Math.min(interval * 2 ** Math.min(failures, 6), 21600)
+              ? jobId === 'cg-quotes' && !result.source_backoff_seconds
+                ? interval
+                : Math.min(interval * 2 ** Math.min(failures, 6), 21600)
               : result.state === 'partial'
                 ? Math.min(interval, 21600)
                 : interval;
@@ -356,13 +411,20 @@ function readDashboard(db: Database.Database, now: string, guideOnly: boolean): 
       .get(now) as {
       count: number;
     };
+    // A heartbeat from the previous app process must not make a newly started
+    // server report its worker online before this process observes a new beat.
+    const processStartedAt = new Date(Date.now() - process.uptime() * 1000).toISOString();
     return {
       as_of: now,
       source_reviews: guideOnly ? [] : readSourceReviews(db),
       values,
       jobs: guideOnly ? state.filter((job) => isGuideJob(job.id)) : state,
       observation_count: count.count,
-      worker_online: Boolean(lastBeat && Date.parse(now) - Date.parse(lastBeat.value) < 45000),
+      worker_online: Boolean(
+        lastBeat &&
+        lastBeat.value >= processStartedAt &&
+        Date.parse(now) - Date.parse(lastBeat.value) < 45000,
+      ),
       refresh_seconds: 300,
     };
   })();

@@ -3,6 +3,16 @@ const config = {
   poweredByHeader: false,
   serverExternalPackages: ['better-sqlite3'],
   turbopack: { root: import.meta.dirname },
+  async redirects() {
+    return [
+      { source: '/', destination: '/overview', permanent: false },
+      ...['/data-health', '/tracking', '/settings/data', '/settings/model'].map((source) => ({
+        source,
+        destination: '/settings',
+        permanent: false,
+      })),
+    ];
+  },
   async headers() {
     return [
       {

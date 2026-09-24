@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import Image from 'next/image';
 import { Icon } from './icon';
 import type { AssetConfig } from '../config/assets';
 
@@ -6,29 +7,33 @@ export function PageHeading({
   eyebrow,
   title,
   description,
-  action,
 }: {
   eyebrow: string;
   title: string;
-  description: string;
-  action?: React.ReactNode;
+  description?: string;
 }) {
   return (
     <div className="page-heading">
       <div>
         <div className="eyebrow">{eyebrow}</div>
         <h1>{title}</h1>
-        <p>{description}</p>
+        {description && <p>{description}</p>}
       </div>
-      {action}
     </div>
   );
 }
 export function AssetIdentity({ asset }: { asset: AssetConfig }) {
   return (
     <span className="asset-identity">
-      <span className={`coin coin-${asset.color}`}>
-        {asset.symbol === 'BTC' ? '₿' : asset.symbol === 'ETH' ? 'Ξ' : asset.symbol.slice(0, 1)}
+      <span className="coin">
+        <Image
+          className="coin-image"
+          src={`/coins/${asset.slug}.${asset.slug === 'hype' ? 'jpg' : 'png'}`}
+          alt=""
+          width={42}
+          height={42}
+          unoptimized
+        />
       </span>
       <span>
         <strong>{asset.symbol}</strong>

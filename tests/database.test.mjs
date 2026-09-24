@@ -1,19 +1,16 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { access } from 'node:fs/promises';
-import { drizzle } from 'drizzle-orm/better-sqlite3';
-import { sql } from 'drizzle-orm';
 import { withTestDatabase } from './helpers/database.mjs';
 import { probeSqlite } from '../src/server/db/probe.ts';
 
-test('temporary SQLite databases are isolated and removed, exact text survives Drizzle', async () => {
+test('temporary SQLite databases are isolated and removed, exact text survives storage', async () => {
   let firstDirectory;
   await withTestDatabase(async (database, directory) => {
     firstDirectory = directory;
-    const db = drizzle(database);
-    db.run(sql`CREATE TABLE sample (value TEXT NOT NULL)`);
-    db.run(sql`INSERT INTO sample VALUES (${'634453713.201713411'})`);
-    assert.equal(db.get(sql`SELECT value FROM sample`).value, '634453713.201713411');
+    database.exec('CREATE TABLE sample (value TEXT NOT NULL)');
+    database.prepare('INSERT INTO sample VALUES (?)').run('634453713.201713411');
+    assert.equal(database.prepare('SELECT value FROM sample').get().value, '634453713.201713411');
     await withTestDatabase((other) =>
       assert.equal(
         other.prepare("SELECT count(*) AS n FROM sqlite_master WHERE name = 'sample'").get().n,

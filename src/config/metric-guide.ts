@@ -1,8 +1,4 @@
-export type GuideLink = {
-  label: string;
-  url: string;
-  note: string;
-};
+export type GuideLink = { label: string; url: string; note: string };
 export type GuideMetric = {
   key: string;
   group: 1 | 2 | 3;
@@ -14,409 +10,490 @@ export type GuideMetric = {
   links: GuideLink[];
 };
 
-// Editorial review date, not a promise of live availability or data freshness.
-export const guideReviewedAt = '2026-09-23';
+// Anonymous access review, not the data timestamp or an uptime guarantee.
+// Each URL is recorded in docs/validation/public-guide-links.json.
+export const guideReviewedAt = '2026-09-24';
 const link = (label: string, url: string, note: string): GuideLink => ({ label, url, note });
-const ultrasound = link(
-  'ultrasound.money · 供给与费用',
-  'https://ultrasound.money/',
-  '选择 ETH 单位与相同时间窗口；部分分项需要在站内切换。',
-);
-const blobscan = link(
-  'Blobscan · blob 浏览器',
-  'https://blobscan.com/',
-  '动态页面；按站内统计区间查看 blob 付费，不用 blob 数量代替费用。',
-);
-const perps = link(
-  'DefiLlama · Hyperliquid Perps',
-  'https://defillama.com/protocol/hyperliquid-perps',
-  '切换 Perp Volume / Fees 和日频图；先核对 Methodology 与市场覆盖集合。',
-);
-const hypurr = link(
-  'HypurrScan · Assistance Fund',
-  'https://hypurrscan.io/address/0xfefefefefefefefefefefefefefefefefefefefe',
-  '地址来自官方费用文档；动态浏览器内核对成交及余额，未确认提供完整日买入或销毁汇总。',
-);
-const hyperFees = link(
-  'Hyperliquid · 费用机制',
-  'https://hyperliquid.gitbook.io/hyperliquid-docs/trading/fees',
-  '官方说明 AF 地址、费用转换与销毁机制；不提供某日已执行买入或销毁总额。',
-);
-const stable = (chain: string, slug: string): GuideMetric => ({
+const chainPage = (chain: string, slug: string) =>
+  link(
+    `DefiLlama · ${chain} 总览`,
+    `https://defillama.com/chain/${slug}`,
+    '公开总览与协议排名；按指标说明查看字段，先核对日期与统计方法。',
+  );
+const stable = (chain: string, slug: string, group: 1 | 3 = 1): GuideMetric => ({
   key: 'stables',
-  group: 1,
-  title: `${chain} 美元锚定稳定币`,
-  purpose: '观察生态内可用于支付、交易和抵押的美元资金基础。',
-  definition: `${chain} 范围内美元锚定稳定币的期末美元存量。关注 7 日、30 日变化及较长趋势，跨链资产按来源的桥接计数规则处理。`,
+  group,
+  title: `${chain} 稳定币存量`,
+  purpose: '观察生态中交易、支付与抵押的资金基础。',
+  definition:
+    '本链已覆盖稳定币的美元估值存量，按币种与锚定类型分解；页面提供当前规模及 7 / 30 日变化。',
   reading:
-    '进入页面先筛选美元锚定币种，查看总量变化由哪些币种贡献，再与本链交易和费用比较。存量扩大但使用不增，可能只是资金停留。',
+    '查看增长是否持续、由哪些币种贡献。结合 TVL、成交和费用，区分资金停留与实际使用；研究美元资金时只比较美元锚定币。',
   caution:
-    '页面可能包含非美元稳定币，全部币种合计不直接等于本指标。存量变化还受脱锚、发行赎回与桥接影响，不能直接称为净流入；不重复合并 L1 与 L2。',
+    '合计可能包含非美元稳定币。存量变化受币价、发行赎回和桥接影响，不等于净流入；跨链资产不可重复相加。',
   links: [
     link(
       `DefiLlama · ${chain} 稳定币`,
       `https://defillama.com/stablecoins/${slug}`,
-      '已核对链级页面；检查币种锚定范围、日期和供应商统计说明。',
+      '直接查看链级总量、变化与币种构成；不是资金净流入表。',
     ),
   ],
 });
-const dex = (chain: string, slug: string): GuideMetric => ({
-  key: 'dex',
-  group: 2,
-  title: `${chain} DEX 日成交额`,
-  purpose: '观察链上现货交易需求及应用活跃度。',
-  definition: `${chain} 已覆盖现货 DEX 的交易名义额，单位 USD。研究时优先比较完整日及完整 7 / 30 日区间，而非把滚动 24 小时快照相加。`,
+const tvl = (chain: string, slug: string, group: 1 | 3 = 1): GuideMetric => ({
+  key: 'tvl',
+  group,
+  title: `${chain} DeFi 锁仓规模`,
+  purpose: '观察资金是否进入应用，以及生态是否依赖少数协议。',
+  definition:
+    'DefiLlama 覆盖协议的链级 TVL，单位 USD；协议排名提供规模与变化，借款和重复计数取决于页面选项。',
   reading:
-    '先看日频趋势，再查看成交额集中在哪些协议，结合原生链费用判断交易活跃是否转化为区块空间付费。',
+    '比较 7 / 30 日方向、头部集中度及应用类型。与稳定币存量一起看，区分币价上涨带来的估值变化和新增资产。',
   caution:
-    '成交额不是收入或净买入，刷量与短期激励也会推高数值。排除永续市场和中心化交易所，注意聚合器与底层池重复计数。',
+    'TVL 不是收入、用户数或净流入，借贷循环与流动性质押可能重复计数。' +
+    (slug === 'hyperliquid-l1'
+      ? '链级口径不能代替 HyperCore 保证金或纯 HyperEVM TVL。'
+      : '比较时保持同一统计选项与协议范围。'),
+  links: [chainPage(chain, slug)],
+});
+const dex = (chain: string, slug: string, group: 2 | 3 = 2): GuideMetric => ({
+  key: 'dex',
+  group,
+  title: `${chain} DEX 成交与集中度`,
+  purpose: '观察链上现货交易需求及其持续性。',
+  definition:
+    '本链已覆盖现货 DEX 的名义成交额，单位 USD；查看 24 小时、7 日与协议排名，与永续成交分开。',
+  reading:
+    '观察多个完整区间是否持续增长、交易是否集中于单一协议，再与链费用比较。不叠加重叠的滚动 24 小时快照。',
+  caution:
+    '成交不是收入或净买入；机器人、刷量和激励会放大数值。注意聚合器与底层池重复计数，覆盖以供应商说明为准。',
   links: [
     link(
       `DefiLlama · ${chain} DEX`,
       `https://defillama.com/dexs/chain/${slug}`,
-      '已核对链级页面；选择日频、完整日期与一致的协议集合。',
+      slug === 'hyperliquid-l1'
+        ? '公开链级成交与排名，不代表全部 HyperCore 现货。'
+        : '公开链级成交总量与协议排名，核对时间窗口和覆盖协议。',
     ),
   ],
 });
+const activity = (chain: string, slug: string): GuideMetric => ({
+  key: 'activity',
+  group: 2,
+  title: '活跃地址与交易次数',
+  purpose: '判断使用是否扩散，而非只由成交金额增长驱动。',
+  definition: '链总览的 Active Addresses 与 Transactions 计数，优先在相同时间窗口内比较趋势。',
+  reading:
+    '结合地址交易频率、费用与 DEX 成交，识别使用规模和强度是否同时增长；先核对字段的更新时间和缺口。',
+  caution:
+    '地址不是独立用户，交易不等于经济活动。机器人、自转账和失败交易的纳入规则会影响比较，不跨链直接排名。' +
+    (slug === 'solana' ? '另需核对是否包含投票交易。' : ''),
+  links: [chainPage(chain, slug)],
+});
+const chainFees = (chain: string, slug: string): GuideMetric => ({
+  key: 'chain-fees',
+  group: 2,
+  title: '链手续费与收入',
+  purpose: '观察区块空间需求是否形成持续付费。',
+  definition:
+    '总览的 Chain Fees / Chain Revenue，单位 USD；若提供 Chain REV 则单独阅读，不与费用相加。它们采用不同分配口径。',
+  reading:
+    '对照交易与币价，区分使用增长和美元估值上涨；按方法说明区分用户付费、链收入与验证者所得。',
+  caution:
+    '链费用不等于应用费用、持币人收入或原生币数量。' +
+    (slug === 'solana'
+      ? '含 MEV 的 REV 与费用不可互换。'
+      : slug === 'ethereum'
+        ? '执行与 blob 的原生数量另行核对。'
+        : '不要用美元估值变化直接推断 BNB 付费数量。'),
+  links: [chainPage(chain, slug)],
+});
+const etf = (symbol: string, url: string): GuideMetric => ({
+  key: 'etf',
+  group: 1,
+  title: '美国现货 ETF 净流量',
+  purpose: '观察证券渠道持续申购与赎回的需求。',
+  definition: `美国现货 ${symbol} ETF 交易日净流量；Farside 表以百万美元（US$m）列出单只基金与合计。`,
+  reading: '确认基金报齐后比较最近完整 5 / 20 个交易日及基金贡献，不只看某一天的大额流入。',
+  caution: '休市不是缺数据，空白不是零；AUM 随币价变化，不能代替净流量。ETF 不代表全部机构需求。',
+  links: [
+    link(`Farside · ${symbol} ETF`, url, '无需账户查看日流量表；核对单位、完整交易日与未披露项。'),
+  ],
+});
+const supply = (symbol: string, slug: string): GuideMetric => ({
+  key: 'supply',
+  group: 3,
+  title: `${symbol} 流通与总供给`,
+  purpose: '观察已流通规模、总量及潜在稀释空间。',
+  definition:
+    'CoinGecko 公开概览的 Circulating Supply、Total Supply，以及可用时的 Max Supply、FDV；数量和美元估值分别阅读。',
+  reading:
+    '比较流通与总量差距，再核对锁仓和未流通代币的处理。市值与 FDV 差距只提示潜在稀释，不给出释放日期。',
+  caution:
+    '这是当前快照，不是已核验的 7 日供给差分或未来 30 日解锁表。总量不等于流通量，释放也不等于立即卖出。',
+  links: [
+    link(
+      `CoinGecko · ${symbol} 供给概览`,
+      `https://www.coingecko.com/en/coins/${slug}`,
+      '公开概览中查看流通、总量与 FDV；不需要购买 API 或订阅。',
+    ),
+  ],
+});
+const ultrasound = link(
+  'ultrasound.money · 供给与销毁',
+  'https://ultrasound.money/',
+  '等待动态面板加载，选择相同区间与 ETH 单位，查看发行、销毁和净变化。',
+);
+const perps = link(
+  'DefiLlama · Hyperliquid Perps',
+  'https://defillama.com/protocol/hyperliquid-perps',
+  '公开查看 Perp Volume、Open Interest、Liquidations、Fees / Revenue；核对各项 Methodology。',
+);
+const burn = link(
+  'BNB Burn · 销毁看板',
+  'https://bnbburn.info/',
+  '等待面板加载；季度已执行值、下一季度估计与实时销毁分别显示。',
+);
+const mining = link(
+  'mempool · 挖矿看板',
+  'https://mempool.space/mining',
+  '公开动态看板；分别查看奖励统计、矿池分布、算力与难度。',
+);
+const valuation = link(
+  'Look Into Bitcoin · 成本与估值',
+  'https://www.lookintobitcoin.com/charts/mvrv-zscore/',
+  '基础图公开；通过图例查看 Realized Cap / MVRV / Z-Score，勿将比率与 Z 分数混用。',
+);
 
 export const metricGuides: Record<string, GuideMetric[]> = {
   btc: [
+    etf('BTC', 'https://farside.co.uk/bitcoin-etf-flow-all-data/'),
     {
-      key: 'etf',
+      key: 'blockspace',
       group: 1,
-      title: '现货 ETF 净流量',
-      purpose: '观察美国现货 ETF 渠道的持续申购与赎回需求。',
+      title: '区块空间需求与交易费率',
+      purpose: '观察网络结算需求与短期拥堵程度。',
       definition:
-        '固定美国现货 BTC ETF 集合在交易日内的净申购减净赎回金额。Farside 表使用百万美元，关注最近完整 5 / 20 个交易日。',
+        'mempool 公开显示待确认交易、预估区块、近期已确认区块及费率分布，费率以 sat/vB 表示。',
       reading:
-        '先确认所有基金已报齐，再观察净流入是否持续、是否集中于少数基金。结合价格和链上成本变化判断需求的持续性。',
+        '结合积压规模、确认节奏与费率观察需求，分清预估待打包区块与已经确认区块。连续观察比单个高费交易更有意义。',
       caution:
-        '休市不是数据丢失，未披露不是零。基金资产规模也随币价变化，不能用 AUM 增减替代净流量；ETF 也不代表全部机构需求。',
+        '推荐费率不是全网手续费收入或真实用户数；单次拥堵可能由批量操作推动，估计确认时间不是承诺。',
       links: [
         link(
-          'Farside · BTC ETF 日流量',
-          'https://farside.co.uk/bitcoin-etf-flow-all-data/',
-          '已核对公开表；单位 US$m，核对最新披露日期与空白项。',
+          'mempool · 交易与区块',
+          'https://mempool.space/',
+          '无需账户查看实时内存池、区块与交易费率。',
         ),
       ],
     },
     {
       key: 'rc',
       group: 2,
-      title: '已实现市值（Realized Cap）',
+      title: '已实现市值与成本基础',
       purpose: '观察链上持有成本基础及其变化。',
       definition:
-        '将每个 UTXO 按最后移动时的 BTC 价格估值后汇总，单位 USD。它是链上成本代理，关注同来源的水平和 30 日变化。',
+        '每个 UTXO 按最后移动时的价格估值后汇总为 Realized Cap（USD），属于链上成本代理。',
       reading:
-        '与市场市值并看：价格上涨时成本基础是否同步扩大，价格下跌时是否发生较大规模的成本重置。跨周期比较保持供应商和供应范围一致。',
+        '在图例查看 Realized Cap，与 Market Cap 同源比较，观察上涨时成本基础是否扩大、下跌时是否明显重置。',
       caution:
-        '币的移动不一定是买卖，自转账也会改变成本记录。已实现市值增长不是等额美元净流入，也不是所有持有者的真实购入成本。',
-      links: [
-        link(
-          'BGeometrics · 市值与已实现市值',
-          'https://charts.bgeometrics.com/capitalization.html',
-          '已核对图表入口；查看 Realized Cap 序列和最近有效日期。',
-        ),
-      ],
+        '自转账也会改变成本记录，增长不是等额现金流入或所有持有者真实购入成本；与 MVRV 共享信息，不能当作两组独立证据。',
+      links: [valuation],
     },
     {
       key: 'mvrv',
       group: 2,
-      title: '同口径 MVRV',
-      purpose: '观察市场估值相对链上成本基础的位置。',
+      title: 'MVRV 与估值偏离',
+      purpose: '观察市场估值相对链上成本的偏离程度。',
       definition:
-        '同一供应商、同一日期和供应范围的市场市值除以已实现市值，单位为倍。分母必须有效，不能将另一来源的流通市值直接拼入公式。',
+        'MVRV 是市场市值除以已实现市值；页面默认 Z-Score 则是市值与已实现市值之差除以市值标准差，二者不同。',
       reading:
-        '比值上升表示市场估值相对成本基础扩大，下降则相反。结合历史区间和需求、持有结构观察，避免孤立解读一个点位。',
+        '点击图例启用 MVRV 并关闭 Z-Score 可看比率；或单独观察 Z-Score 的周期位置，始终保持同一口径。',
       caution:
-        '它与 Realized Cap 共享成本信息，不是第二组独立证据。没有适用于所有周期的固定买卖阈值；数据延迟会影响当日判断。',
+        '没有跨周期永久有效的买卖阈值，历史极值不保证重现；数据更新有延迟，不能把比率与 Z 分数的阈值互用。',
+      links: [valuation],
+    },
+    {
+      key: 'hodl',
+      group: 2,
+      title: '币龄分布（HODL Waves）',
+      purpose: '观察供应沉淀与老币重新移动的结构。',
+      definition: '按照 UTXO 距离最后移动的时间，将 BTC 供应划分为不同币龄区间，展示各组比例。',
+      reading:
+        '观察长币龄占比的持续变化，并结合价格与已实现市值。老币移动时，查看短币龄占比是否对应上升。',
+      caution:
+        '自然老化会改变分组，长币龄增长不等于主动买入。它替代持有结构观察，但不等同于 Glassnode 实体调整后的 LTH 供给。',
       links: [
         link(
-          'BGeometrics · MVRV Ratio',
-          'https://charts.bgeometrics.com/mvrv_ratio.html',
-          '已核对图表入口；以图上最近有效日期为准，不将延迟值当作即时数据。',
+          'Look Into Bitcoin · HODL Waves',
+          'https://www.lookintobitcoin.com/charts/hodl-waves/',
+          '公开币龄分层图；图例可切换区间，口径为未花费输出币龄。',
         ),
       ],
     },
     {
-      key: 'lth',
+      key: 'hashrate',
       group: 3,
-      title: '长期持有者供给',
-      purpose: '观察较长期持有群体的供应结构。',
-      definition:
-        '按照供应商固定的实体、币龄及分类方法归入长期持有者的 BTC 数量；重点观察同口径 30 日绝对变化。',
-      reading:
-        '供给增加可能意味着更多币进入长期持有类别，减少可能反映老币移动。配合价格与成本变化观察，而不是直接推断“聪明钱”行为。',
+      title: '算力与挖矿难度',
+      purpose: '观察工作量证明安全投入与矿工参与趋势。',
+      definition: '挖矿看板的估算哈希率、当前难度、历史调整与下次调整估计；哈希率由出块表现推算。',
+      reading: '优先看多周趋势，结合已发生的难度调整和奖励变化，区分短期出块运气与持续算力变化。',
       caution:
-        '自然老化也会使币进入 LTH，增加不等于主动买入。实体方法与简单 UTXO 币龄阈值不同，跨供应商序列不能直接拼接。',
-      links: [
-        link(
-          'Glassnode · Long-Term Holder Supply',
-          'https://studio.glassnode.com/charts/supply.LthSum?a=BTC',
-          '已核对图表入口；完整历史或分辨率可能需要登录、订阅。',
-        ),
-      ],
+        '算力是估计值；下一次难度调整尚未执行。硬件效率变化使算力不等于能耗、成本或市场价格。',
+      links: [mining],
+    },
+    {
+      key: 'pools',
+      group: 3,
+      title: '矿池出块集中度',
+      purpose: '跟踪区块生产在矿池之间的分布。',
+      definition:
+        '按已识别矿池归属统计一定区间内出块数量及占比，mempool 挖矿看板默认提供近期分布。',
+      reading: '比较头部矿池份额及多周持续性，留意未识别部分和样本区间，结合总算力观察结构变化。',
+      caution:
+        '矿池并非矿机所有者或同一控制实体，矿工可切换矿池；短窗口有随机性，不将某次份额直接当成固定控制力。',
+      links: [mining],
+    },
+    {
+      key: 'rewards',
+      group: 3,
+      title: '矿工奖励与手续费贡献',
+      purpose: '观察维持网络安全的经济激励。',
+      definition:
+        '挖矿面板的近 144 个区块奖励统计、平均区块费用与近期区块奖励，分别区分补贴和交易费用。',
+      reading:
+        '对比原生 BTC 奖励、手续费与难度，识别减半后手续费是否补充补贴下降，避免只看美元估值。',
+      caution:
+        '144 个区块不精确等于一个自然日；奖励不是扣除电力和设备成本后的利润，也不是矿工实际卖出金额。',
+      links: [mining],
     },
   ],
   eth: [
+    etf('ETH', 'https://farside.co.uk/eth/'),
     stable('Ethereum L1', 'ethereum'),
+    tvl('Ethereum L1', 'ethereum'),
+    dex('Ethereum L1', 'ethereum'),
+    activity('Ethereum L1', 'ethereum'),
+    chainFees('Ethereum L1', 'ethereum'),
     {
-      key: 'execution-fees',
+      key: 'blob',
       group: 2,
-      title: '原生执行费用',
-      purpose: '观察用户为 Ethereum L1 执行服务实际支付的 ETH。',
+      title: 'Blob 使用与付费',
+      purpose: '观察 L2 对 Ethereum 数据可用性服务的实际需求。',
       definition:
-        '完整日内执行基础费与优先费之和，单位 ETH；与 blob 费用分开，不含共识发行和链外 MEV 支付。',
+        'Blobscan 展示 blob 数量、使用、gas 价格及交易费用；ultrasound.money 提供相关销毁。用量、单价与总付费分开衡量。',
       reading:
-        '在来源切换 ETH 单位与完整日期，并区分费用数量、gas 用量与单价。结合稳定币资金基础，观察生态使用是否带来持续付费。',
+        '先看使用是否持续，再看费用和销毁是否同步变化；结合 L2 规模，判断扩容需求是否转化为主网付费。',
       caution:
-        '费用总额不等于销毁量或持币人收入。gas 单价也不等于总费用；仅有 USD 费用时不能直接当作本指标的原生数量。',
+        '数量不能代替付费，升级会改变容量和单价。最近区块与交易不是完整日汇总，不与不同区间销毁相加。',
       links: [
         link(
-          'Etherscan · 每日交易费用',
-          'https://etherscan.io/chart/transactionfee',
-          '图表地址人工复核待完成：本轮读取受限；若无法访问，可查看下方费用看板。',
+          'Blobscan · Blob 浏览器',
+          'https://blobscan.com/',
+          '公开动态面板与最近区块、交易；区分 blob gas 单价与总费用。',
         ),
         ultrasound,
       ],
     },
     {
-      key: 'blob-fees',
-      group: 2,
-      title: '原生 blob 费用',
-      purpose: '观察数据可用性服务给 Ethereum 带来的实际付费。',
-      definition:
-        '提交 blob 时实际支付的 blob gas 费用，按完整日汇总为 ETH。与普通执行 gas 独立计价，不能用 blob 数量直接替代。',
-      reading:
-        '同时看 blob 使用量、单价和费用，区分需求变化与容量升级带来的降价。与执行费比较时使用相同日期与单位。',
-      caution:
-        'L2 用户支付的总费不是 L2 向 L1 支付的费。容量与参数会变，低费用未必意味着使用量低；此费用与 blob 销毁是同一机制的不同观察角度。',
-      links: [blobscan, ultrasound],
-    },
-    {
-      key: 'issuance',
+      key: 'issuance-burn',
       group: 3,
-      title: '共识发行',
-      purpose: '观察网络安全激励带来的新增 ETH 供给。',
+      title: 'ETH 发行、销毁与净供给',
+      purpose: '衡量网络使用与发行共同作用下的供给方向。',
       definition:
-        '共识层在完整日或周内产生的发行数量，单位 ETH；来源若已扣除惩罚，需要保留其净额处理口径。',
+        '相同区间新增发行减去执行基础费和 blob 费销毁，得到 ETH 净供给变化；三项作为一组阅读。',
       reading:
-        '与相同区间的执行销毁、blob 销毁一起看。发行减两类销毁才形成该口径下的净发行，比较时保持区间一致。',
-      caution:
-        '质押提现和存量代币流转不是新发行。不可把已经净入发行的惩罚再减一次，不能只凭某一天的发行推算未来供给。',
+        '对照 7 日、30 日及更长区间，观察变化由发行还是付费需求推动，避免把短期拥堵外推为长期通缩。',
+      caution: '净供给不等于流通量或卖压，质押退出另有过程；不要将总销毁已包含的 blob 再加一次。',
       links: [ultrasound],
     },
     {
-      key: 'execution-burn',
+      key: 'staking',
       group: 3,
-      title: '执行费用销毁',
-      purpose: '观察 L1 执行需求对 ETH 供给的消减。',
+      title: '质押规模与进出队列',
+      purpose: '观察经济安全参与度及质押流动性压力。',
       definition:
-        '执行交易基础费按协议规则销毁的 ETH，完整日或周流量；优先费不计入此项，blob 销毁另列。',
-      reading:
-        '在看板选择与发行相同的时间窗口，观察销毁是否覆盖新增发行，并分辨持续使用与短时拥堵造成的变化。',
+        'Validator Queue 的入场、退出等待量和时间，以及活跃验证者、质押 ETH 和估算收益率。',
+      reading: '结合多日进出方向、总质押与等待时间，不只看队列峰值；将升级和机构迁移纳入解释。',
       caution:
-        '销毁不是给持币人的现金分红，也不能与执行费相加当作两份收入。费用变低可能来自效率提升，需要结合用量解释。',
-      links: [ultrasound],
+        '验证者数量不等于独立运营者；退出可能是迁移或再质押，不一定卖出。估算收益率不是扣除费用与风险后的实际收益。',
+      links: [
+        link(
+          'Validator Queue · Ethereum 质押',
+          'https://www.validatorqueue.com/',
+          '公开 Entry / Exit Queue、Staked ETH 与等待时间。',
+        ),
+      ],
     },
     {
-      key: 'blob-burn',
+      key: 'l2',
       group: 3,
-      title: 'blob 费用销毁',
-      purpose: '观察数据可用性付费对 ETH 供给的直接影响。',
+      title: 'L2 规模、使用与安全成熟度',
+      purpose: '在整个扩容生态中观察主网的价值捕获。',
       definition:
-        '按照 blob 费用机制销毁的 ETH，使用与共识发行、执行销毁相同的完整区间。这里关注供给侧影响。',
+        'L2BEAT 列出扩容网络的 Value Secured、活动、Stage 与风险信息；不同分类的安全假设不同。',
       reading:
-        '查看 blob 费用分项，确认与总销毁的包含关系，再与执行销毁比较贡献。若来源只显示总销毁，仍需单独核实 blob 部分。',
+        '先选择 Rollups 比较规模、活动及 Stage，再打开项目了解证明、数据可用性与升级权限，并与 blob 付费对照。',
       caution:
-        'blob 费用与其销毁不能重复加进总费用；总销毁也不能直接充当 blob 销毁。缺少拆分数据时，不根据占比猜测。',
-      links: [blobscan, ultrasound],
+        'TVS 不是 DeFi TVL，不能与 L1 TVL 直接相加；Stage 不是收益评级，L2 活跃也不必然同步提升 ETH 销毁。',
+      links: [
+        link(
+          'L2BEAT · 扩容总览',
+          'https://l2beat.com/layer2s/summary',
+          '公开规模、活动与 Stage 列表，等待动态加载完成。',
+        ),
+      ],
     },
   ],
   bnb: [
     stable('BSC', 'bsc'),
+    tvl('BSC', 'bsc'),
     dex('BSC', 'bsc'),
+    activity('BSC', 'bsc'),
+    chainFees('BSC', 'bsc'),
     {
-      key: 'native-fees',
+      key: 'app-fees',
       group: 2,
-      title: 'BSC 原生链费用',
-      purpose: '观察链上活动转化为 BNB gas 付费的程度。',
+      title: '应用费用与收入',
+      purpose: '观察使用是否形成持续的应用商业需求。',
       definition:
-        'BSC 上完整日内实际支付的交易费用，单位 BNB。范围为 BSC，不混入 opBNB 或中心化交易所业务。',
-      reading:
-        '与相同日期的 DEX 成交额结合看，区分活跃交易增加和 gas 定价变化。需要时打开具体交易核对 fee 字段与原生单位。',
+        '总览的 App Fees / App Revenue 是已覆盖应用的用户付费及收入，与 BSC 验证者收取的链费用分开。',
+      reading: '结合协议排名、成交与 TVL，观察收入增长是否集中于交易应用，还是扩散到更多应用类别。',
       caution:
-        'USD 费用也受 BNB 价格影响，不能替代原生费；链费用不是 Binance 公司收入。实时销毁只与相应费用机制相关，不等于全部费用。',
-      links: [
-        link(
-          'BscScan · 每日交易费用',
-          'https://bscscan.com/chart/transactionfee',
-          '本轮页面读取受限，需手动核对单位与可用性。',
-        ),
-        link(
-          'BscScan · 交易费用字段说明',
-          'https://info.bscscan.com/txs/',
-          '官方浏览器说明与站内入口；用于查单笔费用，不替代完整日汇总。',
-        ),
-      ],
+        '应用收入不自动流向 BNB 持币人；覆盖、激励和分配定义可能变化，不将 App Fees 与 Chain Fees 当作无重复总额。',
+      links: [chainPage('BSC', 'bsc')],
     },
     {
-      key: 'burn',
+      key: 'auto-burn',
       group: 3,
-      title: '已执行季度 Auto-Burn',
-      purpose: '观察季度供给收缩机制的实际执行。',
-      definition:
-        '已完成的季度 Auto-Burn 数量，单位 BNB，须对应执行季度、公告和链上证据。它与按区块发生的实时费用销毁分开。',
+      title: '季度 Auto-Burn',
+      purpose: '跟踪规则化供给缩减的实际执行。',
+      definition: 'BNB Burn 显示最近季度已执行 Auto-Burn 和下一季度估计数量，二者必须分开。',
       reading:
-        '查看历史已执行记录，再沿交易链接核对数量和日期。比较季度变化时同时检查价格、区块数及机制参数变化。',
-      caution:
-        '下一次销毁估算和等待执行数量都不算已执行。季度事件不能伪造成每日新增值，也不能用来代替短期使用热度。',
-      links: [
-        link(
-          'BNBBurn · Auto-Burn 历史与计划',
-          'https://bnbburn.info/',
-          '动态看板；选择历史与已执行记录。加载占位零或预计数量不可作为实际销毁证据。',
-        ),
-      ],
+        '核对季度、实际 BNB 数量与记录，再比较多季度变化。原生数量比按当前币价换算的美元金额更能说明供给变化。',
+      caution: '估计不是已执行销毁，Auto-Burn 不等于当季收入回购；与 BEP-95 实时销毁不可重复记账。',
+      links: [burn],
+    },
+    {
+      key: 'real-time-burn',
+      group: 3,
+      title: 'BEP-95 实时销毁',
+      purpose: '观察网络使用带来的持续供给缩减。',
+      definition:
+        '实时销毁累计、近期变化与区块记录，来自 gas 费中的销毁部分，独立于季度 Auto-Burn。',
+      reading: '对比固定区间 BNB 销毁、链费用与交易活跃，勿将累计数规模误读成近期需求。',
+      caution: '销毁不等于全额手续费，不能单独解释价格；区间、区块高度和季度销毁分别核对。',
+      links: [burn],
     },
   ],
   sol: [
     stable('Solana', 'solana'),
+    tvl('Solana', 'solana'),
     dex('Solana', 'solana'),
+    activity('Solana', 'solana'),
+    chainFees('Solana', 'solana'),
+    supply('SOL', 'solana'),
     {
-      key: 'native-fees',
-      group: 2,
-      title: 'Solana 原生链费用',
-      purpose: '观察网络使用与区块空间竞争带来的 SOL 付费。',
-      definition:
-        '完整日的链上基础费和优先费，单位 SOL；明确投票交易是否计入，Jito tips 等额外支付单独观察。',
+      key: 'validators',
+      group: 3,
+      title: '验证者与质押分布',
+      purpose: '跟踪网络运行质量和经济安全集中度。',
+      definition: 'Validators.app 主网列表的活跃质押及占比、佣金、客户端版本、跳槽率等验证者指标。',
       reading:
-        '进入分析页的费用统计，检查原生单位、日期及费用构成，与交易需求一起观察。优先费上升可能反映拥堵或特定应用的竞争。',
+        '观察头部质押集中度、版本分布与持续异常；比较同一时间范围的运行表现，不只依据某次评分。',
       caution:
-        '总费、非投票费与 tips 的范围不同，不能无条件相加。SOL 价格会影响美元费用，验证者收入也不能直接视为所有持币人的收入。',
+        '节点不等于独立控制主体，低跳槽率不保证未来可靠；数据中心和运营者关联需要进一步核对。',
       links: [
         link(
-          'Solscan · 网络分析',
-          'https://solscan.io/analytics',
-          '已核对分析页；从 Analytics 选择费用相关统计，核对 SOL 单位和组成。',
+          'Validators.app · 主网验证者',
+          'https://www.validators.app/validators?locale=en&network=mainnet',
+          '公开主网列表，查看 Active Stake、佣金、版本与运行表现。',
         ),
       ],
     },
     {
-      key: 'supply-change',
+      key: 'health',
       group: 3,
-      title: '7 日总供给变化',
-      purpose: '观察发行与供给消减共同造成的 SOL 数量变化。',
-      definition:
-        '同一来源当前总供给减七日前总供给，单位 SOL。两端必须采用一致的 total supply 口径与对齐时间。',
+      title: '网络可用性与事件',
+      purpose: '把生态增长与网络可靠性一起评估。',
+      definition: 'Solana 官方状态页的组件可用性、事故时间线和恢复说明，反映已披露的网络事件。',
       reading:
-        '先查看来源的总供给定义，再寻找同口径历史端点，与费用和发行背景对照。只有一个最新供给值时，无法确认七日变化。',
-      caution:
-        '总供给与流通供给不同，质押解锁也不自动等于新增发行。不能用流通供给差分、年度通胀率或两家供应商的端点代替。',
+        '查看最近事件、持续时间与复盘，并与验证者指标对照；异常期间的交易、费用和活跃应单独解释。',
+      caution: '状态正常不代表所有 RPC、应用和交易正常；它依赖运营方披露，不是逐笔成功率。',
       links: [
         link(
-          'Solscan · SOL Supply',
-          'https://solscan.io/',
-          '已核对首页 SOL Supply 入口；提供供给参考，未确认可直接取得完整 7 日差分。',
+          'Solana Status · 网络状态',
+          'https://status.solana.com/',
+          '公开状态、历史事件与维护说明。',
         ),
       ],
     },
   ],
   hype: [
     {
-      key: 'perps',
+      key: 'perps-volume',
       group: 1,
-      title: '平台永续完整日成交额',
-      purpose: '观察 Hyperliquid 永续业务的使用强度。',
+      title: '永续成交额',
+      purpose: '跟踪主要交易需求及其持续性。',
       definition:
-        '平台固定市场集合内全部永续交易的名义成交额，单位 USD / 完整日。不是 HYPE 代币自身的成交额，也不包括现货交易。',
-      reading:
-        '选择 Perp Volume 的日频图，确认传统市场与 HIP-3 等覆盖范围及其变更，再比较 7 / 30 日完整区间。',
-      caution:
-        '含杠杆的名义额不是净资金流入，单币合约不代表整个平台。市场集合扩展、激励和高频交易均可能影响可比性。',
+        'Hyperliquid Perps 已覆盖市场的永续名义成交额，USD；核对区间及 HIP-3 等市场的纳入范围。',
+      reading: '结合未平仓量、清算与费用，区分持续需求、快速换手与剧烈行情造成的放量。',
+      caution: '成交不是收入或净流入，同一资金可反复换手；市场覆盖调整可能造成跳升，不与现货混合。',
       links: [perps],
     },
     {
-      key: 'fees',
-      group: 2,
-      title: 'Perps 实付日费用',
-      purpose: '观察永续交易使用产生的真实付费。',
-      definition:
-        '永续业务使用者实际支付的完整日费用，单位 USD。记录返佣、builder fees 和市场覆盖规则，现货费用分开。',
-      reading:
-        '在看板选择 Fees，与同区间成交额观察费率与业务结构变化；再对照 AF 实际买入，检查价值传导。',
+      key: 'open-interest',
+      group: 1,
+      title: '未平仓合约规模',
+      purpose: '观察衍生品参与程度和杠杆风险。',
+      definition: 'Open Interest 是尚未平仓合约的名义规模，通常以 USD 表示，是时点存量。',
+      reading: '结合价格、成交与清算看仓位积累或去杠杆；OI 增长但成交停滞时留意风险集中。',
       caution:
-        'Fees、Revenue 与 Holders Revenue 不同。按规则计算的收入分配不能代替已执行回购记录，交易额增加也不必然带来同比例费用。',
+        '合约同时有多空双方，OI 上升不直接代表看多；美元数值随标的价格变化，也不是实际保证金。',
       links: [perps],
     },
     {
-      key: 'af-buy',
-      group: 2,
-      title: 'AF 实际买入',
-      purpose: '观察业务收入是否转化为已执行的 HYPE 买入。',
+      key: 'liquidations',
+      group: 1,
+      title: '清算成交额',
+      purpose: '识别市场压力及被动平仓驱动的成交。',
       definition:
-        'Assistance Fund 在完整区间内实际成交购入的 HYPE 数量，并可附对应成交金额。以交易记录为证据，而非按收入比例估算。',
-      reading:
-        '在浏览器核实 AF 地址身份和买入成交，区分外部转入、成交与余额变化，再与同期费用进行对照。',
-      caution:
-        '余额增加不一定来自买入，预定收入分配不等于已成交。买入与确认销毁是两项不同事实，不能自动互相推定。',
-      links: [hypurr, hyperFees],
+        'Liquidations / Liquidation Volume 是已覆盖区间内的清算名义额，USD，与普通成交及 OI 分开。',
+      reading: '把清算放量与同期成交、OI 下滑结合看；冲击后观察仓位和费用能否恢复。',
+      caution: '清算名义额不等于净损失或协议坏账，覆盖和方向拆分以页面为准；未披露的字段不视为零。',
+      links: [perps],
     },
     {
-      key: 'af-burn',
+      key: 'fees-revenue',
       group: 2,
-      title: 'AF 确认销毁',
-      purpose: '观察 HYPE 供给是否发生可验证的永久消减。',
-      definition:
-        '按当前官方说明，AF 中的 HYPE 被销毁并移出流通及总供给。本指标跟踪经机制与链上证据确认的 HYPE 数量，保留确认时点、地址及规则版本。',
-      reading:
-        '核对协议说明和具体链上事件，区分回购持仓、锁定与销毁。确认发生的区间与实际买入区间可能不同。',
+      title: '协议费用与收入',
+      purpose: '判断交易使用是否形成持续的经济产出。',
+      definition: 'Fees、Revenue 与 Holders Revenue 对应不同分配口径；按方法说明区分永续与现货。',
+      reading: '对照成交与费率结构，看相同 7 / 30 日区间，区分用户增长与收费或市场范围变化。',
       caution:
-        '官方销毁规则说明的是机制，完整日数量仍需核对执行记录和生效时点。不能将任意基金持仓视为销毁，也不能将累计余额误当当日新增销毁。',
-      links: [hypurr, hyperFees],
+        '归属持币人的模型收入不能代替 AF 已执行成交；不将不同分配口径相加，也不假设某个分配比例永远不变。',
+      links: [perps],
     },
     {
-      key: 'plan',
-      group: 3,
-      title: '未来 30 日释放计划',
-      purpose: '了解可预见的流通供给压力和潜在释放事件。',
+      key: 'af',
+      group: 2,
+      title: 'Assistance Fund 实际买入',
+      purpose: '核对经济活动是否转化为真实 HYPE 买入。',
       definition:
-        '以当前观察日为起点，未来 30 日计划解锁或释放的 HYPE 数量，区分团队、投资者、生态等类别并标注计划版本。',
-      reading:
-        '在归属时间表中查看下一批事件、受益类别、日期与数量；计划更新时重新核对，并与实际流通变化并列观察。',
+        '官方 AF 地址在 HypurrScan 的交易历史展示已执行 Buy 成交、数量与价格；余额另为时点存量。',
+      reading: '核对时间、方向及 HYPE 数量，区分执行记录与预期分配，再与协议收入对照。',
       caution:
-        '计划解锁不等于已经进入流通，也不等于立即卖出。估计日期、线性释放和一次性释放不可混淆，已释放数据不能充当未来计划。',
+        '余额变化不是买入总量，已买入不自动等于已销毁；页面未承诺完整日买入汇总，不以最近几笔估算全天。',
       links: [
         link(
-          'Tokenomist · HYPE 释放时间表',
-          'https://tokenomist.ai/hyperliquid',
-          '已核对项目页面；部分明细可能需登录或订阅，注意估算与确认事件的区别。',
+          'HypurrScan · AF 成交历史',
+          'https://hypurrscan.io/address/0xfefefefefefefefefefefefefefefefefefefefe',
+          '无需连接钱包查看 Trades；核对 Buy 记录、数量与时间。',
         ),
       ],
     },
-    {
-      key: 'supply-change',
-      group: 3,
-      title: '7 日流通供给变化',
-      purpose: '观察实际流通量是否随释放、回购或其他事件改变。',
-      definition:
-        '同一来源当前流通 HYPE 数量减七日前流通数量，单位 HYPE。需明确基金、团队、锁定账户是否计入流通。',
-      reading:
-        '先核对 circulating supply 定义，再取得同源历史端点；结合未来释放计划与已确认链上事件解释变化。',
-      caution:
-        '流通量是供应商定义，口径调整也会产生跳变。总供给、解锁计划或单个基金余额都不能代替七日流通量差分。',
-      links: [
-        link(
-          'Tokenomist · HYPE 供给与归属',
-          'https://tokenomist.ai/hyperliquid',
-          '供给与释放参考入口；未确认公开页能直接提供同口径 7 日流通量差分。',
-        ),
-        link(
-          'HypurrScan · 代币浏览器',
-          'https://hypurrscan.io/',
-          '浏览器入口；需站内定位 HYPE 并核对供给定义，不保证提供可比较的七日流通供给端点。',
-        ),
-      ],
-    },
+    stable('Hyperliquid', 'hyperliquid-l1', 3),
+    tvl('Hyperliquid', 'hyperliquid-l1', 3),
+    dex('Hyperliquid', 'hyperliquid-l1', 3),
+    supply('HYPE', 'hyperliquid'),
   ],
 };

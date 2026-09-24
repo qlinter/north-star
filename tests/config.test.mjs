@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { publicConfiguration, readServerConfig } from '../src/server/config.ts';
+import { publicConfiguration, readServerConfig, readStorageConfig } from '../src/server/config.ts';
 import { errorResponse } from '../src/server/http.ts';
 
 test('empty environment is valid and does not enable paid calls', () => {
@@ -36,4 +36,14 @@ test('error responses are uncached with stable envelopes', async () => {
   assert.equal(response.status, 404);
   assert.equal(response.headers.get('cache-control'), 'no-store');
   assert.equal((await response.json()).error.code, 'NOT_FOUND');
+});
+
+test('storage validates its own configuration independently of the inactive model', () => {
+  const invalidModel = { DEEPSEEK_BASE_URL: 'https://example.com' };
+  assert.deepEqual(readStorageConfig(invalidModel), readStorageConfig({}));
+  assert.equal(readServerConfig(invalidModel).ok, false);
+  assert.throws(
+    () => readStorageConfig({ NORTHSTAR_DATA_DIR: ' ' }),
+    /Invalid local configuration/,
+  );
 });
