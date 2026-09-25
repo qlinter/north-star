@@ -1,12 +1,13 @@
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { existsSync } from 'node:fs';
-import { mkdir, mkdtemp, readFile, writeFile, rm } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, writeFile, rm, readdir } from 'node:fs/promises';
 import path from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import Database from 'better-sqlite3';
 
 const root = path.resolve(import.meta.dirname, '..');
+const { version } = JSON.parse(await readFile(path.join(root, 'package.json'), 'utf8'));
 const testRoot = path.join(root, '.local', 'tests');
 const output = path.join(root, '.local', 'validation', 'guide-ui');
 await mkdir(testRoot, { recursive: true });
@@ -105,10 +106,14 @@ try {
     ],
     { windowsHide: true, stdio: 'ignore' },
   );
-  await until(() => existsSync(path.join(profile, 'DevToolsActivePort')), 'headless browser');
-  const debugPort = (await readFile(path.join(profile, 'DevToolsActivePort'), 'utf8')).split(
-    '\n',
-  )[0];
+  let debugPort;
+  await until(async () => {
+    // Chrome can create the file before releasing its Windows write lock.
+    debugPort = (await readFile(path.join(profile, 'DevToolsActivePort'), 'utf8'))
+      .split('\n')[0]
+      .trim();
+    return /^\d+$/.test(debugPort);
+  }, 'headless browser port');
   const targets = await fetch(`http://127.0.0.1:${debugPort}/json/list`).then((response) =>
     response.json(),
   );
@@ -201,7 +206,10 @@ try {
     await evaluate("document.querySelector('.brand-caption').innerText"),
     'Personal Crypto Research OS',
   );
-  assert.equal(await evaluate("document.querySelector('footer').innerText.trim()"), 'NorthStar');
+  assert.equal(
+    await evaluate("document.querySelector('footer').innerText.trim()"),
+    `NorthStar v${version}`,
+  );
   assert.equal(
     await evaluate(
       "document.querySelectorAll('.page-heading,.feed-panel .section-heading').length",
@@ -244,6 +252,239 @@ try {
   );
   await screenshot('overview-desktop.png');
   checks.push('five quotes, icon refresh, exact cached value and source time, compact branding');
+  const marketOrder =
+    "[...document.querySelectorAll('tbody tr td:first-child a')].map(a => a.getAttribute('href').split('/').pop())";
+  const directoryOrder =
+    "[...document.querySelectorAll('.asset-card-link')].map(a => a.getAttribute('href').split('/').pop())";
+  const defaultOrder = ['btc', 'eth', 'bnb', 'sol', 'hype'];
+  const ethFirst = ['eth', 'btc', 'bnb', 'sol', 'hype'];
+  async function keyPress(key) {
+    const code = { ' ': 32, Enter: 13, Escape: 27, ArrowDown: 40, ArrowUp: 38, ArrowRight: 39 }[
+      key
+    ];
+    for (const type of ['keyDown', 'keyUp']) {
+      await cdp('Input.dispatchKeyEvent', {
+        type,
+        key,
+        code: key === ' ' ? 'Space' : key,
+        windowsVirtualKeyCode: code,
+      });
+    }
+  }
+  async function dragAsset(
+    id,
+    target,
+    { touch = false, cancel = false, outside = false, shot = null } = {},
+  ) {
+    const points = await evaluate(`(() => {
+      const item = document.querySelector('[data-order-id="${id}"]');
+      const source = (item.matches('.asset-drag-surface') ? item : item.querySelector('.asset-drag-surface')).getBoundingClientRect();
+      const target = document.querySelector('[data-order-id="${target}"]').getBoundingClientRect();
+      return { from: { x: source.x + source.width / 2, y: source.y + source.height / 2 },
+        to: { x: target.x + Math.min(target.width / 2, 150), y: target.y + target.height / 2 } };
+    })()`);
+    if (outside) points.to = { x: 12, y: 100 };
+    const { from, to } = points;
+    if (touch) {
+      await cdp('Input.dispatchTouchEvent', {
+        type: 'touchStart',
+        touchPoints: [{ ...from, id: 1 }],
+      });
+      await delay(350);
+      await cdp('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ ...to, id: 1 }] });
+    } else {
+      await cdp('Input.dispatchMouseEvent', { type: 'mouseMoved', ...from });
+      await cdp('Input.dispatchMouseEvent', {
+        type: 'mousePressed',
+        ...from,
+        button: 'left',
+        buttons: 1,
+        clickCount: 1,
+      });
+      await cdp('Input.dispatchMouseEvent', {
+        type: 'mouseMoved',
+        ...to,
+        button: 'left',
+        buttons: 1,
+      });
+    }
+    await until(() => evaluate("!!document.querySelector('[data-dragging]')"), 'drag visual');
+    if (!outside)
+      assert.equal(
+        await evaluate("document.querySelector('[data-drop-position]').dataset.orderId"),
+        target,
+      );
+    if (shot) await screenshot(shot);
+    if (cancel && !touch) await keyPress('Escape');
+    if (touch) {
+      await cdp('Input.dispatchTouchEvent', {
+        type: cancel ? 'touchCancel' : 'touchEnd',
+        touchPoints: [],
+      });
+    } else {
+      await cdp('Input.dispatchMouseEvent', {
+        type: 'mouseReleased',
+        ...to,
+        button: 'left',
+        buttons: 0,
+        clickCount: 1,
+      });
+    }
+    await until(() => evaluate("!document.querySelector('[data-dragging]')"), 'drag cleanup');
+  }
+  assert.equal(
+    await evaluate("document.querySelectorAll('.asset-order-controls,.asset-drag-handle').length"),
+    0,
+  );
+  await dragAsset('eth', 'btc', { cancel: true });
+  assert.deepEqual(await evaluate(marketOrder), defaultOrder);
+  await dragAsset('eth', 'btc', { outside: true });
+  assert.deepEqual(await evaluate(marketOrder), defaultOrder);
+  await dragAsset('eth', 'btc', { shot: 'overview-drag.png' });
+  await until(
+    async () => JSON.stringify(await evaluate(marketOrder)) === JSON.stringify(ethFirst),
+    'mouse market reorder',
+  );
+  await evaluate('document.querySelector(\'.primary-nav a[href="/assets"]\').click()');
+  await until(
+    async () => JSON.stringify(await evaluate(directoryOrder)) === JSON.stringify(ethFirst),
+    'shared directory order after SPA navigation',
+  );
+  await navigate('/assets', '.asset-grid');
+  await until(
+    async () => JSON.stringify(await evaluate(directoryOrder)) === JSON.stringify(ethFirst),
+    'saved order after reload',
+  );
+  // Cross-row card dragging preserves intervening items, then restores them.
+  await dragAsset('hype', 'eth', { shot: 'assets-drag.png' });
+  assert.deepEqual(await evaluate(directoryOrder), ['hype', 'eth', 'btc', 'bnb', 'sol']);
+  await dragAsset('hype', 'sol');
+  assert.deepEqual(await evaluate(directoryOrder), ethFirst);
+  await evaluate('document.querySelector(\'.asset-drag-surface[href="/assets/eth"]\').focus()');
+  await keyPress(' ');
+  await keyPress('ArrowDown');
+  await keyPress('Escape');
+  assert.deepEqual(await evaluate(directoryOrder), ethFirst);
+  await keyPress(' ');
+  await keyPress('ArrowRight');
+  await keyPress('Enter');
+  await until(
+    async () => JSON.stringify(await evaluate(directoryOrder)) === JSON.stringify(defaultOrder),
+    'keyboard directory reorder',
+  );
+  assert.equal(await evaluate('location.pathname'), '/assets', 'dragging must not open the asset');
+  // Exercise real touch input at a narrow viewport, including native pointer cancellation.
+  await cdp('Emulation.setDeviceMetricsOverride', {
+    width: 390,
+    height: 844,
+    deviceScaleFactor: 1,
+    mobile: true,
+  });
+  await cdp('Emulation.setTouchEmulationEnabled', { enabled: true });
+  await evaluate('window.scrollTo(0, 0)');
+  await cdp('Input.dispatchTouchEvent', {
+    type: 'touchStart',
+    touchPoints: [{ x: 150, y: 550, id: 1 }],
+  });
+  for (const y of [510, 450, 380, 300]) {
+    await cdp('Input.dispatchTouchEvent', {
+      type: 'touchMove',
+      touchPoints: [{ x: 150, y, id: 1 }],
+    });
+    await delay(20);
+  }
+  await cdp('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  await until(() => evaluate('window.scrollY > 0'), 'quick touch swipe scrolls instead of sorting');
+  assert.deepEqual(await evaluate(directoryOrder), defaultOrder);
+  await navigate('/assets', '.asset-grid');
+  await dragAsset('eth', 'btc', { touch: true, cancel: true });
+  assert.deepEqual(await evaluate(directoryOrder), defaultOrder);
+  await dragAsset('eth', 'btc', { touch: true, shot: 'assets-drag-mobile.png' });
+  assert.deepEqual(await evaluate(directoryOrder), ethFirst);
+  await dragAsset('eth', 'btc', { touch: true });
+  assert.deepEqual(await evaluate(directoryOrder), defaultOrder);
+  const tap = await evaluate(
+    "(() => { const r = document.querySelector('.asset-card-link').getBoundingClientRect(); return { x: r.x + 90, y: r.y + 50, id: 1 }; })()",
+  );
+  await cdp('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [tap] });
+  await cdp('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  await until(
+    () =>
+      evaluate("location.pathname === '/assets/btc' && !!document.querySelector('.guide-card')"),
+    'ordinary tap opens details',
+  );
+  await navigate('/assets', '.asset-grid');
+  await cdp('Emulation.setTouchEmulationEnabled', { enabled: false });
+  await cdp('Emulation.setDeviceMetricsOverride', {
+    width: 1440,
+    height: 1100,
+    deviceScaleFactor: 1,
+    mobile: false,
+  });
+  await evaluate('document.querySelector(\'.primary-nav a[href="/overview"]\').click()');
+  await until(
+    async () => JSON.stringify(await evaluate(marketOrder)) === JSON.stringify(defaultOrder),
+    'directory order shared back to market',
+  );
+  await evaluate(
+    "window.originalSetItem = Storage.prototype.setItem; Storage.prototype.setItem = () => { throw new Error('blocked storage fixture'); }",
+  );
+  await dragAsset('eth', 'btc');
+  await until(
+    () => evaluate("!!document.querySelector('.asset-order-warning')"),
+    'storage warning',
+  );
+  assert.deepEqual(await evaluate(marketOrder), ethFirst);
+  await evaluate('document.querySelector(\'.primary-nav a[href="/assets"]\').click()');
+  await until(
+    async () => JSON.stringify(await evaluate(directoryOrder)) === JSON.stringify(ethFirst),
+    'session order survives SPA navigation',
+  );
+  await evaluate('Storage.prototype.setItem = window.originalSetItem');
+  await dragAsset('eth', 'btc');
+  await until(
+    () => evaluate("!document.querySelector('.asset-order-warning')"),
+    'storage recovery',
+  );
+  await evaluate("localStorage.setItem('northstar.asset-order.v1', '{broken')");
+  await navigate('/overview', '.feed-panel');
+  await until(
+    async () => JSON.stringify(await evaluate(marketOrder)) === JSON.stringify(defaultOrder),
+    'invalid saved order fallback',
+  );
+  await evaluate("localStorage.removeItem('northstar.asset-order.v1')");
+  checks.push(
+    'direct asset dragging without handles: mouse/card moves, touch long press, quick swipe scroll, tap opens details, keyboard, cancellation, persistence and storage recovery',
+  );
+  const clickPoint = await evaluate(
+    "(() => { const r = document.querySelector('.market-asset-order').getBoundingClientRect(); return { x: r.x + 50, y: r.y + 24 }; })()",
+  );
+  await cdp('Input.dispatchMouseEvent', {
+    type: 'mousePressed',
+    ...clickPoint,
+    button: 'left',
+    clickCount: 1,
+  });
+  await cdp('Input.dispatchMouseEvent', {
+    type: 'mouseReleased',
+    ...clickPoint,
+    button: 'left',
+    clickCount: 1,
+  });
+  await until(
+    () =>
+      evaluate("location.pathname === '/assets/btc' && !!document.querySelector('.guide-card')"),
+    'ordinary mouse click opens details',
+  );
+  await navigate('/assets', '.asset-grid');
+  await evaluate("document.querySelector('.asset-card-link').focus()");
+  await keyPress('Enter');
+  await until(
+    () =>
+      evaluate("location.pathname === '/assets/btc' && !!document.querySelector('.guide-card')"),
+    'ordinary Enter opens details',
+  );
+  await navigate('/overview', '.feed-panel');
   const payload = await fetch(base + '/api/dashboard').then((r) => r.json());
   assert.deepEqual(payload.dashboard.jobs.map((j) => j.id).sort(), ['cg-quotes', 'cmc-quotes']);
   assert.ok(payload.dashboard.values.every((v) => ['cg-quotes', 'cmc-quotes'].includes(v.job)));
@@ -371,7 +612,84 @@ try {
     await evaluate("document.querySelector('#group-3 h2').innerText"),
     '网络安全与矿工经济',
   );
+  const diagnosticFixture = new Database(path.join(dataDir, 'northstar.sqlite'));
+  const attemptAt = new Date(Date.now() - 60000).toISOString();
+  const retryAt = new Date(Date.now() + 1800000).toISOString();
+  diagnosticFixture
+    .prepare(
+      "UPDATE feed_jobs SET state='failed', last_attempt=?, last_success=?, next_run=?, failures=1, error=? WHERE id='cmc-quotes'",
+    )
+    .run(attemptAt, stamp, retryAt, '来源请求失败（HTTP 429）；SECRET_FIXTURE');
+  diagnosticFixture
+    .prepare("UPDATE feed_jobs SET state='standby', error=NULL WHERE id='cg-quotes'")
+    .run();
+  diagnosticFixture
+    .prepare("INSERT OR REPLACE INTO feed_meta VALUES ('source_after:coinmarketcap', ?)")
+    .run(retryAt);
+  diagnosticFixture
+    .prepare('INSERT INTO feed_runs VALUES (?, ?, ?, ?, ?, ?, ?, ?)')
+    .run(
+      'diagnostic-failure',
+      'cmc-quotes',
+      attemptAt,
+      attemptAt,
+      'failed',
+      'HTTP 429 SECRET_FIXTURE',
+      null,
+      0,
+    );
+  diagnosticFixture
+    .prepare('INSERT INTO feed_runs VALUES (?, ?, ?, ?, ?, ?, ?, ?)')
+    .run('diagnostic-standby', 'cg-quotes', attemptAt, attemptAt, 'standby', null, null, 0);
+  diagnosticFixture.close();
   await navigate('/settings', '.settings-values');
+  await until(
+    () => evaluate("document.querySelector('.diagnostic-history')?.innerText.includes('失败 1')"),
+    'diagnostic history',
+  );
+  assert.equal(
+    await evaluate("document.querySelector('.source-panel').innerText.includes('来源限流')"),
+    true,
+  );
+  assert.equal(
+    await evaluate("document.querySelector('.source-panel').innerText.includes('最近取得数据')"),
+    true,
+  );
+  assert.equal(
+    await evaluate("document.querySelector('.source-panel').innerText.includes('备用待命')"),
+    true,
+  );
+  assert.equal(
+    await evaluate("document.querySelector('.source-panel').innerText.includes('SECRET_FIXTURE')"),
+    false,
+  );
+  await evaluate("document.querySelector('.diagnostic-history summary').click()");
+  assert.equal(
+    await evaluate("document.querySelectorAll('.diagnostic-history tbody tr').length"),
+    2,
+  );
+  const beforeDownloads = new Set(await readdir(output));
+  await cdp('Browser.setDownloadBehavior', { behavior: 'allow', downloadPath: output });
+  await evaluate("document.querySelector('.diagnostic-export').click()");
+  let reportFile;
+  await until(async () => {
+    reportFile = (await readdir(output)).find(
+      (name) => !beforeDownloads.has(name) && /^northstar-diagnostics-.*\.json$/.test(name),
+    );
+    return Boolean(reportFile);
+  }, 'sanitized diagnostic download');
+  const exportedText = await readFile(path.join(output, reportFile), 'utf8');
+  const exported = JSON.parse(exportedText);
+  assert.equal(exported.format_version, 1);
+  assert.equal(exported.app_version, version);
+  assert.equal(exported.coverage.total, 25);
+  assert.equal(exported.history.counts.failed, 1);
+  assert.equal(exportedText.includes('SECRET_FIXTURE'), false);
+  assert.equal(exportedText.includes('csrf'), false);
+  assert.equal(exportedText.includes(dataDir), false);
+  checks.push(
+    'desktop diagnostics: cache/worker state, rate limit reason, success time, history and actual sanitized JSON download',
+  );
   assert.equal(await evaluate("document.querySelectorAll('.source-card').length"), 2);
   assert.equal(
     await evaluate(

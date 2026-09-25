@@ -1,6 +1,6 @@
 // Preserve the provider's JSON numeric lexemes, including integers beyond 2^53.
 export function parseExactJson(text: string): unknown {
-  return JSON.parse(text, ((key: string, value: unknown, context?: { source?: string }) =>
+  return JSON.parse(text, ((_key: string, value: unknown, context?: { source?: string }) =>
     typeof value === 'number' ? (context?.source ?? String(value)) : value) as Parameters<
     typeof JSON.parse
   >[1]);

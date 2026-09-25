@@ -1,9 +1,10 @@
 import { SourceStatus } from '../../../components/market/source-status';
+import { getDataDiagnostics } from '../../../server/data-diagnostics';
 export const metadata = { title: '设置' };
 export default function Settings() {
   return (
     <>
-      <SourceStatus />
+      <SourceStatus initial={getDataDiagnostics()} />
       <section className="panel">
         <div className="section-heading">
           <h2>使用方式</h2>

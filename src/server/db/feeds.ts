@@ -110,6 +110,14 @@ export function prepareMarketDatabase(db: Database.Database) {
     migrate(db);
     return;
   }
+  validateMarketSchema(db);
+}
+
+// Diagnostics use this read-only check without migration or journal-mode changes.
+export function validateMarketSchema(db: Database.Database) {
+  const version = db.pragma('user_version', { simple: true }) as number;
+  if (version > 4) throw new Error('Unsupported database version');
+  if (version !== 4) throw new Error('Market schema incomplete');
   const requiredTables = [
     'feed_meta',
     'feed_sources',

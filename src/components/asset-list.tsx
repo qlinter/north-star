@@ -1,19 +1,34 @@
-import Link from 'next/link';
-import type { AssetConfig } from '../config/assets';
-import { AssetIdentity } from './ui';
+'use client';
 
-export function AssetList({ assets }: { assets: AssetConfig[] }) {
+import Link from 'next/link';
+import { AssetIdentity } from './ui';
+import { useAssetOrder } from './asset-order/use-order';
+import { useAssetDrag } from './asset-order/use-drag';
+import { AssetOrderFeedback } from './asset-order/feedback';
+
+export function AssetList() {
+  const { order, move, saved, message, orderedAssets } = useAssetOrder();
+  const sorting = useAssetDrag(order, move);
   return (
-    <div className="asset-grid">
-      {assets.map((asset) => (
-        <Link className="asset-card" href={`/assets/${asset.slug}`} key={asset.id}>
-          <div className="asset-card-top">
-            <AssetIdentity asset={asset} />
-            <span className="category">{asset.category}</span>
-          </div>
-          <h2>{asset.question}</h2>
-        </Link>
-      ))}
-    </div>
+    <>
+      <div className="asset-grid" data-asset-sort>
+        {orderedAssets.map((asset) => (
+          <Link
+            className="asset-card asset-card-link asset-drag-surface"
+            href={`/assets/${asset.slug}`}
+            key={asset.id}
+            {...sorting.itemProps(asset.slug)}
+            {...sorting.surfaceProps(asset.slug)}
+          >
+            <div className="asset-card-top">
+              <AssetIdentity asset={asset} />
+              <span className="category">{asset.category}</span>
+            </div>
+            <h2>{asset.question}</h2>
+          </Link>
+        ))}
+      </div>
+      <AssetOrderFeedback saved={saved} message={message} sorting={sorting} />
+    </>
   );
 }

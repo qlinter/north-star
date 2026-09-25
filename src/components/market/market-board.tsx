@@ -1,6 +1,5 @@
 'use client';
 import Link from 'next/link';
-import { assets } from '../../config/assets';
 import { sources } from '../../config/feeds';
 import type { FeedJob } from '../../shared/dashboard';
 import { freshMarketValue, selectMarketRow } from '../../shared/market-policy';
@@ -9,6 +8,9 @@ import { AssetIdentity } from '../ui';
 import { Value } from './feed-value';
 import { dateLabel } from './format';
 import { RefreshControl } from './refresh-control';
+import { useAssetOrder } from '../asset-order/use-order';
+import { useAssetDrag } from '../asset-order/use-drag';
+import { AssetOrderFeedback } from '../asset-order/feedback';
 function MarketCell({
   cell,
   jobs,
@@ -65,6 +67,8 @@ function MarketCell({
 }
 export function MarketBoard() {
   const { data } = useData();
+  const { order, move, saved, message, orderedAssets } = useAssetOrder();
+  const sorting = useAssetDrag(order, move);
   return (
     <>
       <section className="panel feed-panel" aria-label="行情数据">
@@ -87,13 +91,17 @@ export function MarketBoard() {
                 </th>
               </tr>
             </thead>
-            <tbody>
-              {assets.map((asset) => {
+            <tbody data-asset-sort>
+              {orderedAssets.map((asset) => {
                 const row = selectMarketRow(data?.values ?? [], asset.slug);
                 return (
-                  <tr key={asset.id}>
+                  <tr key={asset.id} {...sorting.itemProps(asset.slug)}>
                     <td>
-                      <Link href={`/assets/${asset.slug}`}>
+                      <Link
+                        className="market-asset-order asset-drag-surface"
+                        href={`/assets/${asset.slug}`}
+                        {...sorting.surfaceProps(asset.slug)}
+                      >
                         <AssetIdentity asset={asset} />
                       </Link>
                     </td>
@@ -120,6 +128,7 @@ export function MarketBoard() {
           </table>
         </div>
       </section>
+      <AssetOrderFeedback saved={saved} message={message} sorting={sorting} />
     </>
   );
 }
