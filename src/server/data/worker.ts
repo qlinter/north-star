@@ -3,12 +3,10 @@ import { randomUUID } from 'node:crypto';
 import type Database from 'better-sqlite3';
 import { claim, guideDashboard, finish, heartbeat } from '../db/feeds.ts';
 import { readDataKeys } from '../config.ts';
-import { fetchFeed, SourceError } from './adapters.ts';
+import { fetchFeed, SourceError, sourceFailureMessage } from './adapters.ts';
 import { needsMarketFallback } from '../../shared/market-policy.ts';
 import { isHistoryJob } from '../../config/history.ts';
-import { fetchHistory, needsHistoryFallback } from './history.ts';
 import { BTC_CORE_JOB } from '../../config/btc-core.ts';
-import { fetchBtcCost } from './btc-core.ts';
 import { guideJobIds } from '../../config/guide-policy.ts';
 
 export async function workOnce(
@@ -18,11 +16,12 @@ export async function workOnce(
   allowedJobs: readonly string[] = guideJobIds,
 ) {
   const started = new Date().toISOString();
-  heartbeat(db, started);
+  heartbeat(db, started, 15);
   const job = claim(db, owner, started, allowedJobs);
   if (!job) return false;
   try {
-    if (job.id.startsWith('history-cb-btc-') && !needsHistoryFallback(db, started)) {
+    const history = isHistoryJob(job.id) ? await import('./history.ts') : null;
+    if (job.id.startsWith('history-cb-btc-') && !history!.needsHistoryFallback(db, started)) {
       finish(
         db,
         job.id,
@@ -47,17 +46,14 @@ export async function workOnce(
       }
     }
     const result = await (job.id === BTC_CORE_JOB
-      ? fetchBtcCost(db, transport)
-      : isHistoryJob(job.id)
-        ? fetchHistory(job.id, readDataKeys(), transport)
+      ? (await import('./btc-core.ts')).fetchBtcCost(db, transport)
+      : history
+        ? history.fetchHistory(job.id, readDataKeys(), transport)
         : fetchFeed(job.id, readDataKeys(), transport));
     finish(db, job.id, owner, result, started, new Date().toISOString());
   } catch (error) {
     const state = error instanceof SourceError ? error.state : 'failed';
-    const message =
-      error instanceof SourceError
-        ? error.message
-        : '请求超时、网络不可达或响应格式不兼容；保留旧值并退避重试';
+    const message = error instanceof SourceError ? error.message : sourceFailureMessage(error);
     finish(
       db,
       job.id,
@@ -74,6 +70,6 @@ export async function workOnce(
       new Date().toISOString(),
     );
   }
-  heartbeat(db);
+  heartbeat(db, new Date().toISOString(), 15);
   return true;
 }

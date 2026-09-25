@@ -1,18 +1,21 @@
 import { randomUUID } from 'node:crypto';
 import { setTimeout as delay } from 'node:timers/promises';
-import { openMarketDatabase } from '../src/server/db/feeds.ts';
-import { guideDashboard } from '../src/server/db/feeds.ts';
+import { openMarketDatabase, guideDashboard, heartbeat } from '../src/server/db/feeds.ts';
 import { workOnce } from '../src/server/data/worker.ts';
 import { localIssue } from '../src/server/diagnostics.ts';
+import { configureNetworkProxy } from './network-proxy.mjs';
 
 // A child of the app exits on IPC disconnect, including forced Windows shutdown.
 if (process.send) process.on('disconnect', () => process.exit(0));
 const once = process.argv.includes('--once');
 try {
+  await configureNetworkProxy();
   const db = openMarketDatabase(),
     owner = randomUUID();
   // Keep routine quote writes from retaining the default ~4 MiB WAL window.
   db.pragma('wal_autocheckpoint = 256');
+  // Publish this process's first heartbeat immediately, then throttle idle writes.
+  heartbeat(db);
   let stopping = false;
   for (const signal of ['SIGINT', 'SIGTERM'])
     process.on(signal, () => {

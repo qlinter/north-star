@@ -9,11 +9,7 @@ function markdownFiles(directory) {
     return entry.isDirectory() ? markdownFiles(file) : file.endsWith('.md') ? [file] : [];
   });
 }
-const files = [
-  path.join(root, 'README.md'),
-  ...markdownFiles(path.join(root, 'docs')),
-  path.join(root, 'scripts/feasibility/README.md'),
-];
+const files = [path.join(root, 'README.md'), ...markdownFiles(path.join(root, 'docs'))];
 const withoutCode = (content) => content.replace(/```[\s\S]*?```/g, '');
 const headingCache = new Map();
 function headings(file) {

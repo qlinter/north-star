@@ -24,6 +24,18 @@ export class SourceError extends Error {
   }
 }
 export type DataKeys = { cmc: string; glass: string; gecko: string };
+export function sourceFailureMessage(error: unknown): string {
+  const cause = error instanceof Error ? error.cause : undefined;
+  const code = cause && typeof cause === 'object' && 'code' in cause ? cause.code : '';
+  if (['ENOTFOUND', 'EAI_AGAIN'].includes(String(code)))
+    return '来源域名解析失败；请检查网络或代理，后台将自动重试';
+  if (
+    ['ECONNREFUSED', 'ECONNRESET', 'UND_ERR_CONNECT_TIMEOUT', 'EACCES'].includes(String(code)) ||
+    (error instanceof Error && ['TimeoutError', 'AbortError'].includes(error.name))
+  )
+    return '行情连接失败或超时；请检查网络及系统代理是否可用，后台将自动重试';
+  return '来源请求失败或响应格式不兼容；保留旧值并自动重试';
+}
 export function sourceRequest(job: string, keys: DataKeys) {
   const headers: Record<string, string> = { accept: 'application/json' };
   let url = '',

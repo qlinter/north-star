@@ -1,7 +1,7 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
 import { assets } from '../config/assets';
-import { useData } from './data-provider';
+import { useData } from './market/data-provider';
 import type { FeedValue } from '../shared/dashboard';
 import { JournalWrite, type JournalNote, type ResearchSnapshot } from '../shared/contracts/journal';
 

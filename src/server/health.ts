@@ -1,6 +1,5 @@
 import 'server-only';
 import { Health } from '../shared/contracts/health.ts';
-import { publicConfiguration } from './config.ts';
 import { probeSqlite } from './db/probe.ts';
 import { guideDashboard, withMarketDatabase } from './db/feeds.ts';
 import { reportLocalFailure, type LocalIssue } from './diagnostics.ts';
@@ -30,6 +29,5 @@ export function getHealth() {
     },
     ingestion: data?.worker_online ? 'worker_online' : 'worker_offline',
     observations: data?.observation_count ?? 0,
-    model: publicConfiguration(),
   });
 }

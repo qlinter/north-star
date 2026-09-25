@@ -1,8 +1,9 @@
 'use client';
 import { sources } from '../../config/feeds';
 import { marketSources } from '../../shared/market-policy';
-import { useData } from '../data-provider';
+import { useData } from './data-provider';
 import { dateLabel } from './format';
+import { RefreshControl } from './refresh-control';
 const stateNames: Record<string, string> = {
   queued: '待采集',
   running: '更新中',
@@ -18,6 +19,7 @@ export function SourceStatus() {
     <section className="panel source-panel">
       <div className="section-heading">
         <h2>数据来源</h2>
+        <RefreshControl />
       </div>
       <div className="source-grid">
         {sources

@@ -3,6 +3,7 @@ import { validLocalWrite } from '../../../../server/data/request-guard';
 import { errorResponse } from '../../../../server/http';
 import { WriteRequest } from '../../../../shared/contracts/primitives';
 import { reportLocalFailure } from '../../../../server/diagnostics';
+import { startDataWorker } from '../../../../server/data/worker-host';
 export const runtime = 'nodejs';
 export async function POST(request: Request) {
   try {
@@ -22,6 +23,7 @@ export async function POST(request: Request) {
     const created = withMarketDatabase((db) =>
       requestRefresh(db, parsed.data.request_id, new Date().toISOString()),
     );
+    startDataWorker();
     return Response.json(
       {
         request_id: parsed.data.request_id,

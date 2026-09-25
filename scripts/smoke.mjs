@@ -10,7 +10,7 @@ assert.equal(health.storage.driver, 'ok');
 assert.ok(Number.isSafeInteger(health.observations) && health.observations >= 0);
 assert.equal(health.stage, 'live-data');
 assert.equal(health.storage.state, 'ready');
-assert.equal(health.model.calls_enabled, false);
+assert.equal('model' in health, false);
 const feedResponse = await fetch(new URL('/api/dashboard', base));
 assert.equal(feedResponse.status, 200);
 const feed = await feedResponse.json();

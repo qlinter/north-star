@@ -1,10 +1,8 @@
-import { RefreshBar } from '../../../components/market/refresh-bar';
 import { SourceStatus } from '../../../components/market/source-status';
 export const metadata = { title: '设置' };
 export default function Settings() {
   return (
     <>
-      <RefreshBar />
       <SourceStatus />
       <section className="panel">
         <div className="section-heading">

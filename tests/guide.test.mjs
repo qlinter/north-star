@@ -12,17 +12,6 @@ import {
 import { workOnce } from '../src/server/data/worker.ts';
 import { metricGuides, guideReviewedAt } from '../src/config/metric-guide.ts';
 import { assets } from '../src/config/assets.ts';
-import { matchesGuideQuery } from '../src/shared/guide-search.ts';
-
-test('guide search matches asset and metric concepts with all typed terms', () => {
-  const asset = assets.find((entry) => entry.slug === 'btc');
-  const metric = metricGuides.btc.find((entry) => entry.key === 'mvrv');
-  assert.ok(asset && metric);
-  assert.equal(matchesGuideQuery('BTC MVRV', asset, metric), true);
-  assert.equal(matchesGuideQuery('bitcoin  估值', asset, metric), true);
-  assert.equal(matchesGuideQuery('ETH MVRV', asset, metric), false);
-  assert.equal(matchesGuideQuery('  ', asset, metric), true);
-});
 
 test('current guides cover three dimensions and only reviewed public source pages', () => {
   const review = JSON.parse(

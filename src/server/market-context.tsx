@@ -1,5 +1,5 @@
 import 'server-only';
-import { DataProvider } from '../components/data-provider';
+import { DataProvider } from '../components/market/data-provider';
 import { csrfToken, guideDashboard, withMarketDatabase } from './db/feeds';
 import type { Dashboard } from '../shared/dashboard';
 import { startDataWorker } from './data/worker-host';

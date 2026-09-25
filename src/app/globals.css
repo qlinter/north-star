@@ -384,15 +384,50 @@ footer {
   opacity: 0.65;
 }
 /* Market quotes and source status */
-.refresh-bar {
+.refresh-control {
+  display: inline-flex;
+  position: relative;
+  align-items: center;
+  flex: 0 0 auto;
+}
+.market-heading,
+.guide-heading-row {
   display: flex;
   align-items: center;
-  gap: 16px;
-  border-radius: 12px;
-  justify-content: flex-end;
-  margin: 0 0 12px;
-  padding: 0;
-  border: 0;
+  justify-content: space-between;
+  gap: 12px;
+}
+.market-heading .refresh-button {
+  width: 32px;
+  height: 32px;
+  min-width: 32px;
+  border-color: transparent;
+  background: transparent;
+}
+.refresh-feedback {
+  position: absolute;
+  z-index: 5;
+  top: calc(100% + 8px);
+  right: 0;
+  width: 240px;
+  max-width: calc(100vw - 64px);
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: #fff;
+  box-shadow: 0 4px 16px #163e3314;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 400;
+  line-height: 1.6;
+  white-space: normal;
+}
+.guide-heading-row {
+  margin-bottom: 16px;
+}
+.guide-heading-row .breadcrumb {
+  margin: 0;
+  white-space: nowrap;
 }
 .feed-panel {
   min-width: 0;
@@ -689,9 +724,6 @@ tbody tr:hover {
 .guide-heading {
   margin: 0 0 26px;
 }
-.guide-heading > .asset-identity {
-  margin-bottom: 16px;
-}
 .guide-heading .coin {
   width: 44px;
   height: 44px;
@@ -708,9 +740,6 @@ tbody tr:hover {
   display: inline-block;
   max-width: 100%;
 }
-.guide-heading .subtle-label {
-  white-space: normal;
-}
 .guide-jump {
   display: flex;
   flex-wrap: wrap;
@@ -718,65 +747,6 @@ tbody tr:hover {
   padding: 0 0 28px;
   margin-bottom: 28px;
   border-bottom: 1px solid var(--line);
-}
-.guide-controls {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 12px 18px;
-}
-.guide-page-controls {
-  margin: 0 0 18px;
-}
-.guide-search {
-  flex: 1 1 250px;
-  max-width: 460px;
-}
-.guide-search input {
-  width: 100%;
-  min-height: 44px;
-  padding: 9px 13px;
-  border: 1px solid #bdcec4;
-  border-radius: 8px;
-  background: #fff;
-  color: var(--ink);
-  font: inherit;
-  font-size: 14px;
-}
-.guide-search input:focus-visible,
-.guide-favorite:focus-visible,
-.guide-reset:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 2px;
-}
-.guide-filter {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  color: var(--accent);
-  font-size: 14px;
-  cursor: pointer;
-}
-.guide-filter input {
-  width: 17px;
-  height: 17px;
-  accent-color: var(--accent);
-}
-.guide-reset {
-  border: 0;
-  padding: 7px 2px;
-  background: transparent;
-  color: var(--muted);
-  font: inherit;
-  font-size: 13px;
-  text-decoration: underline;
-  cursor: pointer;
-}
-.guide-no-results {
-  color: var(--muted);
-  font-size: 13px;
-  line-height: 1.65;
-  padding: 16px 0 24px;
 }
 .guide-jump a {
   display: inline-flex;
@@ -856,22 +826,6 @@ tbody tr:hover {
 }
 .guide-title-row h3 {
   flex: 1;
-}
-.guide-favorite {
-  flex: 0 0 auto;
-  min-height: 36px;
-  padding: 5px 8px;
-  border: 1px solid #d7e3d8;
-  border-radius: 7px;
-  background: #fff;
-  color: var(--accent);
-  font: inherit;
-  font-size: 12px;
-  cursor: pointer;
-}
-.guide-favorite[aria-pressed='true'] {
-  background: #edf4e6;
-  border-color: #b5caa5;
 }
 .guide-purpose {
   font-size: 14px;
@@ -964,12 +918,6 @@ tbody tr:hover {
 .guide-explanation dd {
   margin: 0;
   color: #526268;
-}
-.guide-footnote {
-  padding-top: 8px;
-  font-size: 13px;
-  line-height: 1.85;
-  color: var(--muted);
 }
 /* Legacy research journal */
 .journal-workspace {
@@ -1201,7 +1149,7 @@ tbody tr:hover {
     font-size: 14px;
     line-height: 1.85;
   }
-  .refresh-bar {
+  .refresh-control {
     padding: 0;
     align-items: center;
   }
@@ -1246,11 +1194,6 @@ tbody tr:hover {
   .guide-heading h1 {
     font-size: 25px;
     line-height: 1.55;
-  }
-  .guide-heading .subtle-label {
-    font-size: 12px;
-    line-height: 1.8;
-    display: block;
   }
   .guide-jump {
     gap: 8px;

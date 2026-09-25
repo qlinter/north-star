@@ -160,10 +160,16 @@ export function csrfToken(db: Database.Database): string {
   return (db.prepare("SELECT value FROM feed_meta WHERE key = 'csrf'").get() as { value: string })
     .value;
 }
-export function heartbeat(db: Database.Database, now = new Date().toISOString()) {
+export function heartbeat(
+  db: Database.Database,
+  now = new Date().toISOString(),
+  minimumIntervalSeconds = 0,
+) {
+  const before = new Date(Date.parse(now) - minimumIntervalSeconds * 1000).toISOString();
   db.prepare(
-    "INSERT INTO feed_meta VALUES ('worker_heartbeat', ?) ON CONFLICT(key) DO UPDATE SET value=excluded.value",
-  ).run(now);
+    `INSERT INTO feed_meta VALUES ('worker_heartbeat', ?)
+     ON CONFLICT(key) DO UPDATE SET value=excluded.value WHERE feed_meta.value<=?`,
+  ).run(now, before);
 }
 export function claim(
   db: Database.Database,
@@ -293,7 +299,7 @@ export function finish(
           : result.state === 'blocked'
             ? 3600
             : result.state === 'failed'
-              ? jobId === 'cg-quotes' && !result.source_backoff_seconds
+              ? isGuideJob(jobId) && !result.source_backoff_seconds
                 ? interval
                 : Math.min(interval * 2 ** Math.min(failures, 6), 21600)
               : result.state === 'partial'
@@ -341,10 +347,27 @@ export function finish(
     .immediate();
 }
 export function requestRefresh(db: Database.Database, id: string, now: string) {
-  // Due times and backoff are persistent. Repeated clicks cannot bypass source quotas.
-  return (
-    db.prepare('INSERT OR IGNORE INTO feed_refresh_requests VALUES (?, ?)').run(id, now).changes > 0
-  );
+  return db
+    .transaction(() => {
+      const created =
+        db.prepare('INSERT OR IGNORE INTO feed_refresh_requests VALUES (?, ?)').run(id, now)
+          .changes > 0;
+      if (created) {
+        // Recover old exponential network backoff after connectivity is repaired.
+        // Never bypass the normal interval, active leases, or provider Retry-After.
+        for (const id of guideJobIds) {
+          const interval = jobs.find((job) => job.id === id)!.seconds;
+          const before = new Date(Date.parse(now) - interval * 1000).toISOString();
+          db.prepare(
+            `UPDATE feed_jobs SET next_run=min(next_run, ?) WHERE id=?
+          AND state='failed' AND owner IS NULL AND last_attempt<=?
+          AND NOT EXISTS (SELECT 1 FROM feed_meta WHERE key='source_after:'||feed_jobs.source AND value>?)`,
+          ).run(now, id, before, now);
+        }
+      }
+      return created;
+    })
+    .immediate();
 }
 export function dashboard(db: Database.Database, now = new Date().toISOString()): Dashboard {
   return readDashboard(db, now, false);

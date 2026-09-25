@@ -238,6 +238,10 @@ try {
     await evaluate("document.querySelector('.feed-value[open]').innerText.includes('12345.6789')"),
     true,
   );
+  assert.equal(
+    await evaluate("!!document.querySelector('thead th:last-child .refresh-button')"),
+    true,
+  );
   await screenshot('overview-desktop.png');
   checks.push('five quotes, icon refresh, exact cached value and source time, compact branding');
   const payload = await fetch(base + '/api/dashboard').then((r) => r.json());
@@ -265,6 +269,16 @@ try {
     await navigate(`/assets/${asset}?view=long&chart=old-snapshot`, '.guide-card');
     assert.equal(await evaluate("document.querySelectorAll('.guide-card').length"), count);
     assert.equal(await evaluate("document.querySelectorAll('.guide-group').length"), 3);
+    assert.equal(
+      await evaluate(
+        "document.querySelectorAll('.guide-favorite,.guide-filter,.guide-reset,.guide-footnote').length",
+      ),
+      0,
+    );
+    assert.equal(
+      await evaluate("/复核于|公开可查看|只看收藏/.test(document.querySelector('main').innerText)"),
+      false,
+    );
     assert.equal(await evaluate("document.querySelectorAll('.guide-explanation[open]').length"), 0);
     assert.equal(
       await evaluate(
@@ -337,36 +351,17 @@ try {
     'directory asset icons',
   );
   await navigate('/assets/eth', '.guide-card');
-  await evaluate("document.querySelector('#metric-staking .guide-favorite').click()");
-  await until(
-    () =>
-      evaluate(
-        "document.querySelector('#metric-staking .guide-favorite').getAttribute('aria-pressed') === 'true'",
-      ),
-    'saved favorite',
-  );
-  await navigate('/assets/btc', '.guide-card');
-  await navigate('/assets/eth', '.guide-card');
   assert.equal(
     await evaluate(
-      "document.querySelector('#metric-staking .guide-favorite').getAttribute('aria-pressed')",
+      "document.querySelectorAll('.guide-favorite,.guide-filter,.guide-reset,.guide-footnote').length",
     ),
-    'true',
+    0,
   );
-  await evaluate("document.querySelector('.guide-filter input').click()");
-  await until(
-    () => evaluate("document.querySelectorAll('.guide-card').length === 1"),
-    'favorite filter',
+  assert.equal(
+    await evaluate("document.querySelectorAll('[data-guide-search],input[type=search]').length"),
+    0,
   );
-  await evaluate("document.querySelector('.guide-reset').click()");
-  await until(
-    () => evaluate("document.querySelectorAll('.guide-card').length === 0"),
-    'favorite reset',
-  );
-  assert.equal(await evaluate("localStorage.getItem('northstar.guideFavorites.v1')"), '[]');
-  checks.push(
-    'five correct local coin icons, compact directory, per-asset favorite persistence and reset',
-  );
+  checks.push('guide shows all metrics without search or favorite controls');
   await navigate('/assets/btc', '.guide-card');
   await evaluate("document.querySelector('.guide-explanation summary').click()");
   await screenshot('btc-guide-desktop.png');
@@ -383,6 +378,10 @@ try {
       'document.querySelectorAll(\'main a[href^="/settings/"],main a[href="/data-health"],main a[href="/tracking"],main a[href="/research"]\').length',
     ),
     0,
+  );
+  assert.equal(
+    await evaluate("!!document.querySelector('.source-panel > .section-heading .refresh-button')"),
+    true,
   );
   await screenshot('settings-desktop.png');
   await cdp('Emulation.setDeviceMetricsOverride', {
@@ -433,6 +432,17 @@ try {
         dimensions.content <= dimensions.viewport,
         `${route} at ${width}: ${JSON.stringify(dimensions)}`,
       );
+      if (route.startsWith('/assets/')) {
+        assert.equal(
+          await evaluate(`(() => {
+          const a = document.querySelector('.guide-heading-row .asset-identity').getBoundingClientRect();
+          const b = document.querySelector('.breadcrumb').getBoundingClientRect();
+          return a.top < b.bottom && b.top < a.bottom;
+        })()`),
+          true,
+          route + ' back link shares identity row',
+        );
+      }
       if (route === '/settings' && width === 390) await screenshot('settings-mobile.png');
     }
   }

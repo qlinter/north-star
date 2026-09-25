@@ -1,30 +1,19 @@
-'use client';
-
 import Link from 'next/link';
-import { useState } from 'react';
 import type { AssetConfig } from '../../config/assets';
-import { metricGuides, guideReviewedAt } from '../../config/metric-guide';
-import { matchesGuideQuery } from '../../shared/guide-search';
+import { metricGuides } from '../../config/metric-guide';
 import { AssetIdentity } from '../ui';
-import { clearGuideFavorites, toggleGuideFavorite, useGuideFavorites } from './guide-preferences';
 
 export function AssetGuide({ asset }: { asset: AssetConfig }) {
   const metrics = metricGuides[asset.slug];
-  const [query, setQuery] = useState('');
-  const [onlyFavorites, setOnlyFavorites] = useState(false);
-  const favorites = useGuideFavorites();
-  const visible = metrics.filter(
-    (metric) =>
-      (!onlyFavorites || favorites.includes(`${asset.slug}:${metric.key}`)) &&
-      matchesGuideQuery(query, asset, metric),
-  );
   return (
     <>
-      <Link className="breadcrumb" href="/assets">
-        ← 全部标的
-      </Link>
       <div className="guide-heading">
-        <AssetIdentity asset={asset} />
+        <div className="guide-heading-row">
+          <AssetIdentity asset={asset} />
+          <Link className="breadcrumb" href="/assets">
+            ← 全部标的
+          </Link>
+        </div>
         <h1>
           {asset.question.split(/(?<=，)/).map((phrase, index) => (
             <span className="guide-title-phrase" key={index}>
@@ -32,54 +21,20 @@ export function AssetGuide({ asset }: { asset: AssetConfig }) {
             </span>
           ))}
         </h1>
-        <span className="subtle-label">
-          {metrics.length} 项核心指标 · 公开可查看 · 复核于 {guideReviewedAt}
-        </span>
-      </div>
-      <div className="guide-controls guide-page-controls">
-        <label className="guide-search">
-          <span className="sr-only">搜索当前标的的核心指标</span>
-          <input
-            data-guide-search
-            type="search"
-            value={query}
-            placeholder={`搜索 ${asset.symbol} 指标`}
-            onChange={(event) => setQuery(event.target.value)}
-          />
-        </label>
-        <label className="guide-filter">
-          <input
-            type="checkbox"
-            checked={onlyFavorites}
-            onChange={(event) => setOnlyFavorites(event.target.checked)}
-          />
-          只看收藏
-        </label>
-        {favorites.length > 0 && (
-          <button className="guide-reset" type="button" onClick={clearGuideFavorites}>
-            清空收藏
-          </button>
-        )}
-        <span className="subtle-label">
-          {visible.length} / {metrics.length} 项
-        </span>
       </div>
       <nav className="guide-jump" aria-label="核心指标分组">
         {asset.groups.map(
           (group, i) =>
-            visible.some((metric) => metric.group === i + 1) && (
+            metrics.some((metric) => metric.group === i + 1) && (
               <a key={group} href={`#group-${i + 1}`}>
                 {String(i + 1).padStart(2, '0')} · {group}
               </a>
             ),
         )}
       </nav>
-      {!visible.length && (
-        <p className="guide-no-results">没有匹配的指标。试试更短的关键词，或关闭“只看收藏”。</p>
-      )}
       {asset.groups.map(
         (group, i) =>
-          visible.some((metric) => metric.group === i + 1) && (
+          metrics.some((metric) => metric.group === i + 1) && (
             <section
               className="guide-group"
               id={`group-${i + 1}`}
@@ -93,7 +48,7 @@ export function AssetGuide({ asset }: { asset: AssetConfig }) {
                 <span className="subtle-label">0{i + 1}</span>
               </div>
               <div className="guide-grid">
-                {visible
+                {metrics
                   .filter((metric) => metric.group === i + 1)
                   .map((metric) => (
                     <article
@@ -104,19 +59,6 @@ export function AssetGuide({ asset }: { asset: AssetConfig }) {
                       <div className="guide-intro">
                         <div className="guide-title-row">
                           <h3>{metric.title}</h3>
-                          <button
-                            type="button"
-                            className="guide-favorite"
-                            aria-pressed={favorites.includes(`${asset.slug}:${metric.key}`)}
-                            aria-label={`${favorites.includes(`${asset.slug}:${metric.key}`) ? '取消收藏' : '收藏'}${metric.title}`}
-                            onClick={() =>
-                              toggleGuideFavorite(`${asset.slug}:${metric.key}`, favorites)
-                            }
-                          >
-                            {favorites.includes(`${asset.slug}:${metric.key}`)
-                              ? '★ 已收藏'
-                              : '☆ 收藏'}
-                          </button>
                         </div>
                         <p className="guide-purpose">{metric.purpose}</p>
                       </div>
@@ -154,7 +96,6 @@ export function AssetGuide({ asset }: { asset: AssetConfig }) {
             </section>
           ),
       )}
-      <p className="guide-footnote">复核时均可免费查看；复核日期不代表数据更新时间。</p>
     </>
   );
 }

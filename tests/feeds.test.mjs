@@ -8,6 +8,7 @@ import {
   dashboard,
   saveSnapshot,
   requestRefresh,
+  heartbeat,
 } from '../src/server/db/feeds.ts';
 import { decimal, parseExactJson, multiply, shift } from '../src/server/data/decimal.ts';
 import { parseFeed, sourceRequest, fetchFeed } from '../src/server/data/adapters.ts';
@@ -16,6 +17,22 @@ import { validLocalWrite } from '../src/server/data/request-guard.ts';
 const at = '2026-09-22T04:00:00.000Z';
 const later = '2026-09-22T04:00:10.000Z';
 const hash = 'a'.repeat(64);
+test('idle worker heartbeats avoid repeated WAL writes and renew within the online window', async () => {
+  await withTestDatabase((db) => {
+    migrate(db);
+    heartbeat(db, at);
+    const changes = () => db.prepare('SELECT total_changes() AS n').get().n;
+    const before = changes();
+    heartbeat(db, '2026-09-22T04:00:02.000Z', 15);
+    heartbeat(db, '2026-09-22T04:00:14.000Z', 15);
+    assert.equal(changes(), before);
+    heartbeat(db, '2026-09-22T04:00:15.000Z', 15);
+    assert.equal(changes(), before + 1);
+    // A restarted process publishes immediately even when the last beat is recent.
+    heartbeat(db, '2026-09-22T04:00:16.000Z');
+    assert.equal(changes(), before + 2);
+  });
+});
 const reading = (value = '123.456') => ({
   binding_id: 'coinmarketcap:btc:price:v1',
   value,

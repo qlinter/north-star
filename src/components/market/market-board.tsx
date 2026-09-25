@@ -4,11 +4,11 @@ import { assets } from '../../config/assets';
 import { sources } from '../../config/feeds';
 import type { FeedJob } from '../../shared/dashboard';
 import { freshMarketValue, selectMarketRow } from '../../shared/market-policy';
-import { useData } from '../data-provider';
+import { useData } from './data-provider';
 import { AssetIdentity } from '../ui';
 import { Value } from './feed-value';
 import { dateLabel } from './format';
-import { RefreshBar } from './refresh-bar';
+import { RefreshControl } from './refresh-control';
 function MarketCell({
   cell,
   jobs,
@@ -67,7 +67,6 @@ export function MarketBoard() {
   const { data } = useData();
   return (
     <>
-      <RefreshBar />
       <section className="panel feed-panel" aria-label="行情数据">
         <div className="table-scroll" tabIndex={0} role="region" aria-label="五币行情表格">
           <table>
@@ -80,7 +79,12 @@ export function MarketBoard() {
                 <th>7d 涨跌</th>
                 <th>市值</th>
                 <th>24h 成交额</th>
-                <th>来源 &amp; 时间</th>
+                <th>
+                  <div className="market-heading">
+                    <span>来源 &amp; 时间</span>
+                    <RefreshControl />
+                  </div>
+                </th>
               </tr>
             </thead>
             <tbody>

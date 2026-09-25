@@ -51,8 +51,7 @@ test('an invalid inactive model configuration does not take the quote cache offl
       const health = await response.json();
       assert.equal(response.status, 200);
       assert.equal(health.storage.state, 'ready');
-      assert.equal(health.model.configuration_valid, false);
-      assert.equal(health.model.calls_enabled, false);
+      assert.equal('model' in health, false);
     } finally {
       for (const [key, value] of Object.entries(previous)) {
         if (value === undefined) delete process.env[key];

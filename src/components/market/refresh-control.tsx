@@ -1,10 +1,10 @@
 'use client';
-import { useData } from '../data-provider';
+import { useData } from './data-provider';
 import { Icon } from '../icon';
-export function RefreshBar() {
-  const { error, checking, refresh } = useData();
+export function RefreshControl() {
+  const { error, checking, notice, refresh } = useData();
   return (
-    <div className="refresh-bar">
+    <div className="refresh-control">
       <button
         className="icon-button refresh-button"
         type="button"
@@ -15,8 +15,12 @@ export function RefreshBar() {
       >
         <Icon name="refresh" size={20} />
       </button>
-      <span className="sr-only" aria-live="polite">
-        {checking ? '刷新中' : error}
+      <span
+        className={error || notice ? 'refresh-feedback' : 'sr-only'}
+        role="status"
+        aria-live="polite"
+      >
+        {error ?? notice}
       </span>
     </div>
   );

@@ -124,6 +124,46 @@ function seedPrimary(db, metrics) {
   db.prepare('UPDATE feed_jobs SET next_run=? WHERE id=?').run(at, 'cg-quotes');
 }
 
+test('manual refresh recovers old network backoff after five minutes without bypassing rate limits', async () => {
+  await withTestDatabase((db) => {
+    migrate(db);
+    const now = '2026-09-25T10:00:00.000Z';
+    db.prepare(
+      "UPDATE feed_jobs SET state='failed', last_attempt='2026-09-25T09:54:00.000Z', next_run='2026-09-25T12:00:00.000Z' WHERE id IN ('cmc-quotes','cg-quotes')",
+    ).run();
+    db.prepare('INSERT INTO feed_meta VALUES (?,?)').run(
+      'source_after:coingecko',
+      '2026-09-25T10:30:00.000Z',
+    );
+    assert.equal(requestRefresh(db, 'recover', now), true);
+    assert.equal(
+      db.prepare('SELECT next_run FROM feed_jobs WHERE id=?').get('cmc-quotes').next_run,
+      now,
+    );
+    assert.equal(
+      db.prepare('SELECT next_run FROM feed_jobs WHERE id=?').get('cg-quotes').next_run,
+      '2026-09-25T12:00:00.000Z',
+    );
+    assert.equal(requestRefresh(db, 'recover', now), false);
+    const job = claim(db, 'worker', now);
+    assert.equal(job.id, 'cmc-quotes');
+    finish(
+      db,
+      job.id,
+      'worker',
+      { readings: [], hash: null, state: 'failed', error: 'offline' },
+      now,
+      now,
+    );
+    assert.equal(
+      db.prepare('SELECT next_run FROM feed_jobs WHERE id=?').get('cmc-quotes').next_run,
+      '2026-09-25T10:05:00.000Z',
+    );
+    requestRefresh(db, 'too-soon', '2026-09-25T10:01:00.000Z');
+    assert.equal(claim(db, 'early', '2026-09-25T10:01:00.000Z'), null);
+  });
+});
+
 test('worker requests fallback for price-only primary, publishes response, and respects the due time', async () => {
   await withTestDatabase(async (db) => {
     migrate(db);

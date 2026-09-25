@@ -21,11 +21,4 @@ export const Health = z.strictObject({
   }),
   ingestion: z.enum(['not_started', 'worker_online', 'worker_offline']),
   observations: z.number().int().nonnegative(),
-  model: z.strictObject({
-    provider: z.literal('deepseek'),
-    key_configured: z.boolean(),
-    model_configured: z.boolean(),
-    configuration_valid: z.boolean(),
-    calls_enabled: z.literal(false),
-  }),
 });

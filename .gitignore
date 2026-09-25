@@ -7,3 +7,5 @@ node_modules/
 !.env.example
 *.log
 *.tsbuildinfo
+# Windows shell cache created by a literal, unexpanded environment placeholder.
+/%SystemDrive%/

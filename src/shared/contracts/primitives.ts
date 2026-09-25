@@ -12,16 +12,6 @@ export const Decimal = z
   .regex(/^-?(?:0|[1-9]\d*)(?:\.\d*[1-9])?$/)
   .refine((value) => value !== '-0', 'Use canonical decimal text');
 export const Revision = z.number().int().positive();
-export const Period = z
-  .strictObject({ start: Timestamp, end: Timestamp })
-  .refine(
-    (value) => Date.parse(value.start) < Date.parse(value.end),
-    'Period must be non-empty and ordered',
-  );
-export const PageQuery = z.strictObject({
-  cursor: Id.optional(),
-  limit: z.number().int().min(1).max(100).default(25),
-});
 export const WriteRequest = z.strictObject({ request_id: z.uuid() });
 export const EvidenceRef = z.discriminatedUnion('kind', [
   z.strictObject({ kind: z.literal('observation'), observation_id: Id, revision: Revision }),

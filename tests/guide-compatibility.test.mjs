@@ -160,7 +160,8 @@ test('market opening initializes a new database once', async () => {
 test('a recent heartbeat from a previous process does not imply this worker is online', async () => {
   await withTestDatabase((db) => {
     migrate(db);
-    heartbeat(db, new Date(Date.now() - 10000).toISOString());
+    // Test a pre-process heartbeat even when the test runner has been alive >10s.
+    heartbeat(db, new Date(Date.now() - process.uptime() * 1000 - 1000).toISOString());
     assert.equal(guideDashboard(db).worker_online, false);
     heartbeat(db);
     assert.equal(guideDashboard(db).worker_online, true);
