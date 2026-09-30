@@ -1,22 +1,10 @@
-# NorthStar v0.1.1
+# NorthStar
 
-本地加密资产数据聚合指引中心，关注 BTC / ETH / BNB / SOL / HYPE。
+NorthStar 是本机运行的加密资产数据指引中心：查看 BTC、ETH、BNB、SOL、HYPE 行情，按核心问题阅读 43 项指标，再前往公开来源核对。当前以桌面浏览器为主要使用场景，详情页静态生成；指标定义和外链见[产品说明](docs/product.md)。当前发布版为 **v0.1.1**，本次工作区改动尚未定版。
 
-当前版本：**v0.1.1**（2026-09-26）。项目包版本与锁文件统一为 `0.1.1`，本轮交付排序、数据诊断及结构整理，详情见[版本说明](docs/releases/v0.1.1.md)。
+## 启动
 
-当前开发以桌面版为优先，手机版待有明确需求后单独规划。总览与标的列表支持直接按住标的栏或卡片拖动排序，无独立拖动图标；两页同步并在当前浏览器自动保存，普通单击仍进入详情。页脚展示从项目配置读取的版本号。
-
-首页展示五币行情；标的详情提供 **43 项核心指标**的公开外链、用途和可折叠说明，无需登录或订阅。详情静态生成，不读取数据库、不轮询行情，无搜索或收藏控件。设置仅提供行情来源状态与使用说明。旧私人记录与读取接口保留，未接入产品的模型实现和实验脚本已移除。
-
-总览刷新位于表头最右端，设置刷新位于来源标题行。两者读取最新缓存，并等待符合调度条件的后台采集；不是每次点击都强制请求外站，也不显示“行情已更新”的成功提示。Windows 采集进程支持系统 HTTP/HTTPS 代理；详情见[使用与刷新](docs/operations.md#使用与刷新)。
-
-设置页提供缓存可读性、采集心跳、最近取得数据时间、重试安排、故障建议及近 7 天采集摘要，并可导出脱敏 JSON。诊断仅读本地记录，不触发外站请求；排查步骤见[数据稳定性与故障诊断](docs/operations.md#数据稳定性与故障诊断)。
-
-## 本地启动
-
-Windows 双击 [启动 Northstar.cmd](<启动 Northstar.cmd>)，停止时双击 [停止 Northstar.cmd](<停止 Northstar.cmd>)。需要 Node.js 24.14.0 或更高的 24.x；首次安装需要联网。更新代码后先停止再启动，关闭网页不会停止服务。
-
-开发入口：
+需要 Node.js `>=24.14.0 <25`。Windows 双击[启动 Northstar.cmd](<启动 Northstar.cmd>)，停止时双击[停止 Northstar.cmd](<停止 Northstar.cmd>)；更新代码或配置后先停止再启动。开发时运行：
 
 ```powershell
 npm ci
@@ -24,20 +12,22 @@ npm run check
 npm run dev
 ```
 
-打开 [NorthStar](http://127.0.0.1:3000/overview)。配置、生产启动和数据恢复见[运行手册](docs/operations.md)。
+打开 [http://127.0.0.1:3000/overview](http://127.0.0.1:3000/overview)。配置、生产启动和数据库恢复见[运行手册](docs/operations.md)。关闭网页不会停止服务。
 
-## 项目文档
+## 后续开发
 
-| 文档 | 唯一维护范围 |
+- **运行观察：**正式实例已完成两个正常调度周期与一次重启检查；继续根据真实记录观察 7–14 天，区分停机、睡眠、备用待命和实际取数成功。故障时核对缓存时间、来源重试与限流，不以记录首末跨度代替持续在线时长。
+- **来源维护：**`npm run sources:check` 核对配置，`npm run sources:due` 列出 30 天到期入口，`npm run sources:scan` 生成与上次扫描的差异及人工复核清单。逐项确认异常页面的数据与口径后再修改链接和复核日期；传输状态不直接证明页面失效。
+- **后续候选：**为已有私人记录提供按需一致备份与隔离恢复校验；内容和桌面交互依实际使用反馈调整。独立手机版、本地图表与模型能力需要单独确定需求和验收范围。
+
+## 文档
+
+| 文档 | 维护内容 |
 | --- | --- |
-| [v0.1.1 版本说明](docs/releases/v0.1.1.md) | 本版增量、兼容说明、验证与 Git 提交说明 |
-| [v0.1.0 版本说明](docs/releases/v0.1.0.md) | 初始定版基线 |
-| [产品说明](docs/product.md) | 当前范围、五币核心指标分组、来源和链接规则 |
-| [技术架构](docs/architecture.md) | 代码职责、数据流、存储与历史兼容约束 |
-| [运行手册](docs/operations.md) | 安装、配置、使用、备份恢复、检查命令 |
-| [开发计划](docs/development.md) | 当前进度、本轮交付、下一步与验收 |
-| [历史记录](docs/archive/history.md) | 已发生的关键决策、验证及原始证据索引 |
+| [产品说明](docs/product.md) | 当前范围、五币核心问题、公开来源规则 |
+| [技术架构](docs/architecture.md) | 数据流、代码职责、存储与历史兼容边界 |
+| [运行手册](docs/operations.md) | 安装、配置、使用、诊断与恢复 |
+| [历史记录](docs/archive/history.md) | 已发生的决定与验证证据 |
+| [版本说明](docs/releases/v0.1.1.md) | v0.1.1 发布内容；[v0.1.0](docs/releases/v0.1.0.md) 为初始基线 |
 
-指标完整文案和链接以 [metric-guide.ts](src/config/metric-guide.ts) 为准，依赖版本以 [package-lock.json](package-lock.json) 为准。当前来源维护使用 `npm run sources:check` / `npm run sources:scan`。历史 JSON / CSV / TAP 证据保存在 [docs/validation](docs/validation/)，属于原日期的验证记录；已删除实现可从 Git 历史查看。
-
-维护时直接更新对应文档；重大决策和验证结论进入历史记录。提交前运行 `npm run check`、`npm run format:check` 和生产构建；界面调整额外运行 `npm run test:ui`。`.local/`、凭证及本机缓存不入 Git。
+指标文案以 [metric-guide.ts](src/config/metric-guide.ts) 为准，依赖版本以 [package-lock.json](package-lock.json) 为准。`.local/`、凭证和构建缓存不入 Git。提交前运行 `npm run check`、`npm run format:check`、`npm run build`；界面改动再运行 `npm run test:ui`。

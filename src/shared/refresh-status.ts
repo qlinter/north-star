@@ -1,4 +1,4 @@
-import { feedAssets } from '../config/feeds.ts';
+import { feedAssets } from '../config/market-catalog.ts';
 import type { Dashboard } from './dashboard.ts';
 import { freshMarketValue, selectMarketRow } from './market-policy.ts';
 

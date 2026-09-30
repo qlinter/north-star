@@ -1,5 +1,5 @@
 'use client';
-import { sources } from '../../config/feeds';
+import { sourceById } from '../../config/market-catalog';
 import type { FeedValue } from '../../shared/dashboard';
 import { dateLabel, formatted } from './format';
 export function Value({ reading }: { reading?: FeedValue }) {
@@ -43,7 +43,7 @@ export function Value({ reading }: { reading?: FeedValue }) {
         <p>采集时间：{dateLabel(reading.fetched_at)}（北京时间）</p>
         {reading.issue && <p>{reading.issue}</p>}
         <a href={reading.url} target="_blank" rel="noreferrer">
-          前往 {sources.find((source) => source.id === reading.source)?.name} 查看 ↗
+          前往 {sourceById.get(reading.source)?.name} 查看 ↗
         </a>
       </div>
     </details>

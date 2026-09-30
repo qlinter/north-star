@@ -1,6 +1,6 @@
 'use client';
 
-import { sources } from '../../config/feeds';
+import { sourceById } from '../../config/market-catalog';
 import type { DataDiagnostics, DiagnosticSource } from '../../shared/data-diagnostics';
 import { useDataDiagnostics } from './use-data-diagnostics';
 import { dateLabel } from './format';
@@ -105,7 +105,7 @@ export function SourceStatus({ initial }: { initial: DataDiagnostics }) {
       </div>
       <div className="source-grid">
         {report.sources.map((source) => {
-          const definition = sources.find((item) => item.id === source.id)!;
+          const definition = sourceById.get(source.id)!;
           return (
             <article className="source-card" key={source.id}>
               <div className="section-heading">

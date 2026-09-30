@@ -18,6 +18,8 @@ import { migrateWorkspace } from './workspace.ts';
 import { BTC_CORE_JOB } from '../../config/btc-core.ts';
 import { migrateSourceReviews, readSourceReviews } from './source-reviews.ts';
 
+const jobById = new Map(jobs.map((job) => [job.id, job]));
+
 export function migrate(db: Database.Database) {
   db.pragma('foreign_keys = ON');
   db.pragma('busy_timeout = 5000');
@@ -201,7 +203,7 @@ export function claim(
       db.prepare(
         "UPDATE feed_jobs SET owner=?, lease_until=?, state='running', last_attempt=? WHERE id=?",
       ).run(owner, lease, now, row.id);
-      return jobs.find((job) => job.id === row.id)!;
+      return jobById.get(row.id)!;
     })
     .immediate();
 }
@@ -300,7 +302,8 @@ export function finish(
         );
       }
       const failures = result.state === 'failed' ? job.failures + 1 : 0;
-      const interval = jobs.find((spec) => spec.id === jobId)!.seconds;
+      const spec = jobById.get(jobId)!;
+      const interval = spec.seconds;
       const wait =
         jobId === BTC_CORE_JOB
           ? interval
@@ -314,16 +317,15 @@ export function finish(
                 ? Math.min(interval, 21600)
                 : interval;
       if (result.source_backoff_seconds) {
-        const source = jobs.find((spec) => spec.id === jobId)!.source;
         const sourceAfter = new Date(
           Date.parse(finished) + result.source_backoff_seconds * 1000,
         ).toISOString();
         db.prepare(
           'INSERT INTO feed_meta VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value=max(value, excluded.value)',
-        ).run(`source_after:${source}`, sourceAfter);
+        ).run(`source_after:${spec.source}`, sourceAfter);
         db.prepare('UPDATE feed_jobs SET next_run=max(next_run, ?) WHERE source=?').run(
           sourceAfter,
-          source,
+          spec.source,
         );
       }
       db.prepare(
@@ -364,7 +366,7 @@ export function requestRefresh(db: Database.Database, id: string, now: string) {
         // Recover old exponential network backoff after connectivity is repaired.
         // Never bypass the normal interval, active leases, or provider Retry-After.
         for (const id of guideJobIds) {
-          const interval = jobs.find((job) => job.id === id)!.seconds;
+          const interval = jobById.get(id)!.seconds;
           const before = new Date(Date.parse(now) - interval * 1000).toISOString();
           db.prepare(
             `UPDATE feed_jobs SET next_run=min(next_run, ?) WHERE id=?
@@ -392,6 +394,7 @@ function readDashboard(db: Database.Database, now: string, guideOnly: boolean): 
         'SELECT id, source, state, last_attempt, last_success, next_run, error FROM feed_jobs ORDER BY id',
       )
       .all() as FeedJob[];
+    const stateById = new Map(state.map((job) => [job.id, job]));
     const lastBeat = db
       .prepare("SELECT value FROM feed_meta WHERE key='worker_heartbeat'")
       .get() as { value: string } | undefined;
@@ -413,7 +416,7 @@ function readDashboard(db: Database.Database, now: string, guideOnly: boolean): 
               revision: number;
             }
           | undefined;
-        const job = state.find((job) => job.id === binding.job)!;
+        const job = stateById.get(binding.job)!;
         return {
           ...binding,
           observation_id: row?.id ?? null,

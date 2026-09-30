@@ -1,6 +1,6 @@
 'use client';
 import Link from 'next/link';
-import { sources } from '../../config/feeds';
+import { sourceById } from '../../config/market-catalog';
 import type { FeedJob } from '../../shared/dashboard';
 import { freshMarketValue, selectMarketRow } from '../../shared/market-policy';
 import { useData } from './data-provider';
@@ -25,7 +25,7 @@ function MarketCell({
       {cell.supplement && (
         <div className="market-supplement">
           <small>
-            {sources.find((source) => source.id === cell.supplement!.source)?.name} ·
+            {sourceById.get(cell.supplement.source)?.name} ·
             {cell.supplement.stale ? '历史参考' : '补充值'}
           </small>
           <Value reading={cell.supplement} />
@@ -43,7 +43,7 @@ function MarketCell({
                 !job?.last_attempt || ['queued', 'running', 'standby'].includes(job.state);
               return (
                 <div key={candidate.id}>
-                  <strong>{sources.find((source) => source.id === candidate.source)?.name}</strong>
+                  <strong>{sourceById.get(candidate.source)?.name}</strong>
                   <p>
                     {pending
                       ? '等待到期采集或重试，尚未确认本轮可用性。'

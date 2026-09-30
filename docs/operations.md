@@ -41,7 +41,7 @@ npm run dev
 | `.local/launcher/` | 启动器日志、进程身份、安装 / 构建指纹和操作锁 |
 | `.local/tests/` | 回归测试隔离库与临时浏览器目录 |
 | `.local/validation/guide-ui/` | UI 检查报告和截图 |
-| `.local/validation/guide-source-scan.json` | 手动外链巡检的最近一次传输信号；不作公开访问认证 |
+| `.local/validation/guide-source-scan.json` | 手动外链巡检的最近一次传输信号、与上次扫描的差异及人工复核清单；不作公开访问认证 |
 | `.local/feasibility/`（如有） | 旧试验响应和样本；对应实验脚本已退役，不自动导入正式库 |
 
 上述目录、`.env.local` 和构建缓存均被 Git 忽略；本机误生成的 `%SystemDrive%/` Windows 缓存目录也排除。旧 `DEEPSEEK_*` 配置不再读取，已有 `.env.local` 无需因此改写；旧 CoinGlass 适配器仅供兼容测试，不属于当前启动配置。
@@ -111,7 +111,8 @@ Windows 行情进程启动时自动读取当前用户已启用的系统 HTTP/HTT
 | --- | --- |
 | `npm run docs:check` | README、主文档和历史记录中的本地链接及标题锚点；不请求外站 |
 | `npm run sources:check` | 离线核对 29 个公开来源记录与当前全部指标外链完全对应，检查逐条复核日期、匿名证据与替换原因 |
-| `npm run sources:scan` | 手动通过 Node 代理环境对记录内的公开 HTTPS 页面发匿名 GET，仅读取响应状态与跳转提示；最多 3 个并发、每项 8 秒超时，结果写入忽略目录；不更改页面或复核日期 |
+| `npm run sources:due` | 离线列出距离上次人工复核已满 30 天的 URL，以及受影响币种 / 指标；不修改复核日期 |
+| `npm run sources:scan` | 手动通过与行情 worker 一致的代理配置对公开 HTTPS 页面发匿名 GET，最多 3 个并发、每项 8 秒超时；保存传输提示、与上次扫描相比的新异常 / 恢复、到期和待人工复核清单 |
 | `npm run storage:report` | 只读容量、行数及完整性报告，保存到忽略目录；不迁移或清理运行库 |
 | `npm run check` | 文档检查、路由类型生成、TypeScript、ESLint、全部 Node 测试 |
 | `npm run build` | 生产构建 |
@@ -123,7 +124,7 @@ Windows 行情进程启动时自动读取当前用户已启用的系统 HTTP/HTT
 
 格式工具沿用文件现有换行，Git 自动规范化文本，Windows 启停脚本保持 CRLF，避免因平台换行差异产生整仓格式告警。提交前运行 `npm run check`、`npm run format:check`、`npm run build`；界面变化再运行 `npm run test:ui`。保留旧数据库、迁移、固定证据和 CSV 的回归，删除的测试仅对应已移除的未使用功能。
 
-维护外链时先运行 `sources:check`，再按需运行 `sources:scan`。扫描返回的 200 只说明传输可达，不能确认动态图已显示、指标口径一致或免登录；403、人机验证和网络错误也不能直接推断收费。对提示异常的入口，在匿名浏览器中检查具体数据，先寻找同口径的公开替代来源；确认后同时更新指标链接、[来源记录](validation/public-guide-links.json)中该 URL 的 `checked_at`、访问证据，以及有替换时的 `replaces` 和 `change_reason`。整份指南的 `reviewed_at` 只在全部当前链接完成复核后前移，扫描不会自动更新它。巡检不作为后台任务运行。
+维护外链时先运行 `sources:check` 和 `sources:due`，再按需运行 `sources:scan`。扫描启动时沿用行情 worker 的代理优先级：显式环境变量优先，否则读取 Windows 已启用的系统 HTTP/HTTPS 代理。报告 `review.new_anomalies`、`recovered`、`due_reviews` 和 `pending_review` 按 URL 附带受影响币种 / 指标；`network` 与 `page_or_access` 等类别仅用于排查排序。第一次扫描没有上次结果时 `compared_to` 为 `null`，不能据此判定“新增”。扫描返回的 200 只说明传输可达，不能确认动态图已显示、指标口径一致或免登录；403、人机验证和网络错误也不能直接推断收费。对提示异常的入口，在匿名浏览器中检查具体数据，先寻找同口径的公开替代来源；确认后同时更新指标链接、[来源记录](validation/public-guide-links.json)中该 URL 的 `checked_at`、访问证据，以及有替换时的 `replaces` 和 `change_reason`。整份指南的 `reviewed_at` 只在全部当前链接完成复核后前移，扫描不会自动更新它。巡检不作为后台任务运行。
 
 ## 常见问题
 

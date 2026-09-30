@@ -60,7 +60,7 @@ function move(id: string, target: string) {
   } catch {
     saved = false;
   }
-  const symbol = assets.find((asset) => asset.slug === id)?.symbol ?? id;
+  const symbol = assetBySlug.get(id)?.symbol ?? id;
   snapshot = { order, saved, message: `${symbol} 已移至第 ${order.indexOf(id) + 1} 位` };
   notify();
 }

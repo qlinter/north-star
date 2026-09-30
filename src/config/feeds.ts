@@ -1,72 +1,8 @@
 import type { Binding } from '../shared/dashboard.ts';
 import { historyBindings, historyJobs } from './history.ts';
 import { btcCoreBindings, BTC_CORE_JOB } from './btc-core.ts';
-
-export const feedAssets = [
-  { slug: 'btc', symbol: 'BTC', cmc: '1', gecko: 'bitcoin', cmcSlug: 'bitcoin', chain: null },
-  {
-    slug: 'eth',
-    symbol: 'ETH',
-    cmc: '1027',
-    gecko: 'ethereum',
-    cmcSlug: 'ethereum',
-    chain: 'Ethereum',
-  },
-  { slug: 'bnb', symbol: 'BNB', cmc: '1839', gecko: 'binancecoin', cmcSlug: 'bnb', chain: 'BSC' },
-  { slug: 'sol', symbol: 'SOL', cmc: '5426', gecko: 'solana', cmcSlug: 'solana', chain: 'Solana' },
-  {
-    slug: 'hype',
-    symbol: 'HYPE',
-    cmc: '32196',
-    gecko: 'hyperliquid',
-    cmcSlug: 'hyperliquid',
-    chain: 'Hyperliquid L1',
-  },
-] as const;
-export const sources = [
-  {
-    id: 'bgeometrics',
-    name: 'BGeometrics',
-    url: 'https://charts.bgeometrics.com/capitalization.html',
-    description: 'BTC 日成本数据；免费 MVRV/市值延迟七天，RC 与分子按同源同日核对。',
-  },
-  {
-    id: 'coinbase',
-    name: 'Coinbase Exchange',
-    url: 'https://www.coinbase.com/',
-    description: 'BTC-USD 完整日收盘价，聚合历史价格缺口的独立参考。',
-  },
-  {
-    id: 'coinmarketcap',
-    name: 'CoinMarketCap',
-    url: 'https://coinmarketcap.com/',
-    description: '五币行情、市场规模与情绪指数；公开接口优先。',
-  },
-  {
-    id: 'coinglass',
-    name: 'CoinGlass',
-    url: 'https://www.coinglass.com/',
-    description: '全市场合约持仓与清算；聚合接口需要对应 API 权限。',
-  },
-  {
-    id: 'defillama',
-    name: 'DefiLlama',
-    url: 'https://defillama.com/',
-    description: '链 TVL、美元锚定稳定币、DEX 成交额与协议费用。',
-  },
-  {
-    id: 'hyperliquid',
-    name: 'Hyperliquid',
-    url: 'https://app.hyperliquid.xyz/',
-    description: '免费补充该场所的持仓、资金费率与永续成交额。',
-  },
-  {
-    id: 'coingecko',
-    name: 'CoinGecko',
-    url: 'https://www.coingecko.com/',
-    description: 'CoinMarketCap 最新行情的备用来源，以及 BTC 日频量价历史主源。',
-  },
-] as const;
+import { feedAssets } from './market-catalog.ts';
+export { feedAssets, sources } from './market-catalog.ts';
 export type JobSpec = { id: string; source: string; seconds: number };
 export const jobs: JobSpec[] = [
   { id: BTC_CORE_JOB, source: 'bgeometrics', seconds: 86400 },

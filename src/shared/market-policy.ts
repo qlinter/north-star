@@ -1,4 +1,4 @@
-import { feedAssets } from '../config/feeds.ts';
+import { feedAssets } from '../config/market-catalog.ts';
 import type { FeedValue } from './dashboard.ts';
 
 export const marketColumns = ['price', 'change24h', 'change7d', 'marketCap', 'volume24h'] as const;

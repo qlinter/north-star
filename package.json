@@ -26,6 +26,7 @@
     "status": "node scripts/launcher.mjs status",
     "docs:check": "node scripts/check-docs.mjs",
     "sources:check": "node scripts/guide-source-audit.mjs check",
+    "sources:due": "node scripts/guide-source-audit.mjs due",
     "sources:scan": "node --use-env-proxy scripts/guide-source-audit.mjs scan"
   },
   "dependencies": {

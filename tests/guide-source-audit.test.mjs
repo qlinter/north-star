@@ -1,7 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { inventory, probeSource, scanSources } from '../scripts/guide-source-audit.mjs';
+import {
+  inventory,
+  probeSource,
+  scanSources,
+  dueReviews,
+  compareScans,
+} from '../scripts/guide-source-audit.mjs';
 
 const manifest = JSON.parse(
   readFileSync(new URL('../docs/validation/public-guide-links.json', import.meta.url), 'utf8'),
@@ -79,5 +85,49 @@ test('transport scan reports hints without certifying data access', async () => 
   assert.deepEqual(
     results.map((row) => row.hint),
     ['reachable_only', 'missing_page_hint'],
+  );
+});
+
+test('review queue distinguishes new page failures, network failures, recovery and due dates', () => {
+  const picked = inventory(manifest).slice(0, 3);
+  const previous = {
+    scanned_at: '2026-09-29T00:00:00.000Z',
+    sources: [
+      { url: picked[0].url, hint: 'reachable_only' },
+      { url: picked[1].url, hint: 'reachable_only' },
+      { url: picked[2].url, hint: 'missing_page_hint' },
+    ],
+  };
+  const result = compareScans(
+    picked,
+    [
+      { url: picked[0].url, hint: 'network_error_hint' },
+      { url: picked[1].url, hint: 'missing_page_hint' },
+      { url: picked[2].url, hint: 'reachable_only' },
+    ],
+    previous,
+    '2026-10-24',
+  );
+  assert.deepEqual(
+    result.new_anomalies.map((row) => row.kind),
+    ['network', 'page_or_access'],
+  );
+  assert.deepEqual(
+    result.recovered.map((row) => row.url),
+    [picked[2].url],
+  );
+  assert.equal(result.due_reviews.length, 3);
+  assert.equal(result.due_reviews[0].due_at, '2026-10-24');
+  assert.equal(result.pending_review.length, 3);
+  assert.deepEqual(result.pending_review[2].reasons, ['recovery', 'review_due']);
+  assert.deepEqual(dueReviews(picked, '2026-10-23'), []);
+  assert.equal(
+    compareScans(
+      picked,
+      [{ hint: 'reachable_only' }, { hint: 'reachable_only' }, { hint: 'reachable_only' }],
+      null,
+      '2026-09-30',
+    ).pending_review.length,
+    0,
   );
 });
