@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { assets } from '../src/config/assets.ts';
 
 const base = new URL(process.argv[2] || 'http://127.0.0.1:3000');
 if (!['127.0.0.1', 'localhost', '[::1]'].includes(base.hostname))
@@ -55,8 +56,8 @@ const pages = [
   '/settings',
   '/settings/model',
   '/settings/data',
-  ...['btc', 'eth', 'bnb', 'sol', 'hype'].flatMap((asset) =>
-    ['overview', 'long', 'short', 'research'].map((view) => `/assets/${asset}?view=${view}`),
+  ...assets.flatMap((asset) =>
+    ['overview', 'long', 'short', 'research'].map((view) => `/assets/${asset.slug}?view=${view}`),
   ),
 ];
 for (const route of pages) {

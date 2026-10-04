@@ -5,12 +5,13 @@ import { randomUUID } from 'node:crypto';
 import { withTestDatabase } from './helpers/database.mjs';
 import { assets } from '../src/config/assets.ts';
 import { assetProfiles, getAssetProfile } from '../src/config/asset-workspace.ts';
-import { feedAssets } from '../src/config/feeds.ts';
+import { feedAssets, feedBindings } from '../src/config/feeds.ts';
 import {
   migrate,
   guideDashboard,
   heartbeat,
   prepareMarketDatabase,
+  validateMarketSchema,
 } from '../src/server/db/feeds.ts';
 import { readWorkspace, saveLayout } from '../src/server/db/workspace.ts';
 import { defaultBlocks } from '../src/shared/contracts/workspace.ts';
@@ -78,7 +79,7 @@ for (const [release, question] of [
         const dashboard = guideDashboard(reopened);
         assert.equal(
           dashboard.values.filter((v) => v.metric === 'price' && v.value === '123').length,
-          5,
+          feedAssets.length,
         );
         assert.equal(dashboard.worker_online, true);
         migrate(reopened);
@@ -154,6 +155,80 @@ test('market opening initializes a new database once', async () => {
     const before = db.prepare('SELECT total_changes() AS changes').get().changes;
     prepareMarketDatabase(db);
     assert.equal(db.prepare('SELECT total_changes() AS changes').get().changes, before);
+  });
+});
+
+test('unchanged v4 market registration needs no write transaction and still protects semantics', async () => {
+  await withTestDatabase((db) => {
+    migrate(db);
+    db.pragma('query_only = ON');
+    assert.doesNotThrow(() => prepareMarketDatabase(db));
+    db.pragma('query_only = OFF');
+    const binding = feedBindings.find((binding) => binding.job === 'cmc-quotes');
+    const write = db.prepare('UPDATE feed_bindings SET definition=? WHERE id=?');
+    write.run(
+      JSON.stringify({ ...binding, label: 'Old label', url: 'https://example.com/' }),
+      binding.id,
+    );
+    prepareMarketDatabase(db);
+    assert.equal(
+      db.prepare('SELECT definition FROM feed_bindings WHERE id=?').get(binding.id).definition,
+      JSON.stringify(binding),
+    );
+    write.run(JSON.stringify({ ...binding, unit: 'wrong-unit' }), binding.id);
+    const before = db.prepare('SELECT total_changes() AS n').get().n;
+    assert.throws(() => prepareMarketDatabase(db), /Binding changed without a version increment/);
+    assert.equal(db.prepare('SELECT total_changes() AS n').get().n, before);
+  });
+});
+
+test('v4 catalog expansion registers new quotes while preserving cached data, profiles and cooldowns', async () => {
+  await withTestDatabase(async (db) => {
+    migrate(db);
+    await workOnce(db, 'catalog', async () => new Response('', { status: 503 }));
+    await workOnce(db, 'catalog', async () =>
+      Response.json([
+        {
+          id: 'bitcoin',
+          symbol: 'btc',
+          current_price: '123.123456789',
+          last_updated: new Date().toISOString(),
+        },
+      ]),
+    );
+    db.exec('DROP TRIGGER asset_profiles_no_update');
+    db.prepare("UPDATE asset_profiles SET content='{}' WHERE asset='hype' AND version=1").run();
+    const profile = db.prepare('SELECT * FROM asset_profiles').all();
+    const runs = db.prepare('SELECT * FROM feed_runs').all();
+    const observations = db.prepare('SELECT * FROM feed_observations').all();
+    assert.ok(observations.length > 0);
+    const until = '9999-01-01T00:00:00.000Z';
+    db.prepare("UPDATE feed_jobs SET next_run=? WHERE id='cmc-quotes'").run(until);
+    db.prepare('INSERT OR REPLACE INTO feed_meta VALUES (?,?)').run(
+      'source_after:coinmarketcap',
+      until,
+    );
+    const newBindings = feedBindings.filter((b) => b.asset === 'aave');
+    assert.equal(newBindings.length, 14);
+    assert.ok(newBindings.every((b) => ['cmc-quotes', 'cg-quotes'].includes(b.job)));
+    for (const binding of newBindings)
+      db.prepare('DELETE FROM feed_bindings WHERE id=?').run(binding.id);
+    const beforeRead = db.prepare('SELECT total_changes() AS n').get().n;
+    assert.throws(() => validateMarketSchema(db), /Market bindings incomplete/);
+    assert.equal(db.prepare('SELECT total_changes() AS n').get().n, beforeRead);
+    prepareMarketDatabase(db);
+    assert.doesNotThrow(() => validateMarketSchema(db));
+    assert.equal(db.pragma('user_version', { simple: true }), 4);
+    assert.deepEqual(db.prepare('SELECT * FROM asset_profiles').all(), profile);
+    assert.deepEqual(db.prepare('SELECT * FROM feed_runs').all(), runs);
+    assert.deepEqual(db.prepare('SELECT * FROM feed_observations').all(), observations);
+    assert.equal(
+      db.prepare("SELECT next_run FROM feed_jobs WHERE id='cmc-quotes'").get().next_run,
+      until,
+    );
+    const beforeReopen = db.prepare('SELECT total_changes() AS n').get().n;
+    prepareMarketDatabase(db);
+    assert.equal(db.prepare('SELECT total_changes() AS n').get().n, beforeReopen);
   });
 });
 

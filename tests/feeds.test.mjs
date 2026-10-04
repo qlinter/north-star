@@ -116,6 +116,75 @@ test('daily chain parsing excludes incomplete UTC days and never relabels total2
   assert.equal(values[0].source_published_at, null);
   assert.equal(parseFeed('llama-dex-sol', { total24h: '999' }, at).length, 0);
 });
+
+test('AAVE quotes use verified provider identities and preserve separate supply timestamps', () => {
+  const keys = { cmc: '', glass: '', gecko: '' };
+  assert.ok(
+    new URL(sourceRequest('cmc-quotes', keys).url).searchParams
+      .get('id')
+      .split(',')
+      .includes('7278'),
+  );
+  assert.ok(
+    new URL(sourceRequest('cg-quotes', keys).url).searchParams
+      .get('ids')
+      .split(',')
+      .includes('aave'),
+  );
+  const row = {
+    id: '7278',
+    slug: 'aave',
+    symbol: 'AAVE',
+    last_updated: at,
+    circulating_supply: '15430000.123456789',
+    total_supply: '16000000',
+    quote: [
+      {
+        symbol: 'USD',
+        price: '180.123456789',
+        market_cap: '2777400000',
+        volume_24h: '0',
+        percent_change_24h: '-2',
+        percent_change_7d: '3',
+        last_updated: later,
+      },
+    ],
+  };
+  const input = { status: { error_code: 0 }, data: [row] };
+  const readings = parseFeed('cmc-quotes', input, later);
+  assert.equal(readings.length, 7);
+  assert.equal(
+    readings.find((r) => r.binding_id.includes(':circulating:')).source_published_at,
+    at,
+  );
+  assert.equal(readings.find((r) => r.binding_id.includes(':price:')).value, '180.123456789');
+  assert.equal(readings.find((r) => r.binding_id.includes(':volume24h:')).value, '0');
+  assert.equal(
+    parseFeed('cmc-quotes', { ...input, data: [{ ...row, slug: 'aave-old' }] }, later).length,
+    0,
+  );
+  assert.equal(parseFeed('cmc-quotes', { ...input, data: [row, row] }, later).length, 0);
+  const cg = {
+    id: 'aave',
+    symbol: 'aave',
+    current_price: '179.987',
+    market_cap: '2770000000',
+    total_volume: '0',
+    circulating_supply: '15430000.123456789',
+    total_supply: '16000000',
+    price_change_percentage_24h: '-2',
+    price_change_percentage_7d_in_currency: '3',
+    last_updated: at,
+  };
+  const fallback = parseFeed('cg-quotes', [cg], later);
+  assert.equal(fallback.length, 7);
+  assert.ok(
+    fallback.every(
+      (r) => r.binding_id.startsWith('coingecko:aave:') && r.source_published_at === at,
+    ),
+  );
+  assert.equal(parseFeed('cg-quotes', [{ ...cg, symbol: 'other' }], later).length, 0);
+});
 test('stablecoin scope stays peggedUSD and Hyperliquid does not become cross-exchange OI', () => {
   const values = parseFeed(
     'llama-stables',

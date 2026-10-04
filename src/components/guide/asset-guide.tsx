@@ -2,6 +2,7 @@ import Link from 'next/link';
 import type { AssetConfig } from '../../config/assets';
 import { metricGuides } from '../../config/metric-guide';
 import { AssetIdentity } from '../ui';
+import { AssetInformation } from './asset-info';
 
 export function AssetGuide({ asset }: { asset: AssetConfig }) {
   const metrics = metricGuides[asset.slug];
@@ -22,6 +23,7 @@ export function AssetGuide({ asset }: { asset: AssetConfig }) {
           ))}
         </h1>
       </div>
+      <AssetInformation asset={asset} />
       <nav className="guide-jump" aria-label="核心指标分组">
         {asset.groups.map(
           (group, i) =>

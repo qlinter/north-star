@@ -26,14 +26,7 @@ export function AssetIdentity({ asset }: { asset: AssetConfig }) {
   return (
     <span className="asset-identity">
       <span className="coin">
-        <Image
-          className="coin-image"
-          src={`/coins/${asset.slug}.${asset.slug === 'hype' ? 'jpg' : 'png'}`}
-          alt=""
-          width={42}
-          height={42}
-          unoptimized
-        />
+        <Image className="coin-image" src={asset.icon} alt="" width={42} height={42} unoptimized />
       </span>
       <span>
         <strong>{asset.symbol}</strong>

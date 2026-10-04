@@ -15,13 +15,13 @@ const manifest = JSON.parse(
 
 test('every current guide link has a dated source review and affected metrics', () => {
   const sources = inventory(manifest);
-  assert.equal(sources.length, 29);
+  assert.equal(sources.length, 41);
   assert.equal(
     sources.reduce((sum, source) => sum + source.uses.length, 0),
-    44,
+    57,
   );
-  assert.ok(sources.every((source) => source.checked_at === '2026-09-24'));
-  assert.equal(sources.filter((source) => source.replaces).length, 2);
+  assert.ok(sources.every((source) => source.checked_at >= manifest.reviewed_at));
+  assert.equal(sources.filter((source) => source.replaces).length, 5);
 
   assert.throws(() => inventory({ ...manifest, sources: manifest.sources.slice(1) }), /no review/);
   assert.throws(

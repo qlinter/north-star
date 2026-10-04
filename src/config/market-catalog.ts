@@ -19,7 +19,10 @@ export const feedAssets = [
     cmcSlug: 'hyperliquid',
     chain: 'Hyperliquid L1',
   },
+  { slug: 'aave', symbol: 'AAVE', cmc: '7278', gecko: 'aave', cmcSlug: 'aave', chain: null },
 ] as const;
+
+export type AssetSlug = (typeof feedAssets)[number]['slug'];
 
 export const sources = [
   {
@@ -38,7 +41,7 @@ export const sources = [
     id: 'coinmarketcap',
     name: 'CoinMarketCap',
     url: 'https://coinmarketcap.com/',
-    description: '五币行情、市场规模与情绪指数；公开接口优先。',
+    description: '标的行情、市场规模与情绪指数；公开接口优先。',
   },
   {
     id: 'coinglass',

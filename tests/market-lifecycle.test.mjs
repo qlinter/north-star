@@ -6,6 +6,7 @@ import path from 'node:path';
 import Database from 'better-sqlite3';
 import { withTestDatabase } from './helpers/database.mjs';
 import { migrate, prepareMarketDatabase, guideDashboard } from '../src/server/db/feeds.ts';
+import { feedAssets } from '../src/config/market-catalog.ts';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 const fetchFixture = new URL('./fixtures/market-fetch.mjs', import.meta.url).href;
@@ -49,7 +50,7 @@ test('isolated worker restart keeps cached quotes after source failure', async (
       const values = guideDashboard(reopened).values.filter(
         (value) => value.metric === 'price' && value.value === '123',
       );
-      assert.equal(values.length, 5, online.stdout + online.stderr);
+      assert.equal(values.length, feedAssets.length, online.stdout + online.stderr);
       const ids = values.map((value) => value.observation_id);
       // Make both jobs due again inside this disposable database. This forces
       // the restart to encounter an upstream outage rather than skip the poll.

@@ -1,9 +1,8 @@
 import 'server-only';
-import Database from 'better-sqlite3';
+import type Database from 'better-sqlite3';
 import path from 'node:path';
 import { readFileSync } from 'node:fs';
-import { readStorageConfig } from './config.ts';
-import { guideDashboard, validateMarketSchema } from './db/feeds.ts';
+import { guideDashboard, validateMarketSchema, withReadonlyMarketDatabase } from './db/feeds.ts';
 import { localIssue } from './diagnostics.ts';
 import { feedAssets } from '../config/feeds.ts';
 import { guideJobIds } from '../config/guide-policy.ts';
@@ -153,15 +152,8 @@ export function readDataDiagnostics(
 
 // Read-only, no worker start, migration, token creation, request registration or external traffic.
 export function getDataDiagnostics(now = new Date().toISOString()): DataDiagnostics {
-  let db: Database.Database | undefined;
   try {
-    const { dataDirectory } = readStorageConfig();
-    db = new Database(path.join(dataDirectory, 'northstar.sqlite'), {
-      readonly: true,
-      fileMustExist: true,
-    });
-    db.pragma('busy_timeout = 1000');
-    return readDataDiagnostics(db, now);
+    return withReadonlyMarketDatabase((db) => readDataDiagnostics(db, now));
   } catch (error) {
     return {
       format_version: 1,
@@ -173,7 +165,5 @@ export function getDataDiagnostics(now = new Date().toISOString()): DataDiagnost
       sources: [],
       history: null,
     };
-  } finally {
-    db?.close();
   }
 }

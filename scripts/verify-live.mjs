@@ -5,6 +5,11 @@ import { mkdir, mkdtemp, readFile, writeFile, rm, readdir } from 'node:fs/promis
 import path from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import Database from 'better-sqlite3';
+import { assets } from '../src/config/assets.ts';
+import { metricGuides } from '../src/config/metric-guide.ts';
+import { assetEvents } from '../src/config/asset-events.ts';
+import { assetEcosystem } from '../src/config/asset-ecosystem.ts';
+import { marketColumns } from '../src/shared/market-policy.ts';
 
 const root = path.resolve(import.meta.dirname, '..');
 const { version } = JSON.parse(await readFile(path.join(root, 'package.json'), 'utf8'));
@@ -63,8 +68,8 @@ async function evaluate(expression) {
   if (result.exceptionDetails) throw new Error(result.exceptionDetails.text);
   return result.result.value;
 }
-async function screenshot(name) {
-  const shot = await cdp('Page.captureScreenshot', { format: 'png', captureBeyondViewport: true });
+async function screenshot(name, captureBeyondViewport = true) {
+  const shot = await cdp('Page.captureScreenshot', { format: 'png', captureBeyondViewport });
   await writeFile(path.join(output, name), Buffer.from(shot.data, 'base64'));
 }
 try {
@@ -152,6 +157,13 @@ try {
   await delay(31000);
   assert.equal(requests.filter((r) => new URL(r.url).pathname.startsWith('/api/')).length, 0);
   assert.equal(existsSync(path.join(dataDir, 'northstar.sqlite')), false);
+  const coldSupply = await fetch(base + '/api/assets/btc/supply');
+  assert.equal(coldSupply.status, 503);
+  assert.equal(
+    existsSync(path.join(dataDir, 'northstar.sqlite')),
+    false,
+    'explicit supply read must not initialize cold storage',
+  );
   const smoke = spawn(process.execPath, ['scripts/smoke.mjs', base], {
     cwd: root,
     windowsHide: true,
@@ -176,6 +188,41 @@ try {
       'ui-fixture',
     );
   fixture.close();
+  const supplyFixture = new Database(path.join(dataDir, 'northstar.sqlite'));
+  const insertSupply = supplyFixture.prepare(
+    'INSERT INTO feed_observations (id,binding_id,value,observed_at,source_published_at,fetched_at,available_at,revision,response_sha256,adapter_version) VALUES (?,?,?,?,?,?,?,1,?,?)',
+  );
+  for (const [metric, value] of [
+    ['circulating', '20999999.12345678'],
+    ['totalSupply', '20999999.9'],
+  ])
+    insertSupply.run(
+      crypto.randomUUID(),
+      `coinmarketcap:btc:${metric}:v1`,
+      value,
+      stamp,
+      stamp,
+      stamp,
+      stamp,
+      'a'.repeat(64),
+      'ui-fixture',
+    );
+  for (const [metric, value] of [
+    ['circulating', '15430000.123456789'],
+    ['totalSupply', '16000000'],
+  ])
+    insertSupply.run(
+      crypto.randomUUID(),
+      `coinmarketcap:aave:${metric}:v1`,
+      value,
+      stamp,
+      stamp,
+      stamp,
+      stamp,
+      'a'.repeat(64),
+      'ui-fixture',
+    );
+  supplyFixture.close();
   const checks = [
     'static guide first visit: no database creation and no API requests over 31 seconds',
   ];
@@ -194,7 +241,7 @@ try {
     () => evaluate("document.body.innerText.includes('12,345.68')"),
     'cached price fixture',
   );
-  assert.equal(await evaluate("document.querySelectorAll('tbody tr').length"), 5);
+  assert.equal(await evaluate("document.querySelectorAll('tbody tr').length"), assets.length);
   assert.equal(await evaluate("document.querySelectorAll('.primary-nav a').length"), 2);
   assert.equal(await evaluate("document.querySelectorAll('.header-actions a').length"), 1);
   assert.equal(await evaluate("document.body.innerText.includes('浏览标的')"), false);
@@ -251,13 +298,21 @@ try {
     true,
   );
   await screenshot('overview-desktop.png');
-  checks.push('five quotes, icon refresh, exact cached value and source time, compact branding');
+  checks.push('six quotes, icon refresh, exact cached value and source time, compact branding');
   const marketOrder =
     "[...document.querySelectorAll('tbody tr td:first-child a')].map(a => a.getAttribute('href').split('/').pop())";
   const directoryOrder =
     "[...document.querySelectorAll('.asset-card-link')].map(a => a.getAttribute('href').split('/').pop())";
-  const defaultOrder = ['btc', 'eth', 'bnb', 'sol', 'hype'];
-  const ethFirst = ['eth', 'btc', 'bnb', 'sol', 'hype'];
+  const defaultOrder = assets.map((asset) => asset.slug);
+  const ethFirst = ['eth', 'btc', 'bnb', 'sol', 'hype', 'aave'];
+  await evaluate(
+    `localStorage.setItem('northstar.asset-order.v1', ${JSON.stringify(JSON.stringify(defaultOrder.filter((a) => a !== 'aave')))})`,
+  );
+  await navigate('/overview', '.feed-panel');
+  await until(
+    async () => JSON.stringify(await evaluate(marketOrder)) === JSON.stringify(defaultOrder),
+    'old saved order appends AAVE',
+  );
   async function keyPress(key) {
     const code = { ' ': 32, Enter: 13, Escape: 27, ArrowDown: 40, ArrowUp: 38, ArrowRight: 39 }[
       key
@@ -268,6 +323,7 @@ try {
         key,
         code: key === ' ' ? 'Space' : key,
         windowsVirtualKeyCode: code,
+        text: key === 'Enter' ? '\r' : undefined,
       });
     }
   }
@@ -357,7 +413,7 @@ try {
   );
   // Cross-row card dragging preserves intervening items, then restores them.
   await dragAsset('hype', 'eth', { shot: 'assets-drag.png' });
-  assert.deepEqual(await evaluate(directoryOrder), ['hype', 'eth', 'btc', 'bnb', 'sol']);
+  assert.deepEqual(await evaluate(directoryOrder), ['hype', 'eth', 'btc', 'bnb', 'sol', 'aave']);
   await dragAsset('hype', 'sol');
   assert.deepEqual(await evaluate(directoryOrder), ethFirst);
   await evaluate('document.querySelector(\'.asset-drag-surface[href="/assets/eth"]\').focus()');
@@ -453,6 +509,13 @@ try {
     'invalid saved order fallback',
   );
   await evaluate("localStorage.removeItem('northstar.asset-order.v1')");
+  await dragAsset('aave', 'btc');
+  assert.deepEqual(await evaluate(marketOrder), [
+    'aave',
+    ...defaultOrder.filter((a) => a !== 'aave'),
+  ]);
+  await dragAsset('aave', 'hype');
+  assert.deepEqual(await evaluate(marketOrder), defaultOrder);
   checks.push(
     'direct asset dragging without handles: mouse/card moves, touch long press, quick swipe scroll, tap opens details, keyboard, cancellation, persistence and storage recovery',
   );
@@ -500,16 +563,36 @@ try {
     'SPA navigation must unsubscribe from quote polling',
   );
   checks.push('client navigation from quotes to guide stops API polling for 31 seconds');
-  for (const [asset, count] of [
-    ['btc', 8],
-    ['eth', 10],
-    ['bnb', 8],
-    ['sol', 8],
-    ['hype', 9],
-  ]) {
+  for (const { slug: asset } of assets) {
+    const count = metricGuides[asset].length;
+    const eventCount = assetEvents[asset].length;
+    const ecosystem = assetEcosystem[asset];
     await navigate(`/assets/${asset}?view=long&chart=old-snapshot`, '.guide-card');
     assert.equal(await evaluate("document.querySelectorAll('.guide-card').length"), count);
     assert.equal(await evaluate("document.querySelectorAll('.guide-group').length"), 3);
+    assert.equal(await evaluate("document.querySelectorAll('.asset-basics > div').length"), 4);
+    assert.equal(
+      await evaluate(
+        "document.querySelectorAll('.asset-information > .asset-info-links a').length",
+      ),
+      3,
+    );
+    assert.equal(await evaluate("document.querySelector('.asset-supply').open"), false);
+    if (asset === 'aave') {
+      assert.equal(
+        await evaluate(
+          "document.querySelector('.asset-information').innerText.includes('治理代币 · AAVE')",
+        ),
+        true,
+      );
+      await screenshot('aave-guide-desktop.png', false);
+    }
+    assert.equal(
+      await evaluate(
+        "[...document.querySelectorAll('.asset-information a')].every(a=>a.href.startsWith('https://') && a.target==='_blank' && a.rel.includes('noopener') && a.rel.includes('noreferrer'))",
+      ),
+      true,
+    );
     assert.equal(
       await evaluate(
         "document.querySelectorAll('.guide-favorite,.guide-filter,.guide-reset,.guide-footnote').length",
@@ -534,20 +617,7 @@ try {
       true,
     );
     await evaluate("document.querySelector('.guide-explanation summary').focus()");
-    await cdp('Input.dispatchKeyEvent', {
-      type: 'keyDown',
-      key: 'Enter',
-      code: 'Enter',
-      windowsVirtualKeyCode: 13,
-      text: '\r',
-    });
-    await cdp('Input.dispatchKeyEvent', {
-      type: 'keyUp',
-      key: 'Enter',
-      code: 'Enter',
-      windowsVirtualKeyCode: 13,
-      text: '\r',
-    });
+    await keyPress('Enter');
     assert.equal(await evaluate("document.querySelector('.guide-explanation').open"), true);
     assert.equal(
       await evaluate(
@@ -555,28 +625,172 @@ try {
       ),
       true,
     );
-    await cdp('Input.dispatchKeyEvent', {
-      type: 'keyDown',
-      key: 'Enter',
-      code: 'Enter',
-      windowsVirtualKeyCode: 13,
-      text: '\r',
-    });
-    await cdp('Input.dispatchKeyEvent', {
-      type: 'keyUp',
-      key: 'Enter',
-      code: 'Enter',
-      windowsVirtualKeyCode: 13,
-      text: '\r',
-    });
+    await keyPress('Enter');
     assert.equal(await evaluate("document.querySelector('.guide-explanation').open"), false);
+    assert.equal(await evaluate("document.querySelector('.asset-events').open"), false);
+    const beforeEvents = requests.length;
+    await evaluate("document.querySelector('.asset-events > summary').focus()");
+    await keyPress('Enter');
+    assert.equal(await evaluate("document.querySelector('.asset-events').open"), true);
+    assert.equal(
+      await evaluate("document.querySelectorAll('.event-table tbody tr').length"),
+      eventCount,
+    );
+    assert.equal(
+      await evaluate(
+        "[...document.querySelectorAll('.event-table tbody tr')].every(row => row.querySelector('.event-status').innerText && row.querySelector('.event-date small').innerText && row.querySelector('.event-source time').dateTime === '2026-10-04')",
+      ),
+      true,
+    );
+    if (asset === 'sol') {
+      assert.equal(
+        await evaluate(
+          "document.querySelector('[data-event-id=alpenglow] .event-status').innerText",
+        ),
+        '计划中',
+      );
+      assert.equal(
+        await evaluate(
+          "document.querySelector('[data-event-id=alpenglow] .event-date').innerText.includes('日期待定')",
+        ),
+        true,
+      );
+    }
+    if (asset === 'hype') {
+      assert.equal(
+        await evaluate(
+          "document.querySelector('[data-event-id=genesis-announcement] .event-status').innerText",
+        ),
+        '已公告',
+      );
+      assert.equal(
+        await evaluate(
+          "document.querySelector('[data-event-id=genesis-announcement] .event-date small').innerText",
+        ),
+        '公告日期',
+      );
+    }
+    if (['sol', 'hype', 'aave'].includes(asset)) {
+      await evaluate("document.querySelector('.asset-events').scrollIntoView({block:'center'})");
+      await screenshot(`${asset}-events-desktop.png`, false);
+    }
+    await keyPress('Enter');
+    assert.equal(await evaluate("document.querySelector('.asset-events').open"), false);
+    assert.equal(
+      requests.slice(beforeEvents).filter((r) => new URL(r.url).pathname.startsWith('/api/'))
+        .length,
+      0,
+      'opening static events must not request data or start polling',
+    );
+    assert.equal(await evaluate("document.querySelector('.asset-ecosystem').open"), false);
+    assert.ok(ecosystem.length >= 2 && ecosystem.length <= 4);
+    const beforeEcosystem = requests.length;
+    await evaluate("document.querySelector('.asset-ecosystem > summary').focus()");
+    await keyPress('Enter');
+    assert.equal(await evaluate("document.querySelector('.asset-ecosystem').open"), true);
+    assert.deepEqual(
+      await evaluate(`([...document.querySelectorAll('.ecosystem-list > li')].map(row => ({
+        id: row.dataset.projectId,
+        name: row.querySelector('h3').innerText,
+        url: row.querySelector('a').href,
+      })))`),
+      ecosystem.map(({ id, name, url }) => ({ id, name, url })),
+      `${asset} ecosystem entry identity and official links`,
+    );
+    assert.equal(
+      await evaluate(`(() => {
+        const basics = [...document.querySelectorAll('.asset-info-links a')].map(a => a.href);
+        return [...document.querySelectorAll('.ecosystem-list > li')].every(row =>
+          row.querySelector('.ecosystem-heading span').innerText && row.querySelector('p').innerText &&
+          !basics.includes(row.querySelector('a').href));
+      })()`),
+      true,
+      'ecosystem entries have purpose/category and do not repeat basic information links',
+    );
+    await keyPress('Tab');
+    assert.equal(
+      await evaluate('document.activeElement.href'),
+      ecosystem[0].url,
+      'expanded ecosystem links are reachable by keyboard',
+    );
+    await evaluate("document.querySelector('.asset-ecosystem').scrollIntoView({block:'center'})");
+    await screenshot(`${asset}-ecosystem-desktop.png`, false);
+    await evaluate("document.querySelector('.asset-ecosystem > summary').focus()");
+    await keyPress('Enter');
+    assert.equal(await evaluate("document.querySelector('.asset-ecosystem').open"), false);
+    assert.equal(
+      requests.slice(beforeEcosystem).filter((r) => new URL(r.url).pathname.startsWith('/api/'))
+        .length,
+      0,
+      'opening static ecosystem entries must not request data or start polling',
+    );
   }
   checks.push(
-    '43 core cards across five assets, public external links, default collapsed explanations, Enter expands/collapses, old queries show guides',
+    '53 core cards across six assets, public external links, default collapsed explanations, Enter expands/collapses, old queries show guides',
+  );
+  checks.push(
+    'six collapsed event tables with eleven records: dated official sources, keyboard expansion, uncertain dates stay pending, announcement dates stay distinct, no API requests',
+  );
+  checks.push(
+    'six collapsed ecosystem lists with sixteen official entries: identity, purpose, category, no repeated basic links, keyboard expansion and link access, no API requests',
+  );
+  await navigate('/assets/aave', '.guide-card');
+  await evaluate("document.querySelector('.asset-supply > summary').click()");
+  await until(
+    () =>
+      evaluate(
+        "document.querySelector('.asset-supply').innerText.includes('15,430,000.123456789')",
+      ),
+    'AAVE exact cached supply',
+  );
+  assert.equal(
+    await evaluate("document.querySelector('.asset-supply').innerText.includes('16,000,000')"),
+    true,
+  );
+  await screenshot('aave-supply-desktop.png', false);
+  checks.push(
+    'AAVE default appended order, drag-to-first and restore, governance identity and exact same-source supply read',
+  );
+  for (const [asset, title, links, boundary] of [
+    ['bnb', 'BSC 质押规模与验证者参与', 2, '总览计数不能代替质押集中度'],
+    ['hype', 'HYPE 质押规模与服务商分布', 3, 'Providers 不是完整的共识投票权分布'],
+  ]) {
+    await navigate(`/assets/${asset}`, '#metric-staking');
+    assert.equal(await evaluate("document.querySelector('#metric-staking h3').innerText"), title);
+    assert.equal(
+      await evaluate("document.querySelectorAll('#metric-staking .guide-links a').length"),
+      links,
+    );
+    assert.equal(
+      await evaluate("document.querySelector('#metric-staking .guide-explanation').open"),
+      false,
+    );
+    await evaluate("document.querySelector('#metric-staking .guide-explanation summary').focus()");
+    await keyPress('Enter');
+    assert.equal(
+      await evaluate("document.querySelector('#metric-staking .guide-explanation').open"),
+      true,
+    );
+    assert.equal(
+      await evaluate(
+        `document.querySelector('#metric-staking').innerText.includes(${JSON.stringify(boundary)})`,
+      ),
+      true,
+    );
+    await evaluate("document.querySelector('#metric-staking').scrollIntoView({block:'center'})");
+    await screenshot(`${asset}-staking-desktop.png`, false);
+    await keyPress('Enter');
+    assert.equal(
+      await evaluate("document.querySelector('#metric-staking .guide-explanation').open"),
+      false,
+    );
+  }
+  checks.push(
+    'BNB and HYPE staking cards: public data versus mechanism labels, explicit scope limits, keyboard expansion and collapse',
   );
   await navigate('/assets', '.asset-grid');
   await screenshot('assets-desktop.png');
-  assert.equal(await evaluate("document.querySelectorAll('.asset-card').length"), 5);
+  assert.equal(await evaluate("document.querySelectorAll('.asset-card').length"), assets.length);
   assert.equal(
     await evaluate(
       "document.querySelectorAll('.page-heading,.metric-finder,.list-tools,.asset-card-bottom').length",
@@ -603,6 +817,70 @@ try {
     0,
   );
   checks.push('guide shows all metrics without search or favorite controls');
+  await navigate('/assets/btc', '.guide-card');
+  const beforeSupplyRead = requests.length;
+  await evaluate("document.querySelector('.asset-supply > summary').click()");
+  await until(
+    () =>
+      evaluate("document.querySelector('.asset-supply').innerText.includes('20,999,999.12345678')"),
+    'exact cached supply',
+  );
+  const supplyRequests = requests
+    .slice(beforeSupplyRead)
+    .filter((r) => new URL(r.url).pathname.startsWith('/api/'));
+  assert.deepEqual(
+    supplyRequests.map((r) => [new URL(r.url).pathname, r.method]),
+    [['/api/assets/btc/supply', 'GET']],
+  );
+  assert.equal(await evaluate("document.querySelectorAll('.supply-time span[title]').length"), 4);
+  assert.equal(
+    await evaluate("document.querySelector('.supply-source a').href"),
+    'https://coinmarketcap.com/currencies/bitcoin/',
+  );
+  assert.equal(
+    await evaluate("document.querySelector('.asset-supply').innerText.includes('21,000,000 BTC')"),
+    true,
+  );
+  await evaluate(
+    "window.originalSupplyFetch = window.fetch; window.fetch = (url, options) => String(url).includes('/api/assets/btc/supply') ? Promise.resolve(new Response('{}', {status:200,headers:{'Content-Type':'application/json'}})) : window.originalSupplyFetch(url, options); document.querySelector('.supply-toolbar button').click()",
+  );
+  await until(
+    () => evaluate("document.querySelector('.supply-message').innerText.includes('读取失败')"),
+    'supply failure preserves cache',
+  );
+  assert.equal(
+    await evaluate(
+      "document.querySelector('.asset-supply').innerText.includes('20,999,999.12345678')",
+    ),
+    true,
+  );
+  await evaluate(
+    "window.fetch = window.originalSupplyFetch; document.querySelector('.supply-toolbar button').click()",
+  );
+  await until(
+    () =>
+      evaluate(
+        "!document.querySelector('.supply-toolbar button').disabled && !document.querySelector('.supply-message').innerText",
+      ),
+    'supply recovery',
+  );
+  const supplyShot = await cdp('Page.captureScreenshot', {
+    format: 'png',
+    captureBeyondViewport: false,
+  });
+  await writeFile(
+    path.join(output, 'btc-supply-desktop.png'),
+    Buffer.from(supplyShot.data, 'base64'),
+  );
+  checks.push(
+    'six asset profiles, cold read without database creation, explicit read-only supply GET, exact decimals and timestamps, failure retains cache and retry recovers',
+  );
+  await navigate('/assets/sol', '.guide-card');
+  await evaluate("document.querySelector('.asset-supply > summary').click()");
+  await until(
+    () => evaluate("document.querySelector('.asset-supply').innerText.includes('未提供')"),
+    'missing supply is not zero',
+  );
   await navigate('/assets/btc', '.guide-card');
   await evaluate("document.querySelector('.guide-explanation summary').click()");
   await screenshot('btc-guide-desktop.png');
@@ -682,7 +960,7 @@ try {
   const exported = JSON.parse(exportedText);
   assert.equal(exported.format_version, 1);
   assert.equal(exported.app_version, version);
-  assert.equal(exported.coverage.total, 25);
+  assert.equal(exported.coverage.total, assets.length * marketColumns.length);
   assert.equal(exported.history.counts.failed, 1);
   assert.equal(exportedText.includes('SECRET_FIXTURE'), false);
   assert.equal(exportedText.includes('csrf'), false);
@@ -734,6 +1012,7 @@ try {
       '/assets/bnb',
       '/assets/sol',
       '/assets/hype',
+      '/assets/aave',
     ]) {
       await navigate(
         route,
@@ -751,6 +1030,24 @@ try {
         `${route} at ${width}: ${JSON.stringify(dimensions)}`,
       );
       if (route.startsWith('/assets/')) {
+        await evaluate("document.querySelector('.asset-events > summary').click()");
+        const expandedDimensions = await evaluate(
+          '({content:document.documentElement.scrollWidth,viewport:innerWidth})',
+        );
+        assert.ok(
+          expandedDimensions.content <= expandedDimensions.viewport,
+          `${route} events at ${width}: ${JSON.stringify(expandedDimensions)}`,
+        );
+        await evaluate("document.querySelector('.asset-events > summary').click()");
+        await evaluate("document.querySelector('.asset-ecosystem > summary').click()");
+        const ecosystemDimensions = await evaluate(
+          '({content:document.documentElement.scrollWidth,viewport:innerWidth})',
+        );
+        assert.ok(
+          ecosystemDimensions.content <= ecosystemDimensions.viewport,
+          `${route} ecosystem at ${width}: ${JSON.stringify(ecosystemDimensions)}`,
+        );
+        await evaluate("document.querySelector('.asset-ecosystem > summary').click()");
         assert.equal(
           await evaluate(`(() => {
           const a = document.querySelector('.guide-heading-row .asset-identity').getBoundingClientRect();
@@ -771,7 +1068,7 @@ try {
     'navigation and polling must not write refresh requests',
   );
   checks.push(
-    'single settings entry, no legacy sections, seven pages at five widths, no automatic refresh POST',
+    'single settings entry, no legacy sections, eight pages at five widths, no automatic refresh POST',
   );
   await navigate('/overview', '.refresh-button');
   await evaluate("document.querySelector('.refresh-button').click()");

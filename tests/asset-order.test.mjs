@@ -1,8 +1,19 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { normalizeAssetOrder, moveAsset } from '../src/shared/asset-order.ts';
+import { assets } from '../src/config/assets.ts';
 
 const defaults = ['btc', 'eth', 'bnb', 'sol', 'hype'];
+
+test('existing five-asset order appends AAVE without disturbing user choices', () => {
+  const saved = ['hype', 'sol', 'bnb', 'btc', 'eth'];
+  const expanded = normalizeAssetOrder(
+    saved,
+    assets.map((a) => a.slug),
+  );
+  assert.deepEqual(expanded, [...saved, 'aave']);
+  assert.deepEqual(moveAsset(expanded, 'aave', 'hype'), ['aave', ...saved]);
+});
 
 test('saved order removes stale and duplicate assets and appends newly supported assets', () => {
   assert.deepEqual(normalizeAssetOrder(['hype', 'btc', 'removed', 'btc', null], defaults), [

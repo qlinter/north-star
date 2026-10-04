@@ -84,6 +84,12 @@ for (const asset of feedAssets) {
     `https://www.coingecko.com/en/coins/${asset.gecko}`,
     market,
   );
+}
+// Paused research bindings belong to the original workspace profiles. Adding a
+// display asset must not implicitly create unsupported chain or derivatives jobs.
+for (const asset of feedAssets.filter((asset) =>
+  ['btc', 'eth', 'bnb', 'sol', 'hype'].includes(asset.slug),
+)) {
   add(
     asset.slug,
     'coinglass',

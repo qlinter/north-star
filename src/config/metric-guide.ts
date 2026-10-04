@@ -1,3 +1,5 @@
+import type { AssetSlug } from './market-catalog.ts';
+
 export type GuideLink = { label: string; url: string; note: string };
 export type GuideMetric = {
   key: string;
@@ -16,9 +18,9 @@ export const guideReviewedAt = '2026-09-24';
 const link = (label: string, url: string, note: string): GuideLink => ({ label, url, note });
 const chainPage = (chain: string, slug: string) =>
   link(
-    `DefiLlama · ${chain} 总览`,
+    `DefiLlama · ${chain} TVL 与排名`,
     `https://defillama.com/chain/${slug}`,
-    '公开总览与协议排名；按指标说明查看字段，先核对日期与统计方法。',
+    '查看链级 TVL 与协议排名；先核对日期、统计选项和协议覆盖范围。',
   );
 const stable = (chain: string, slug: string, group: 1 | 3 = 1): GuideMetric => ({
   key: 'stables',
@@ -87,7 +89,13 @@ const activity = (chain: string, slug: string): GuideMetric => ({
   caution:
     '地址不是独立用户，交易不等于经济活动。机器人、自转账和失败交易的纳入规则会影响比较，不跨链直接排名。' +
     (slug === 'solana' ? '另需核对是否包含投票交易。' : ''),
-  links: [chainPage(chain, slug)],
+  links: [
+    link(
+      `DefiLlama · ${chain} 活跃与交易`,
+      `https://defillama.com/chain/${slug}`,
+      '在 Key Metrics 查看 Active Addresses / Transactions；核对 24h 窗口及更新时间。',
+    ),
+  ],
 });
 const chainFees = (chain: string, slug: string): GuideMetric => ({
   key: 'chain-fees',
@@ -105,7 +113,13 @@ const chainFees = (chain: string, slug: string): GuideMetric => ({
       : slug === 'ethereum'
         ? '执行与 blob 的原生数量另行核对。'
         : '不要用美元估值变化直接推断 BNB 付费数量。'),
-  links: [chainPage(chain, slug)],
+  links: [
+    link(
+      `DefiLlama · ${chain} 链费用`,
+      `https://defillama.com/chain/${slug}?chainFees=true&events=false&tvl=false`,
+      '链费用入口；顶部核对 Chain Fees / Chain Revenue 的 USD 数值，应用协议费用排名不代替链手续费。',
+    ),
+  ],
 });
 const etf = (symbol: string, url: string): GuideMetric => ({
   key: 'etf',
@@ -163,8 +177,99 @@ const valuation = link(
   'https://www.lookintobitcoin.com/charts/mvrv-zscore/',
   '基础图公开；通过图例查看 Realized Cap / MVRV / Z-Score，勿将比率与 Z 分数混用。',
 );
+const aaveProtocol = link(
+  'DefiLlama · Aave 协议总览',
+  'https://defillama.com/protocol/aave',
+  'Aave (Combined) 汇总来源覆盖的版本与网络；查看字段、时间窗口及 Methodology，不与单版本重复相加。',
+);
 
-export const metricGuides: Record<string, GuideMetric[]> = {
+export const metricGuides: Record<AssetSlug, GuideMetric[]> = {
+  aave: [
+    {
+      key: 'tvl',
+      group: 1,
+      title: '协议锁仓规模与网络分布',
+      purpose: '观察借贷资金基础及网络集中度。',
+      definition: '协议合约持有资产的美元估值 TVL，按网络拆分；采用来源 Combined 覆盖范围。',
+      reading: '保持版本与统计选项一致，结合币价及借款规模观察变化。',
+      caution: '不是 AAVE 代币质押量、全部存款或净流入；不叠加 Combined 与其子版本。',
+      links: [aaveProtocol],
+    },
+    {
+      key: 'loans',
+      group: 1,
+      title: '未偿借款规模',
+      purpose: '观察实际借贷需求。',
+      definition: 'Active Loans 为来源覆盖市场的当前借款美元余额。',
+      reading: '与同范围 TVL、费用趋势一起看，区分借款需求和资产价格影响。',
+      caution: '余额不是新增放款或独立借款人数；Active Loans / TVL 不能直接当作单个资金池利用率。',
+      links: [aaveProtocol],
+    },
+    {
+      key: 'liquidations',
+      group: 1,
+      title: '抵押资产清算规模',
+      purpose: '观察抵押借贷的市场压力。',
+      definition: 'Collateral Liquidated 是清算中被收取抵押品的美元价值，按 24h / 7d / 30d 阅读。',
+      reading: '结合同期价格与借款余额，观察清算放量后借贷规模能否稳定。',
+      caution: '不等于永续爆仓、净损失或协议坏账；零与缺失分开，不累加重叠窗口。',
+      links: [aaveProtocol],
+    },
+    {
+      key: 'fees-revenue',
+      group: 2,
+      title: '借贷费用与协议收入',
+      purpose: '观察业务需求如何形成经济产出。',
+      definition: 'Fees 与 Revenue 分别对应用户付费及协议所得；借款利息等分项随版本方法不同。',
+      reading: '比较相同 7 / 30 日窗口，核对 Methodology 和网络贡献。',
+      caution: '两者不相加；协议收入不等于持币人分红、净利润或已执行回购。',
+      links: [aaveProtocol],
+    },
+    {
+      key: 'treasury',
+      group: 2,
+      title: '财库规模与资产构成',
+      purpose: '观察协议储备的构成。',
+      definition: 'Treasury 按主要资产、稳定币、自有代币和其他资产展示美元估值。',
+      reading: '区分自有 AAVE 与外部资产，留意价格变化对储备估值的影响。',
+      caution: '财库不是可自由支配现金或持币人收益，不从余额推算日收入。',
+      links: [aaveProtocol],
+    },
+    {
+      key: 'buyback',
+      group: 3,
+      title: '回购机制与代币去向',
+      purpose: '了解收入与代币之间的治理安排。',
+      definition:
+        '官方文档说明 DAO 使用协议收入回购 AAVE，购得代币进入生态储备，用于治理批准的计划。',
+      reading: '区分预算、执行成交和储备用途；实际金额与时间另查原始执行记录。',
+      caution: '本入口为机制文档，不是实时成交表；回购不自动销毁，也不保证固定预算或分红。',
+      links: [
+        link(
+          'Aave · 代币与回购文档',
+          'https://aave.com/docs/ecosystem/aave',
+          '阅读 AAVE Buyback Program；不将文档预算当作实际回购数量。',
+        ),
+      ],
+    },
+    supply('AAVE', 'aave'),
+    {
+      key: 'governance',
+      group: 3,
+      title: '治理权与提案执行流程',
+      purpose: '了解部署与参数变更的决策方式。',
+      definition: '官方 Governance 文档说明提案权、投票权、委托和链上执行流程。',
+      reading: '核对治理范围，实际变更以提案状态及执行证据为准。',
+      caution: '治理文档不是参与率报表；论坛讨论、投票通过与链上执行属于不同阶段。',
+      links: [
+        link(
+          'Aave · 治理文档',
+          'https://aave.com/docs/ecosystem/governance',
+          '公开机制说明；不要求连接钱包阅读，不提供未经核验的投票统计。',
+        ),
+      ],
+    },
+  ],
   btc: [
     etf('BTC', 'https://farside.co.uk/bitcoin-etf-flow-all-data/'),
     {
@@ -360,7 +465,13 @@ export const metricGuides: Record<string, GuideMetric[]> = {
       reading: '结合协议排名、成交与 TVL，观察收入增长是否集中于交易应用，还是扩散到更多应用类别。',
       caution:
         '应用收入不自动流向 BNB 持币人；覆盖、激励和分配定义可能变化，不将 App Fees 与 Chain Fees 当作无重复总额。',
-      links: [chainPage('BSC', 'bsc')],
+      links: [
+        link(
+          'DefiLlama · BSC 应用费用与收入',
+          'https://defillama.com/chain/bsc',
+          '在 Key Metrics 查看 App Fees / App Revenue；与 Chain Fees / Chain Revenue 分开阅读。',
+        ),
+      ],
     },
     {
       key: 'auto-burn',
@@ -372,6 +483,30 @@ export const metricGuides: Record<string, GuideMetric[]> = {
         '核对季度、实际 BNB 数量与记录，再比较多季度变化。原生数量比按当前币价换算的美元金额更能说明供给变化。',
       caution: '估计不是已执行销毁，Auto-Burn 不等于当季收入回购；与 BEP-95 实时销毁不可重复记账。',
       links: [burn],
+    },
+    {
+      key: 'staking',
+      group: 3,
+      title: 'BSC 质押规模与验证者参与',
+      purpose: '观察参与网络安全的 BNB 规模与验证者集合变化。',
+      definition:
+        'BNB Chain 主网质押总览的 Total BNB Staked（BNB）与 Validators 计数；活跃集合和登记数量分别阅读。',
+      reading:
+        '确认 MAINNET 与更新时间，持续观察原生 BNB 质押量和活跃集合变化；个体验证者的委托、自委托和佣金另行核对。机制说明用于理解选举与奖励，不作为实时数据。',
+      caution:
+        '登记验证者数量不等于每轮实际出块集合，也不等于独立运营者数。总览计数不能代替质押集中度；质押不是新增发行、销毁或卖出，APY 不是保证收益。',
+      links: [
+        link(
+          'BNB Chain · 主网质押总览',
+          'https://www.bnbchain.org/en/bnb-staking',
+          '公开查看 Total BNB Staked 与 Validators；无需连接钱包读取总览。委托操作另需钱包，列表加载未完成时不将空表当作零。',
+        ),
+        link(
+          'BNB Chain Docs · 质押机制',
+          'https://docs.bnbchain.org/bnb-smart-chain/staking/overview/',
+          '官方说明选举、委托和交易费奖励；用于核对规则，不是实时质押报表。',
+        ),
+      ],
     },
     {
       key: 'real-time-burn',
@@ -495,5 +630,34 @@ export const metricGuides: Record<string, GuideMetric[]> = {
     tvl('Hyperliquid', 'hyperliquid-l1', 3),
     dex('Hyperliquid', 'hyperliquid-l1', 3),
     supply('HYPE', 'hyperliquid'),
+    {
+      key: 'staking',
+      group: 3,
+      title: 'HYPE 质押规模与服务商分布',
+      purpose: '观察经济安全参与规模及已覆盖服务商的质押分布。',
+      definition:
+        'Staking Rewards 的 Total Staked（HYPE）、Active Validators，以及 Providers 列表的 Staked Tokens、Fee；服务商可能合并多个验证者。',
+      reading:
+        '优先比较 HYPE 数量，核对各字段更新时间与列表覆盖；USD 估值和原生数量分开。阅读官方 HyperCore 机制，区分已委托、解除委托和转回现货的过程。',
+      caution:
+        'Providers 不是完整的共识投票权分布，服务商、验证者和独立控制实体不能互换；不将列表求和当全网总量。Staking Ratio 的分母需另查方法，不拼接本地流通量计算比例。奖励来自预留发行，退出不等于卖出，估算收益率不保证实际收益。',
+      links: [
+        link(
+          'Staking Rewards · HYPE 质押总览',
+          'https://www.stakingrewards.com/asset/hyperliquid',
+          '公开查看 Total Staked、Active Validators 与字段更新时间；未采集项显示缺失，不当作零。',
+        ),
+        link(
+          'Staking Rewards · 服务商列表',
+          'https://www.stakingrewards.com/asset/hyperliquid/providers',
+          '查看 Staked Tokens、Fee 和合并验证者标注；该列表不承诺完整的网络控制分布。',
+        ),
+        link(
+          'Hyperliquid Docs · HyperCore 质押',
+          'https://hyperliquid.gitbook.io/hyperliquid-docs/hypercore/staking',
+          '官方机制说明：委托锁定与转回现货的队列不同；不是实时质押数量报表。',
+        ),
+      ],
+    },
   ],
 };

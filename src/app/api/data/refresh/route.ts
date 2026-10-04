@@ -1,21 +1,19 @@
-import { csrfToken, requestRefresh, withMarketDatabase } from '../../../../server/db/feeds';
-import { validLocalWrite } from '../../../../server/data/request-guard';
-import { errorResponse } from '../../../../server/http';
-import { WriteRequest } from '../../../../shared/contracts/primitives';
-import { reportLocalFailure } from '../../../../server/diagnostics';
-import { startDataWorker } from '../../../../server/data/worker-host';
+import { csrfToken, requestRefresh, withMarketDatabase } from '../../../../server/db/feeds.ts';
+import { validLocalWrite } from '../../../../server/data/request-guard.ts';
+import { errorResponse, readJsonBody } from '../../../../server/http.ts';
+import { WriteRequest } from '../../../../shared/contracts/primitives.ts';
+import { reportLocalFailure } from '../../../../server/diagnostics.ts';
+import { startDataWorker } from '../../../../server/data/worker-host.ts';
 export const runtime = 'nodejs';
 export async function POST(request: Request) {
   try {
     if (!validLocalWrite(request, withMarketDatabase(csrfToken)))
       return errorResponse('INVALID_REQUEST', '请从本机工作台发起刷新。', 403);
-    if (Number(request.headers.get('content-length') ?? 0) > 512)
-      return errorResponse('INVALID_REQUEST', '刷新请求过大。', 413);
-    const body = await request.text();
-    if (body.length > 512) return errorResponse('INVALID_REQUEST', '刷新请求过大。', 413);
     let parsed;
     try {
-      parsed = WriteRequest.safeParse(JSON.parse(body));
+      const input = await readJsonBody(request, 512, '刷新请求过大。');
+      if (input.response) return input.response;
+      parsed = WriteRequest.safeParse(input.body);
     } catch {
       return errorResponse('INVALID_REQUEST', '刷新请求格式不正确。', 400);
     }

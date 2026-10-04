@@ -72,9 +72,9 @@ export function MarketBoard() {
   return (
     <>
       <section className="panel feed-panel" aria-label="行情数据">
-        <div className="table-scroll" tabIndex={0} role="region" aria-label="五币行情表格">
+        <div className="table-scroll" tabIndex={0} role="region" aria-label="标的行情表格">
           <table>
-            <caption className="sr-only">五币最新聚合行情</caption>
+            <caption className="sr-only">标的最新聚合行情</caption>
             <thead>
               <tr>
                 <th>标的</th>

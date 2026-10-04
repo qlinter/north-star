@@ -1,11 +1,11 @@
 'use client';
 
 import { useSyncExternalStore } from 'react';
-import { assets } from '../../config/assets';
+import { assets, type AssetConfig } from '../../config/assets';
 import { moveAsset, normalizeAssetOrder } from '../../shared/asset-order';
 
 const key = 'northstar.asset-order.v1';
-const assetBySlug = new Map(assets.map((asset) => [asset.slug, asset]));
+const assetBySlug = new Map<string, AssetConfig>(assets.map((asset) => [asset.slug, asset]));
 const defaults = assets.map((asset) => asset.slug);
 const initial = { order: defaults, saved: true, message: '' };
 let snapshot = initial;
@@ -61,7 +61,11 @@ function move(id: string, target: string) {
     saved = false;
   }
   const symbol = assetBySlug.get(id)?.symbol ?? id;
-  snapshot = { order, saved, message: `${symbol} 已移至第 ${order.indexOf(id) + 1} 位` };
+  snapshot = {
+    order,
+    saved,
+    message: `${symbol} 已移至第 ${order.findIndex((item) => item === id) + 1} 位`,
+  };
   notify();
 }
 

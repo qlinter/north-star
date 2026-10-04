@@ -19,6 +19,37 @@ import { BTC_CORE_JOB } from '../../config/btc-core.ts';
 import { migrateSourceReviews, readSourceReviews } from './source-reviews.ts';
 
 const jobById = new Map(jobs.map((job) => [job.id, job]));
+const marketBindings = feedBindings.filter((binding) => isGuideJob(binding.job));
+
+function bindingsChanged(db: Database.Database) {
+  const rows = db
+    .prepare(
+      `SELECT id, definition FROM feed_bindings WHERE id IN (${marketBindings.map(() => '?').join(',')})`,
+    )
+    .all(...marketBindings.map((binding) => binding.id)) as { id: string; definition: string }[];
+  const definitions = new Map(rows.map((row) => [row.id, row.definition]));
+  return marketBindings.some((binding) => definitions.get(binding.id) !== JSON.stringify(binding));
+}
+
+function registerBindings(db: Database.Database, definitions: typeof feedBindings) {
+  const addedJobs = new Set<string>();
+  const read = db.prepare('SELECT definition FROM feed_bindings WHERE id = ?');
+  const write = db.prepare(
+    'INSERT INTO feed_bindings VALUES (?, ?, ?) ON CONFLICT(id) DO UPDATE SET definition=excluded.definition WHERE definition<>excluded.definition',
+  );
+  for (const binding of definitions) {
+    const existing = read.get(binding.id) as { definition: string } | undefined;
+    // Copy and public-link repairs cannot change published metric semantics.
+    const prior = existing
+      ? { ...JSON.parse(existing.definition), label: binding.label, url: binding.url }
+      : null;
+    if (prior && JSON.stringify(prior) !== JSON.stringify(binding))
+      throw new Error('Binding changed without a version increment');
+    if (!existing) addedJobs.add(binding.job);
+    write.run(binding.id, binding.source, JSON.stringify(binding));
+  }
+  return addedJobs;
+}
 
 export function migrate(db: Database.Database) {
   db.pragma('foreign_keys = ON');
@@ -61,20 +92,7 @@ export function migrate(db: Database.Database) {
         source.id,
         JSON.stringify(source),
       );
-    for (const binding of feedBindings) {
-      const existing = db
-        .prepare('SELECT definition FROM feed_bindings WHERE id = ?')
-        .get(binding.id) as { definition: string } | undefined;
-      // Display labels and public links can be repaired without changing metric semantics.
-      const prior = existing
-        ? { ...JSON.parse(existing.definition), label: binding.label, url: binding.url }
-        : null;
-      if (prior && JSON.stringify(prior) !== JSON.stringify(binding))
-        throw new Error('Binding changed without a version increment');
-      db.prepare(
-        'INSERT INTO feed_bindings VALUES (?, ?, ?) ON CONFLICT(id) DO UPDATE SET definition=excluded.definition WHERE definition<>excluded.definition',
-      ).run(binding.id, binding.source, JSON.stringify(binding));
-    }
+    registerBindings(db, feedBindings);
     for (const job of jobs)
       db.prepare('INSERT OR IGNORE INTO feed_jobs (id, source, next_run) VALUES (?, ?, ?)').run(
         job.id,
@@ -84,10 +102,13 @@ export function migrate(db: Database.Database) {
     db.prepare('INSERT OR IGNORE INTO feed_meta VALUES (?, ?)').run('csrf', randomUUID());
   }).immediate();
 }
-function openDatabase(prepare: (db: Database.Database) => void) {
+function openDatabase(prepare: (db: Database.Database) => void, readonly = false) {
   const config = readStorageConfig();
-  mkdirSync(config.dataDirectory, { recursive: true });
-  const db = new Database(path.join(config.dataDirectory, 'northstar.sqlite'));
+  if (!readonly) mkdirSync(config.dataDirectory, { recursive: true });
+  const db = new Database(path.join(config.dataDirectory, 'northstar.sqlite'), {
+    readonly,
+    fileMustExist: readonly,
+  });
   try {
     prepare(db);
     return db;
@@ -112,11 +133,36 @@ export function prepareMarketDatabase(db: Database.Database) {
     migrate(db);
     return;
   }
+  validateMarketTables(db);
+  // A new display asset adds quote definitions to v4 without touching archived
+  // profiles, observations or schema versions. Existing rows stay immutable.
+  // Most opens only read existing quotes; avoid acquiring a write lock for an
+  // unchanged catalog. Recheck inside the transaction when registration is needed.
+  if (bindingsChanged(db))
+    db.transaction(() => {
+      const addedJobs = registerBindings(db, marketBindings);
+      const now = new Date().toISOString();
+      for (const job of addedJobs)
+        db.prepare(
+          `UPDATE feed_jobs SET next_run=MIN(next_run, ?) WHERE id=? AND owner IS NULL
+           AND NOT EXISTS (SELECT 1 FROM feed_meta WHERE key='source_after:'||feed_jobs.source AND value>?)`,
+        ).run(now, job, now);
+    }).immediate();
   validateMarketSchema(db);
 }
 
 // Diagnostics use this read-only check without migration or journal-mode changes.
 export function validateMarketSchema(db: Database.Database) {
+  validateMarketTables(db);
+  const bindingCount = db
+    .prepare(
+      `SELECT count(*) AS count FROM feed_bindings WHERE id IN (${marketBindings.map(() => '?').join(',')})`,
+    )
+    .get(...marketBindings.map((binding) => binding.id)) as { count: number };
+  if (bindingCount.count !== marketBindings.length) throw new Error('Market bindings incomplete');
+}
+
+function validateMarketTables(db: Database.Database) {
   const version = db.pragma('user_version', { simple: true }) as number;
   if (version > 4) throw new Error('Unsupported database version');
   if (version !== 4) throw new Error('Market schema incomplete');
@@ -139,13 +185,6 @@ export function validateMarketSchema(db: Database.Database) {
     .prepare('SELECT id FROM feed_jobs WHERE id IN (?, ?)')
     .all(...guideJobIds) as { id: string }[];
   if (activeJobs.length !== guideJobIds.length) throw new Error('Market jobs incomplete');
-  const activeBindings = feedBindings.filter((binding) => isGuideJob(binding.job));
-  const bindingCount = db
-    .prepare(
-      `SELECT count(*) AS count FROM feed_bindings WHERE id IN (${activeBindings.map(() => '?').join(',')})`,
-    )
-    .get(...activeBindings.map((binding) => binding.id)) as { count: number };
-  if (bindingCount.count !== activeBindings.length) throw new Error('Market bindings incomplete');
 }
 
 export function openMarketDatabase() {
@@ -162,6 +201,16 @@ function withDatabase<T>(open: () => Database.Database, run: (db: Database.Datab
 }
 export function withMarketDatabase<T>(run: (db: Database.Database) => T): T {
   return withDatabase(openMarketDatabase, run);
+}
+export function withReadonlyMarketDatabase<T>(run: (db: Database.Database) => T): T {
+  return withDatabase(
+    () =>
+      openDatabase((db) => {
+        db.pragma('busy_timeout = 1000');
+        validateMarketSchema(db);
+      }, true),
+    run,
+  );
 }
 export function withFeedDatabase<T>(run: (db: Database.Database) => T): T {
   return withDatabase(openFeedDatabase, run);

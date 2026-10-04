@@ -13,12 +13,14 @@ import {
   requestRefresh,
   guideDashboard,
 } from '../src/server/db/feeds.ts';
-import { feedBindings } from '../src/config/feeds.ts';
+import { feedBindings, feedAssets } from '../src/config/feeds.ts';
+import { marketColumns } from '../src/shared/market-policy.ts';
 import { readDataDiagnostics, getDataDiagnostics } from '../src/server/data-diagnostics.ts';
 import { sourceIssue } from '../src/shared/data-diagnostics.ts';
 import { GET } from '../src/app/api/diagnostics/route.ts';
 
 const at = (offset = 0) => new Date(Date.now() + offset * 1000).toISOString();
+const coverageTotal = feedAssets.length * marketColumns.length;
 function publish(db, state, started, readings = [], error = null, backoff) {
   db.prepare("UPDATE feed_jobs SET next_run=? WHERE id='cmc-quotes'").run(started);
   assert.ok(claim(db, 'diagnostic-test', started, ['cmc-quotes']));
@@ -72,13 +74,18 @@ test('diagnostics distinguish cold gaps, outage with cached values, expiry and r
     migrate(db);
     const start = at(-3600);
     const cold = readDataDiagnostics(db, start);
-    assert.deepEqual(cold.coverage, { total: 25, fresh: 0, stale: 0, missing: 25 });
+    assert.deepEqual(cold.coverage, {
+      total: coverageTotal,
+      fresh: 0,
+      stale: 0,
+      missing: coverageTotal,
+    });
     assert.equal(cold.history.recent.length, 0);
     const success = publish(db, 'succeeded', start, readingsAt(start));
     const afterSuccess = guideDashboard(db, success);
     const failed = publish(db, 'failed', at(-3300), [], '行情连接失败或超时；SECRET=hidden');
     const report = readDataDiagnostics(db, failed);
-    assert.equal(report.coverage.fresh, 25);
+    assert.equal(report.coverage.fresh, coverageTotal);
     assert.equal(report.sources[0].last_success, success);
     assert.equal(report.sources[0].failures, 1);
     assert.equal(report.sources[0].issue.code, 'CONNECTION_FAILURE');
@@ -88,7 +95,12 @@ test('diagnostics distinguish cold gaps, outage with cached values, expiry and r
       afterSuccess.values.map((v) => [v.value, v.observed_at]),
     );
     const expired = readDataDiagnostics(db, at(-1800));
-    assert.deepEqual(expired.coverage, { total: 25, fresh: 0, stale: 25, missing: 0 });
+    assert.deepEqual(expired.coverage, {
+      total: coverageTotal,
+      fresh: 0,
+      stale: coverageTotal,
+      missing: 0,
+    });
     const recovered = publish(db, 'succeeded', at(-10), readingsAt(at(-10)));
     heartbeat(db);
     const before = db.prepare('SELECT total_changes() AS n').get().n;
@@ -96,7 +108,7 @@ test('diagnostics distinguish cold gaps, outage with cached values, expiry and r
     assert.equal(healthy.sources[0].last_success, recovered);
     assert.equal(healthy.sources[0].failures, 0);
     assert.equal(healthy.sources[0].issue, null);
-    assert.equal(healthy.coverage.fresh, 25);
+    assert.equal(healthy.coverage.fresh, coverageTotal);
     assert.equal(healthy.worker.state, 'online');
     assert.deepEqual(healthy.history.counts, {
       succeeded: 2,
