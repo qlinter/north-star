@@ -814,11 +814,13 @@ tr[data-drop-position='after'] {
 }
 .asset-supply,
 .asset-events,
+.asset-development,
 .asset-ecosystem {
   border-top: 1px solid var(--line);
 }
 .asset-supply > summary,
 .asset-events > summary,
+.asset-development > summary,
 .asset-ecosystem > summary {
   cursor: pointer;
   padding: 16px 0;
@@ -935,6 +937,48 @@ tr[data-drop-position='after'] {
 }
 .supply-mechanism {
   margin: 12px 0;
+}
+.supply-allocation {
+  margin: 16px 0;
+  display: grid;
+  gap: 12px;
+  font-size: 13px;
+  line-height: 1.85;
+}
+.supply-allocation > div {
+  display: grid;
+  grid-template-columns: 90px minmax(0, 1fr);
+  gap: 12px;
+}
+.supply-allocation dt {
+  color: var(--muted);
+}
+.supply-allocation dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.development-summary,
+.development-list p {
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.85;
+  margin: 6px 0 14px;
+}
+.development-list {
+  list-style: none;
+  padding: 0;
+  margin: 0 0 14px;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(230px, 100%), 1fr));
+  gap: 12px 24px;
+}
+.development-list a {
+  color: var(--accent);
+  font-size: 13px;
+  text-underline-offset: 3px;
+}
+.development-list a:hover {
+  text-decoration: underline;
 }
 .event-note {
   margin: 8px 0 12px;

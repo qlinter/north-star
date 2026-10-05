@@ -1,10 +1,9 @@
 import 'server-only';
 import type Database from 'better-sqlite3';
-import path from 'node:path';
-import { readFileSync } from 'node:fs';
 import { guideDashboard, validateMarketSchema, withReadonlyMarketDatabase } from './db/feeds.ts';
 import { localIssue } from './diagnostics.ts';
-import { feedAssets } from '../config/feeds.ts';
+import { feedAssets } from '../config/market-catalog.ts';
+import { appVersion } from '../shared/version.ts';
 import { guideJobIds } from '../config/guide-policy.ts';
 import { marketSources, selectMarketRow, freshMarketValue } from '../shared/market-policy.ts';
 import {
@@ -14,9 +13,6 @@ import {
   type RunState,
 } from '../shared/data-diagnostics.ts';
 
-const appVersion = (
-  JSON.parse(readFileSync(path.join(process.cwd(), 'package.json'), 'utf8')) as { version: string }
-).version;
 const sampleLimit = 5000;
 const timestamp = (value: unknown): string | null =>
   typeof value === 'string' && Number.isFinite(Date.parse(value))

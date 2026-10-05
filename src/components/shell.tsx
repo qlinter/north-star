@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { version } from '../../package.json';
+import { appVersion } from '../shared/version';
 import { Icon } from './icon';
 
 export function Shell({ children }: { children: React.ReactNode }) {
@@ -44,7 +44,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
       </header>
       <div className="workspace">
         <main id="main">{children}</main>
-        <footer>NorthStar v{version}</footer>
+        <footer>NorthStar v{appVersion}</footer>
       </div>
     </>
   );

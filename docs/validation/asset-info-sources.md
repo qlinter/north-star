@@ -2,6 +2,8 @@
 
 编辑复核：2026-10-04；配置见 [asset-info.ts](../../src/config/asset-info.ts)。本记录针对简介、用途及供给机制，不推进核心指标指南的整份复核日期，也不作为实时供给快照。下列依据已匿名读取原文；链接可访问性与外站动态浏览器数据持续维护。
 
+2026-10-05 本批补充六币初始分配与释放方式，新增销售 / 透明度报告等原文依据见[分配与开发来源](asset-development-sources.md)；不将本次扩充日期改写成上表所有基础资料重新验收。资料与供给的产品外链现逐 URL 记录在 [public-content-links.json](public-content-links.json)，纳入统一校验、30 天提醒和手动传输巡检；文档引用与实际匿名阅读证据分开。
+
 | 标的 | 一手依据 | 本轮核对的展示事实 |
 | --- | --- | --- |
 | AAVE | [官方代币文档](https://aave.com/docs/ecosystem/aave)、[初始分配](https://governance.aave.com/t/welcome-to-aaves-governance-discussion/7) | AAVE 是 Ethereum ERC-20 治理代币，协议多链部署；初始总量 1600 万含 1300 万迁移与 300 万储备。DAO 回购进入生态储备，不自动销毁；不重复计算跨链桥接量。身份、合约入口与读取限制见[AAVE 接入记录](aave-sources.md)。 |

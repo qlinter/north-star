@@ -196,6 +196,54 @@ export const metricGuides: Record<AssetSlug, GuideMetric[]> = {
       links: [aaveProtocol],
     },
     {
+      key: 'reserve-liquidity',
+      group: 1,
+      title: '资金利用率与可用流动性',
+      purpose: '观察具体资产池的借贷需求与即时资金余量。',
+      definition:
+        'Aave V3 Ethereum Core 资产池的 Utilization rate 与 Available liquidity；比例和资产数量 / USD 估值分别阅读。',
+      reading:
+        '以 USDC 池为入口，先核对网络、版本和资产。结合总存入与总借款观察利用率，并核对可用流动性及供给 / 借款上限。',
+      caution:
+        '单池利用率不代表整个协议；达到借款上限与流动性不足不同。可用流动性不保证个人一定可提取或借入，仍受资产状态与抵押限制影响。',
+      links: [
+        link(
+          'Aave · Ethereum V3 USDC 池',
+          'https://app.aave.com/reserve-overview/?underlyingAsset=0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48&marketName=proto_mainnet_v3',
+          '顶部查看 Available liquidity / Utilization rate；当前入口限定 Ethereum V3 Core 的 USDC 池，无需连接钱包查看公共字段。',
+        ),
+        link(
+          'Aave · 市场数据说明',
+          'https://aave.com/docs/aave-v3/markets/data',
+          '字段和市场范围说明，非实时报表。',
+        ),
+      ],
+    },
+    {
+      key: 'reserve-rates',
+      group: 1,
+      title: '存借利率与利率曲线',
+      purpose: '观察资金使用成本及利率对借贷需求的响应。',
+      definition:
+        '具体资产池的 Supply APY、Variable Borrow APY 与 Interest rate model；历史图可使用 APR，需区分年化与复利口径。',
+      reading:
+        '以 Ethereum V3 Core 的 USDC 池为例，同池比较存入和借入利率，再查看当前与目标利用率在利率曲线中的位置。',
+      caution:
+        '当前年化率会变化，不能推算固定未来收益；APY、APR 与激励奖励不可直接混用，不跨网络、版本或资产简单比较。',
+      links: [
+        link(
+          'Aave · USDC 池利率与模型',
+          'https://app.aave.com/reserve-overview/?underlyingAsset=0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48&marketName=proto_mainnet_v3',
+          'Supply Info / Borrow info 查看 APY，历史图标注 APR，页面底部查看 Interest rate model。',
+        ),
+        link(
+          'Aave · 存入利率机制',
+          'https://aave.com/help/supplying/supply-tokens',
+          '说明利用率和治理参数如何影响存入利率，非收益承诺或操作推荐。',
+        ),
+      ],
+    },
+    {
       key: 'loans',
       group: 1,
       title: '未偿借款规模',

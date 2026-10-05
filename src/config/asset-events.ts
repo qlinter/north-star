@@ -31,7 +31,7 @@ export const assetEvents: Record<AssetConfig['slug'], AssetEvent[]> = {
         label: 'Bitcoin Core · 发布公告',
         url: 'https://bitcoincore.org/en/2026/04/19/release-31.0/',
       },
-      reviewedAt: '2026-10-04',
+      reviewedAt: '2026-10-05',
     },
   ],
   eth: [
@@ -46,7 +46,7 @@ export const assetEvents: Record<AssetConfig['slug'], AssetEvent[]> = {
         label: 'Ethereum · 升级记录',
         url: 'https://ethereum.org/ethereum-forks/',
       },
-      reviewedAt: '2026-10-04',
+      reviewedAt: '2026-10-05',
     },
     {
       id: 'pectra',
@@ -59,7 +59,7 @@ export const assetEvents: Record<AssetConfig['slug'], AssetEvent[]> = {
         label: 'Ethereum · 升级记录',
         url: 'https://ethereum.org/ethereum-forks/',
       },
-      reviewedAt: '2026-10-04',
+      reviewedAt: '2026-10-05',
     },
   ],
   bnb: [
@@ -74,7 +74,7 @@ export const assetEvents: Record<AssetConfig['slug'], AssetEvent[]> = {
         label: 'BNB Chain · 升级后报告',
         url: 'https://www.bnbchain.org/en/blog/post-pasteur-hard-fork-bsc-packs-28-more-gas-per-block-with-more-scale-ahead',
       },
-      reviewedAt: '2026-10-04',
+      reviewedAt: '2026-10-05',
     },
     {
       id: 'burn-36',
@@ -88,7 +88,7 @@ export const assetEvents: Record<AssetConfig['slug'], AssetEvent[]> = {
         label: 'BNB Chain · 销毁公告',
         url: 'https://www.bnbchain.org/en/blog/36th-bnb-burn',
       },
-      reviewedAt: '2026-10-04',
+      reviewedAt: '2026-10-05',
     },
   ],
   sol: [
@@ -104,7 +104,7 @@ export const assetEvents: Record<AssetConfig['slug'], AssetEvent[]> = {
         label: 'Solana · 升级状态',
         url: 'https://solana.com/upgrades/alpenglow',
       },
-      reviewedAt: '2026-10-04',
+      reviewedAt: '2026-10-05',
     },
     {
       id: 'transaction-v1',
@@ -117,7 +117,7 @@ export const assetEvents: Record<AssetConfig['slug'], AssetEvent[]> = {
         label: 'Solana · 主网启用说明',
         url: 'https://solana.com/upgrades/larger-transaction-sizes',
       },
-      reviewedAt: '2026-10-04',
+      reviewedAt: '2026-10-05',
     },
   ],
   hype: [
@@ -133,7 +133,7 @@ export const assetEvents: Record<AssetConfig['slug'], AssetEvent[]> = {
         label: 'Hyper Foundation · 验证者回顾',
         url: 'https://hyperfnd.medium.com/hyperliquids-permissionless-validator-network-secured-by-the-community-ad0057cfad71',
       },
-      reviewedAt: '2026-10-04',
+      reviewedAt: '2026-10-05',
     },
     {
       id: 'genesis-announcement',
@@ -146,7 +146,7 @@ export const assetEvents: Record<AssetConfig['slug'], AssetEvent[]> = {
         label: 'Hyper Foundation · 创世公告',
         url: 'https://hyperfnd.medium.com/hype-genesis-1830a4dc2e3f',
       },
-      reviewedAt: '2026-10-04',
+      reviewedAt: '2026-10-05',
     },
   ],
   aave: [
@@ -161,7 +161,7 @@ export const assetEvents: Record<AssetConfig['slug'], AssetEvent[]> = {
         label: 'Aave · 上线公告',
         url: 'https://aave.com/blog/aave-v4-live-avalanche',
       },
-      reviewedAt: '2026-10-04',
+      reviewedAt: '2026-10-05',
     },
     {
       id: 'v4-ethereum',
@@ -175,7 +175,7 @@ export const assetEvents: Record<AssetConfig['slug'], AssetEvent[]> = {
         label: 'Aave · 上线公告',
         url: 'https://aave.com/blog/aave-v4-live-ethereum',
       },
-      reviewedAt: '2026-10-04',
+      reviewedAt: '2026-10-05',
     },
   ],
 };

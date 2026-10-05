@@ -3,6 +3,8 @@ import { assetInfo } from '../../config/asset-info';
 import { AssetSupply } from './asset-supply';
 import { AssetEvents } from './asset-events';
 import { AssetEcosystem } from './asset-ecosystem';
+import { AssetDevelopment } from './asset-development';
+import { ExternalLink } from '../external-link';
 
 export function AssetInformation({ asset }: { asset: AssetConfig }) {
   const info = assetInfo[asset.slug];
@@ -24,12 +26,13 @@ export function AssetInformation({ asset }: { asset: AssetConfig }) {
       </dl>
       <div className="asset-info-links">
         {info.links.map((link) => (
-          <a key={link.url} href={link.url} target="_blank" rel="noopener noreferrer">
-            {link.label} ↗<span className="sr-only">（在新标签页打开）</span>
-          </a>
+          <ExternalLink key={link.url} href={link.url}>
+            {link.label}
+          </ExternalLink>
         ))}
       </div>
       <AssetSupply key={asset.slug} asset={asset} supply={info.supply} />
+      <AssetDevelopment asset={asset} />
       <AssetEvents asset={asset} />
       <AssetEcosystem asset={asset} />
     </section>

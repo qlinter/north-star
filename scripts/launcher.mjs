@@ -3,12 +3,13 @@ import { promisify } from 'node:util';
 import { createConnection } from 'node:net';
 import { randomUUID } from 'node:crypto';
 import { existsSync, openSync, closeSync } from 'node:fs';
-import { mkdir, open, readFile, writeFile, rename, unlink } from 'node:fs/promises';
+import { mkdir, open, readFile, unlink } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { setTimeout as delay } from 'node:timers/promises';
 import { fingerprint, ownsProcess, supportedNode } from './launcher-core.mjs';
 import { classifyHealth } from './launcher-health.mjs';
+import { writeJsonAtomic as saveJson } from './lib/json-file.mjs';
 
 const exec = promisify(execFile);
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -38,16 +39,6 @@ async function readJson(file) {
     throw new Error(`Cannot read ${path.basename(file)}; check .local/launcher.`);
   }
 }
-async function saveJson(file, value) {
-  const temporary = `${file}.${process.pid}.tmp`;
-  await writeFile(temporary, JSON.stringify(value, null, 2) + '\n', { flag: 'wx' });
-  try {
-    await rename(temporary, file);
-  } finally {
-    await unlink(temporary).catch(() => {});
-  }
-}
-
 async function processInfo(pid) {
   if (!Number.isSafeInteger(pid) || pid <= 0 || pid > 2147483647) return null;
   const command = `$ErrorActionPreference='Stop'; $p=Get-CimInstance Win32_Process -Filter 'ProcessId = ${pid}'; if($p){ [pscustomobject]@{pid=[int]$p.ProcessId; started_at=$p.CreationDate.ToUniversalTime().ToString('o'); executable=$p.ExecutablePath; command_line=$p.CommandLine} | ConvertTo-Json -Compress }`;

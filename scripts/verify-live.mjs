@@ -9,6 +9,8 @@ import { assets } from '../src/config/assets.ts';
 import { metricGuides } from '../src/config/metric-guide.ts';
 import { assetEvents } from '../src/config/asset-events.ts';
 import { assetEcosystem } from '../src/config/asset-ecosystem.ts';
+import { assetDevelopment } from '../src/config/asset-development.ts';
+import { assetInfo } from '../src/config/asset-info.ts';
 import { marketColumns } from '../src/shared/market-policy.ts';
 
 const root = path.resolve(import.meta.dirname, '..');
@@ -578,6 +580,35 @@ try {
       3,
     );
     assert.equal(await evaluate("document.querySelector('.asset-supply').open"), false);
+    assert.equal(
+      await evaluate("document.querySelectorAll('.supply-allocation > div').length"),
+      assetInfo[asset].supply.allocation.length,
+    );
+    assert.equal(await evaluate("document.querySelector('.asset-development').open"), false);
+    const beforeDevelopment = requests.length;
+    await evaluate("document.querySelector('.asset-development > summary').focus()");
+    await keyPress('Enter');
+    assert.equal(await evaluate("document.querySelector('.asset-development').open"), true);
+    assert.deepEqual(
+      await evaluate("[...document.querySelectorAll('.development-list a')].map(a => a.href)"),
+      assetDevelopment[asset].links.map((link) => link.url),
+    );
+    await keyPress('Tab');
+    assert.equal(
+      await evaluate('document.activeElement.href'),
+      assetDevelopment[asset].links[0].url,
+    );
+    await evaluate("document.querySelector('.asset-development').scrollIntoView({block:'center'})");
+    if (['btc', 'aave'].includes(asset))
+      await screenshot(`${asset}-development-desktop.png`, false);
+    await evaluate("document.querySelector('.asset-development > summary').focus()");
+    await keyPress('Enter');
+    assert.equal(await evaluate("document.querySelector('.asset-development').open"), false);
+    assert.equal(
+      requests.slice(beforeDevelopment).filter((r) => new URL(r.url).pathname.startsWith('/api/'))
+        .length,
+      0,
+    );
     if (asset === 'aave') {
       assert.equal(
         await evaluate(
@@ -638,7 +669,7 @@ try {
     );
     assert.equal(
       await evaluate(
-        "[...document.querySelectorAll('.event-table tbody tr')].every(row => row.querySelector('.event-status').innerText && row.querySelector('.event-date small').innerText && row.querySelector('.event-source time').dateTime === '2026-10-04')",
+        "[...document.querySelectorAll('.event-table tbody tr')].every(row => row.querySelector('.event-status').innerText && row.querySelector('.event-date small').innerText && /^\\d{4}-\\d{2}-\\d{2}$/.test(row.querySelector('.event-source time').dateTime))",
       ),
       true,
     );
@@ -726,7 +757,10 @@ try {
     );
   }
   checks.push(
-    '53 core cards across six assets, public external links, default collapsed explanations, Enter expands/collapses, old queries show guides',
+    '55 core cards across six assets, public external links, default collapsed explanations, Enter expands/collapses, old queries show guides',
+  );
+  checks.push(
+    'six supply allocation descriptions and collapsed development lists: scoped official links, keyboard access and no development API requests',
   );
   checks.push(
     'six collapsed event tables with eleven records: dated official sources, keyboard expansion, uncertain dates stay pending, announcement dates stay distinct, no API requests',

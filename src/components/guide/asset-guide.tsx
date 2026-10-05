@@ -3,6 +3,7 @@ import type { AssetConfig } from '../../config/assets';
 import { metricGuides } from '../../config/metric-guide';
 import { AssetIdentity } from '../ui';
 import { AssetInformation } from './asset-info';
+import { SourceLinks } from './source-links';
 
 export function AssetGuide({ asset }: { asset: AssetConfig }) {
   const metrics = metricGuides[asset.slug];
@@ -64,17 +65,7 @@ export function AssetGuide({ asset }: { asset: AssetConfig }) {
                         </div>
                         <p className="guide-purpose">{metric.purpose}</p>
                       </div>
-                      <ul className="guide-links">
-                        {metric.links.map((source) => (
-                          <li key={source.url}>
-                            <a href={source.url} target="_blank" rel="noopener noreferrer">
-                              {source.label} <span aria-hidden="true">↗</span>
-                              <span className="sr-only">（在新标签页打开）</span>
-                            </a>
-                            <p>{source.note}</p>
-                          </li>
-                        ))}
-                      </ul>
+                      <SourceLinks links={metric.links} />
                       <details className="guide-explanation">
                         <summary>指标详解</summary>
                         <dl>

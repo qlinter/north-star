@@ -6,6 +6,7 @@ import type { AssetInfo } from '../../config/asset-info';
 import { feedAssets, sourceById } from '../../config/market-catalog';
 import { SupplySnapshot, supplyMetrics, supplyNumber } from '../../shared/asset-supply';
 import { dateLabel } from '../market/format';
+import { ExternalLink } from '../external-link';
 
 export function AssetSupply({
   asset,
@@ -79,7 +80,7 @@ export function AssetSupply({
       }}
     >
       <summary>
-        供给信息 <span>流通量、总量与发行机制</span>
+        供给信息 <span>流通量、总量与分配规则</span>
       </summary>
       <div className="asset-supply-content">
         <div className="supply-toolbar">
@@ -137,18 +138,24 @@ export function AssetSupply({
         {data && (
           <p className="supply-source">
             行情来源：
-            <a href={sourceUrl} target="_blank" rel="noopener noreferrer">
-              {source!.name} ↗<span className="sr-only">（在新标签页打开）</span>
-            </a>{' '}
-            · 同一来源口径 · 读取于 {dateLabel(data.as_of)}
+            <ExternalLink href={sourceUrl}>{source!.name}</ExternalLink> · 同一来源口径 · 读取于{' '}
+            {dateLabel(data.as_of)}
           </p>
         )}
         <p className="supply-mechanism">{supply.mechanism}</p>
+        <dl className="supply-allocation">
+          {supply.allocation.map((item) => (
+            <div key={item.label}>
+              <dt>{item.label}</dt>
+              <dd>{item.value}</dd>
+            </div>
+          ))}
+        </dl>
         <div className="asset-info-links">
           {supply.sources.map((source) => (
-            <a key={source.url} href={source.url} target="_blank" rel="noopener noreferrer">
-              {source.label} ↗<span className="sr-only">（在新标签页打开）</span>
-            </a>
+            <ExternalLink key={source.url} href={source.url}>
+              {source.label}
+            </ExternalLink>
           ))}
         </div>
       </div>

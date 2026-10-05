@@ -1,7 +1,9 @@
 import Database from 'better-sqlite3';
-import { existsSync, mkdirSync, statSync, writeFileSync } from 'node:fs';
+import { existsSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { readStorageConfig } from '../src/server/config.ts';
+import { writeJsonAtomic } from './lib/json-file.mjs';
 
 const tables = [
   'feed_observations',
@@ -75,21 +77,22 @@ export function collectStorageReport(dataDirectory) {
   }
 }
 
-if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  const directory = path.resolve(process.env.NORTHSTAR_DATA_DIR?.trim() || '.local/northstar');
+async function main() {
   try {
-    const report = collectStorageReport(directory);
+    const report = collectStorageReport(readStorageConfig().dataDirectory);
     const json = JSON.stringify(report, null, 2) + '\n';
     if (process.argv.includes('--save')) {
       const output = path.resolve('.local/validation/storage-report.json');
-      mkdirSync(path.dirname(output), { recursive: true });
-      writeFileSync(output, json);
+      await writeJsonAtomic(output, report);
       console.log(`Storage report saved to ${output}`);
     } else console.log(json);
-  } catch (error) {
+  } catch {
     console.error(
-      `Storage report failed: ${error instanceof Error ? error.message : 'unknown error'}`,
+      '[Northstar] Storage report unavailable; check local configuration and database.',
     );
     process.exitCode = 1;
   }
 }
+
+if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url))
+  await main();

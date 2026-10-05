@@ -6,6 +6,7 @@ import { feedAssets } from '../src/config/market-catalog.ts';
 import { assetInfo } from '../src/config/asset-info.ts';
 import { assetEvents } from '../src/config/asset-events.ts';
 import { assetEcosystem } from '../src/config/asset-ecosystem.ts';
+import { assetDevelopment } from '../src/config/asset-development.ts';
 import { metricGuides } from '../src/config/metric-guide.ts';
 
 function publicUrl(value) {
@@ -25,7 +26,7 @@ test('display, provider identities and every content catalog cover the same uniq
   assert.deepEqual(feedAssets.map((asset) => asset.slug).sort(), slugs);
   for (const field of ['slug', 'cmc', 'gecko'])
     assert.equal(new Set(feedAssets.map((asset) => asset[field])).size, feedAssets.length);
-  for (const catalog of [assetInfo, assetEvents, assetEcosystem, metricGuides])
+  for (const catalog of [assetInfo, assetEvents, assetEcosystem, assetDevelopment, metricGuides])
     assert.deepEqual(Object.keys(catalog).sort(), slugs);
   for (const asset of assets) {
     assert.equal(asset.id, `asset:${asset.slug}`);
@@ -41,6 +42,12 @@ test('basic facts have attributed supply rules and public entry points', () => {
     assert.ok(info.summary && info.network && info.role && info.uses);
     assert.equal(info.links.length, 3);
     assert.ok(info.supply.sources.length);
+    assert.ok(info.supply.allocation.length >= 3 && info.supply.allocation.length <= 5);
+    assert.equal(
+      new Set(info.supply.allocation.map((item) => item.label)).size,
+      info.supply.allocation.length,
+    );
+    assert.ok(info.supply.allocation.every((item) => item.label && item.value));
     for (const link of [...info.links, ...info.supply.sources]) {
       assert.ok(link.label);
       publicUrl(link.url);
@@ -48,6 +55,29 @@ test('basic facts have attributed supply rules and public entry points', () => {
   }
   assert.match(assetInfo.bnb.supply.mechanism, /不是最大供给/);
   assert.match(assetInfo.hype.supply.label, /创世公告/);
+});
+
+test('development links preserve proposal, client and implementation scope', () => {
+  for (const development of Object.values(assetDevelopment)) {
+    assert.ok(development.summary);
+    assert.ok(development.links.length >= 2 && development.links.length <= 3);
+    assert.equal(new Set(development.links.map((link) => link.url)).size, development.links.length);
+    for (const link of development.links) {
+      assert.ok(link.label && link.note);
+      publicUrl(link.url);
+    }
+  }
+  assert.match(assetDevelopment.hype.links[1].note, /不代表完整协议源码/);
+  for (const key of ['reserve-liquidity', 'reserve-rates']) {
+    const metric = metricGuides.aave.find((item) => item.key === key);
+    assert.ok(metric);
+    const url = new URL(metric.links[0].url);
+    assert.equal(url.searchParams.get('marketName'), 'proto_mainnet_v3');
+    assert.equal(
+      url.searchParams.get('underlyingAsset'),
+      '0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48',
+    );
+  }
 });
 
 test('events preserve date semantics and ecosystem entries are unique official entry points', () => {

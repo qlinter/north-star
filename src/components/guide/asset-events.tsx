@@ -1,5 +1,6 @@
 import type { AssetConfig } from '../../config/assets';
 import { assetEvents, type AssetEvent } from '../../config/asset-events';
+import { ExternalLink } from '../external-link';
 
 const statusLabels: Record<AssetEvent['status'], string> = {
   confirmed: '已确认',
@@ -49,9 +50,7 @@ export function AssetEvents({ asset }: { asset: AssetConfig }) {
                   <p className="event-summary">{event.summary}</p>
                 </td>
                 <td className="event-source">
-                  <a href={event.source.url} target="_blank" rel="noopener noreferrer">
-                    {event.source.label} ↗<span className="sr-only">（在新标签页打开）</span>
-                  </a>
+                  <ExternalLink href={event.source.url}>{event.source.label}</ExternalLink>
                   <small>
                     核对 <time dateTime={event.reviewedAt}>{event.reviewedAt}</time>
                   </small>

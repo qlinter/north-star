@@ -1,6 +1,6 @@
 {
   "name": "northstar",
-  "version": "0.1.2",
+  "version": "0.1.3",
   "private": true,
   "type": "module",
   "engines": {
@@ -10,7 +10,7 @@
     "dev": "next dev --hostname 127.0.0.1 --port 3000",
     "build": "next build",
     "start": "next start --hostname 127.0.0.1 --port 3000",
-    "lint": "eslint src tests scripts/*.mjs --max-warnings 0",
+    "lint": "eslint src tests scripts --max-warnings 0",
     "typecheck": "next typegen && tsc --noEmit",
     "test": "node --conditions=react-server --test tests/*.test.mjs",
     "check": "node scripts/check.mjs",
@@ -18,16 +18,22 @@
     "test:ui": "node scripts/verify-live.mjs",
     "data:sync": "node --use-env-proxy --env-file-if-exists=.env.local --conditions=react-server scripts/data-worker.mjs --once",
     "data:worker": "node --use-env-proxy --env-file-if-exists=.env.local --conditions=react-server scripts/data-worker.mjs",
-    "storage:report": "node --env-file-if-exists=.env.local scripts/storage-report.mjs --save",
-    "format": "prettier --write src tests scripts/*.mjs *.mjs *.json",
-    "format:check": "prettier --check src tests scripts/*.mjs *.mjs *.json",
+    "storage:report": "node --env-file-if-exists=.env.local --conditions=react-server scripts/storage-report.mjs --save",
+    "storage:backup": "node --env-file-if-exists=.env.local --conditions=react-server scripts/storage-backup.mjs create",
+    "storage:verify": "node --env-file-if-exists=.env.local --conditions=react-server scripts/storage-backup.mjs verify",
+    "deps:report": "node scripts/dependency-report.mjs",
+    "runtime:report": "node --env-file-if-exists=.env.local --conditions=react-server scripts/runtime-observation.mjs report",
+    "runtime:sample": "node --env-file-if-exists=.env.local --conditions=react-server scripts/runtime-observation.mjs sample",
+    "format": "prettier --write src tests scripts *.mjs *.json",
+    "format:check": "prettier --check src tests scripts *.mjs *.json",
     "launch": "node scripts/launcher.mjs start",
     "stop": "node scripts/launcher.mjs stop",
     "status": "node scripts/launcher.mjs status",
     "docs:check": "node scripts/check-docs.mjs",
     "sources:check": "node scripts/guide-source-audit.mjs check",
     "sources:due": "node scripts/guide-source-audit.mjs due",
-    "sources:scan": "node --use-env-proxy scripts/guide-source-audit.mjs scan"
+    "sources:scan": "node --use-env-proxy scripts/guide-source-audit.mjs scan",
+    "sources:report": "node scripts/guide-source-audit.mjs report"
   },
   "dependencies": {
     "better-sqlite3": "13.0.3",

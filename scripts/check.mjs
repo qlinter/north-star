@@ -6,10 +6,7 @@ for (const [name, args] of [
   ['guide sources', ['scripts/guide-source-audit.mjs', 'check']],
   ['types', ['node_modules/next/dist/bin/next', 'typegen']],
   ['typecheck', ['node_modules/typescript/bin/tsc', '--noEmit']],
-  [
-    'lint',
-    ['node_modules/eslint/bin/eslint.js', 'src', 'tests', 'scripts/*.mjs', '--max-warnings', '0'],
-  ],
+  ['lint', ['node_modules/eslint/bin/eslint.js', 'src', 'tests', 'scripts', '--max-warnings', '0']],
   ['tests', ['--conditions=react-server', '--test', 'tests/*.test.mjs']],
 ]) {
   console.log(`Checking ${name}…`);

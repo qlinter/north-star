@@ -1,5 +1,6 @@
 import type { AssetConfig } from '../../config/assets';
 import { assetEcosystem } from '../../config/asset-ecosystem';
+import { ExternalLink } from '../external-link';
 
 export function AssetEcosystem({ asset }: { asset: AssetConfig }) {
   return (
@@ -15,9 +16,9 @@ export function AssetEcosystem({ asset }: { asset: AssetConfig }) {
               </div>
               <p>{entry.purpose}</p>
             </div>
-            <a href={entry.url} target="_blank" rel="noopener noreferrer">
-              官方入口 ↗<span className="sr-only">（{entry.name}，在新标签页打开）</span>
-            </a>
+            <ExternalLink href={entry.url} context={entry.name}>
+              官方入口
+            </ExternalLink>
           </li>
         ))}
       </ul>
