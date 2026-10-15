@@ -4,9 +4,15 @@ import { useEffect, useRef, useState } from 'react';
 import type { AssetConfig } from '../../config/assets';
 import type { AssetInfo } from '../../config/asset-info';
 import { feedAssets, sourceById } from '../../config/market-catalog';
-import { SupplySnapshot, supplyMetrics, supplyNumber } from '../../shared/asset-supply';
-import { dateLabel } from '../market/format';
+import {
+  SupplySnapshot,
+  selectAssetSupply,
+  supplyMetrics,
+  supplyNumber,
+} from '../../shared/asset-supply';
 import { ExternalLink } from '../external-link';
+import { updateMarketData } from '../market/market-request';
+import { dateLabel } from '../market/format';
 
 export function AssetSupply({
   asset,
@@ -18,6 +24,9 @@ export function AssetSupply({
   const [data, setData] = useState<SupplySnapshot | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const [pending, setPending] = useState(false);
+  const started = useRef(false);
+  const cached = useRef<SupplySnapshot | null>(null);
   const active = useRef<AbortController | null>(null);
   useEffect(
     () => () => {
@@ -39,32 +48,40 @@ export function AssetSupply({
           source.url,
         ).href
       : '';
+  const dataTime = data
+    ? supplyMetrics
+        .map((metric) => data[metric])
+        .filter((reading) => reading.value !== null)
+        .map((reading) => reading.source_published_at ?? reading.fetched_at)
+        .filter((at): at is string => at !== null)
+        .sort()[0]
+    : undefined;
 
   async function read() {
-    if (active.current) return;
+    if (started.current) return;
+    started.current = true;
     const controller = new AbortController();
     active.current = controller;
-    const timeout = setTimeout(() => controller.abort(), 10000);
     setBusy(true);
     setError('');
     try {
-      const response = await fetch(`/api/assets/${asset.slug}/supply`, {
-        cache: 'no-store',
-        signal: controller.signal,
+      const result = await updateMarketData(controller.signal, (latest) => {
+        if (active.current !== controller) return;
+        const snapshot = SupplySnapshot.parse(
+          selectAssetSupply(latest.values, asset.slug, latest.as_of),
+        );
+        cached.current = snapshot;
+        setData(snapshot);
       });
-      if (!response.ok) throw new Error('Supply unavailable');
-      const snapshot = SupplySnapshot.parse(await response.json());
-      if (snapshot.asset !== asset.slug) throw new Error('Asset mismatch');
-      setData(snapshot);
+      if (active.current === controller) setPending(result.pending);
     } catch {
       if (active.current === controller)
         setError(
-          data
-            ? '读取失败，保留上次读取的缓存。'
-            : '本地供给缓存暂不可读，可在设置页检查数据状态。',
+          cached.current
+            ? '自动更新失败，保留已取得的数据。'
+            : '供给数据暂不可用，可在设置页检查数据状态。',
         );
     } finally {
-      clearTimeout(timeout);
       if (active.current === controller) {
         active.current = null;
         setBusy(false);
@@ -83,47 +100,19 @@ export function AssetSupply({
         供给信息 <span>流通量、总量与分配规则</span>
       </summary>
       <div className="asset-supply-content">
-        <div className="supply-toolbar">
-          <p>流通量与总量来自本地行情缓存；读取不会请求外站。</p>
-          <button className="text-button" type="button" disabled={busy} onClick={() => void read()}>
-            {busy ? '读取中…' : '读取最新缓存'}
-          </button>
-        </div>
-        <p className="supply-message" role="status">
-          {error ||
-            (data?.delayed
-              ? '最近采集不完整或来源异常，已有数值仍保留。'
-              : busy
-                ? '正在读取本地缓存…'
-                : '')}
-        </p>
-        <dl className="supply-grid">
+        <dl className="supply-grid" aria-busy={busy}>
           {supplyMetrics.map((metric) => {
             const reading = data?.[metric];
             return (
               <div key={metric}>
                 <dt>{metric === 'circulating' ? '流通量' : '总供给'}</dt>
                 <dd className="supply-number">
-                  {data ? supplyNumber(reading!.value) : '尚未读取'}
+                  {data ? supplyNumber(reading!.value) : '等待更新'}
                   {reading?.value != null && <small> {asset.symbol}</small>}
                 </dd>
-                {data && (
+                {data && (reading?.value == null || reading.stale) && (
                   <dd className="supply-time">
-                    {reading?.value != null ? (
-                      <>
-                        <span title={reading.source_published_at ?? undefined}>
-                          {reading.stale ? '已过期 · ' : ''}来源时间{' '}
-                          {reading.source_published_at
-                            ? dateLabel(reading.source_published_at)
-                            : '未提供'}
-                        </span>
-                        <span title={reading.fetched_at ?? undefined}>
-                          取得于 {dateLabel(reading.fetched_at)}
-                        </span>
-                      </>
-                    ) : (
-                      '所选来源暂无该字段'
-                    )}
+                    {reading?.value == null ? '所选来源暂无该字段' : '已过期'}
                   </dd>
                 )}
               </div>
@@ -132,14 +121,23 @@ export function AssetSupply({
           <div>
             <dt>{supply.label}</dt>
             <dd className="supply-number">{supply.value}</dd>
-            <dd className="supply-time">项目规则 / 公告，非实时行情字段</dd>
           </div>
         </dl>
+        <p className="supply-message" role="status">
+          {error ||
+            (busy
+              ? '自动更新中…'
+              : pending
+                ? '自动更新尚未完成，当前为已有数据。'
+                : data?.delayed
+                  ? '来源更新受限或不完整，当前为已有数据。'
+                  : '')}
+        </p>
         {data && (
           <p className="supply-source">
             行情来源：
-            <ExternalLink href={sourceUrl}>{source!.name}</ExternalLink> · 同一来源口径 · 读取于{' '}
-            {dateLabel(data.as_of)}
+            <ExternalLink href={sourceUrl}>{source!.name}</ExternalLink>
+            {dataTime && <span title={dataTime}> · 数据时间 {dateLabel(dataTime)}</span>}
           </p>
         )}
         <p className="supply-mechanism">{supply.mechanism}</p>

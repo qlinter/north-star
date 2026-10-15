@@ -5,6 +5,7 @@ import { AssetIdentity } from './ui';
 import { useAssetOrder } from './asset-order/use-order';
 import { useAssetDrag } from './asset-order/use-drag';
 import { AssetOrderFeedback } from './asset-order/feedback';
+import { Icon } from './icon';
 
 export function AssetList() {
   const { order, move, saved, message, orderedAssets } = useAssetOrder();
@@ -25,6 +26,9 @@ export function AssetList() {
               <span className="category">{asset.category}</span>
             </div>
             <h2>{asset.question}</h2>
+            <span className="asset-card-action">
+              查看研究指引 <Icon name="arrow" size={16} />
+            </span>
           </Link>
         ))}
       </div>

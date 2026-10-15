@@ -1,6 +1,6 @@
 import type { AssetSlug } from './market-catalog.ts';
 
-export type GuideLink = { label: string; url: string; note: string };
+export type GuideLink = { label: string; url: string; note: string; steps?: readonly string[] };
 export type GuideMetric = {
   key: string;
   group: 1 | 2 | 3;
@@ -15,12 +15,22 @@ export type GuideMetric = {
 // Anonymous access review, not the data timestamp or an uptime guarantee.
 // Each URL is recorded in docs/validation/public-guide-links.json.
 export const guideReviewedAt = '2026-09-24';
-const link = (label: string, url: string, note: string): GuideLink => ({ label, url, note });
+const link = (label: string, url: string, note: string, steps?: readonly string[]): GuideLink => ({
+  label,
+  url,
+  note,
+  steps,
+});
 const chainPage = (chain: string, slug: string) =>
   link(
     `DefiLlama · ${chain} TVL 与排名`,
     `https://defillama.com/chain/${slug}`,
     '查看链级 TVL 与协议排名；先核对日期、统计选项和协议覆盖范围。',
+    [
+      `确认页首为 ${chain}，在主图保留 TVL；通过 Add Metrics 关闭费用、成交额和地址等其他选线。`,
+      '选择 USD，记录 Staking、Pool2、Borrowed 等统计选项的状态；比较多个日期时保持一致。',
+      '在图表拖选同一区间并悬停读日期与 TVL；下方 Protocol rankings 按 TVL 看头部协议及 7d / 1m 变化，不累加父协议与子版本。',
+    ],
   );
 const stable = (chain: string, slug: string, group: 1 | 3 = 1): GuideMetric => ({
   key: 'stables',
@@ -38,6 +48,11 @@ const stable = (chain: string, slug: string, group: 1 | 3 = 1): GuideMetric => (
       `DefiLlama · ${chain} 稳定币`,
       `https://defillama.com/stablecoins/${slug}`,
       '直接查看链级总量、变化与币种构成；不是资金净流入表。',
+      [
+        `确认网络为 ${chain}，顶部先看总市值及 7d / 30d 变化，金额单位为 USD。`,
+        '主图观察 Total Market Cap；在币种列表核对各稳定币市值和占比，研究美元资金时只比较美元锚定币。',
+        '悬停同一日期读取历史值；切换到单币图时保持时间区间一致，存量变化不要标为净流入。',
+      ],
     ),
   ],
 });
@@ -75,6 +90,11 @@ const dex = (chain: string, slug: string, group: 2 | 3 = 2): GuideMetric => ({
       slug === 'hyperliquid-l1'
         ? '公开链级成交与排名，不代表全部 HyperCore 现货。'
         : '公开链级成交总量与协议排名，核对时间窗口和覆盖协议。',
+      [
+        `确认 ${chain} 的 DEX 页面，使用现货成交额，不能切到 Perps 后沿用本卡口径。`,
+        '在成交额图选择 D（日）或 W（周）等相同粒度；分别比较完整柱形区间，24h 顶部值为滚动窗口。',
+        '下方协议排名查看相同 24h / 7d / 30d 窗口的成交额；父子协议不重复求和，再观察头部份额是否持续上升。',
+      ],
     ),
   ],
 });
@@ -93,7 +113,12 @@ const activity = (chain: string, slug: string): GuideMetric => ({
     link(
       `DefiLlama · ${chain} 活跃与交易`,
       `https://defillama.com/chain/${slug}`,
-      '在 Key Metrics 查看 Active Addresses / Transactions；核对 24h 窗口及更新时间。',
+      '查看 Active Addresses / Transactions，默认 TVL 图不代表地址或交易走势。',
+      [
+        `确认页首为 ${chain}，先在 Key Metrics 找 Active Addresses (24h) 与 Transactions (24h)，分别记录计数。`,
+        '如需趋势，在主图 Add Metrics 中选择 Active Addresses 或 Transactions；先关闭 TVL，分别查看两项，避免共用纵轴掩盖变化。',
+        '核对图例是否出现目标字段，再悬停读日期与值；若选单未提供该字段，仅采用顶部 24h 值，不将默认 TVL 图当作活跃趋势。',
+      ],
     ),
   ],
 });
@@ -118,6 +143,11 @@ const chainFees = (chain: string, slug: string): GuideMetric => ({
       `DefiLlama · ${chain} 链费用`,
       `https://defillama.com/chain/${slug}?chainFees=true&events=false&tvl=false`,
       '链费用入口；顶部核对 Chain Fees / Chain Revenue 的 USD 数值，应用协议费用排名不代替链手续费。',
+      [
+        `确认 ${chain}，顶部 Key Metrics 分别读取 Chain Fees (24h) 与 Chain Revenue (24h)。`,
+        '链接携带 Chain Fees 入口参数；仍需检查图例。在 Add Metrics 保留 Chain Fees，并选择 Chain Revenue（若提供），关闭 TVL 和 App Fees。',
+        '费用与收入使用同一 USD 单位、时间范围和日 / 周粒度；若没有链收入选线，就用顶部同一窗口字段比较，不用下方应用排名替代。',
+      ],
     ),
   ],
 });
@@ -130,7 +160,11 @@ const etf = (symbol: string, url: string): GuideMetric => ({
   reading: '确认基金报齐后比较最近完整 5 / 20 个交易日及基金贡献，不只看某一天的大额流入。',
   caution: '休市不是缺数据，空白不是零；AUM 随币价变化，不能代替净流量。ETF 不代表全部机构需求。',
   links: [
-    link(`Farside · ${symbol} ETF`, url, '无需账户查看日流量表；核对单位、完整交易日与未披露项。'),
+    link(`Farside · ${symbol} ETF`, url, '无需账户查看日流量表；核对单位、完整交易日与未披露项。', [
+      '从 Date 列定位最近已报齐的交易日，查看同一行 Total，再读各基金列判断贡献。',
+      '表的单位为 US$m；括号数是负值，空白或未披露符号不当作零，底部累计 Total 不当作当日流量。',
+      '比较完整 5 / 20 个交易日；这是数据表而非选线图，不将周末和节假日补成零流量。',
+    ]),
   ],
 });
 const supply = (symbol: string, slug: string): GuideMetric => ({
@@ -149,39 +183,26 @@ const supply = (symbol: string, slug: string): GuideMetric => ({
       `CoinGecko · ${symbol} 供给概览`,
       `https://www.coingecko.com/en/coins/${slug}`,
       '公开概览中查看流通、总量与 FDV；不需要购买 API 或订阅。',
+      [
+        `确认代币为 ${symbol}，进入 Stats / 统计区，分别读 Circulating Supply 与 Total Supply。`,
+        'Market Cap 与 FDV 是美元估值，Supply 是代币数量；最大量缺失时保留缺失，不推断无上限。',
+        '默认 Price 图不是供给图；只有页面实际提供 Supply 历史选项时才切换，并核对单位，不用价格走势代替发行或解锁。',
+      ],
     ),
   ],
 });
-const ultrasound = link(
-  'ultrasound.money · 供给与销毁',
-  'https://ultrasound.money/',
-  '等待动态面板加载，选择相同区间与 ETH 单位，查看发行、销毁和净变化。',
-);
-const perps = link(
-  'DefiLlama · Hyperliquid Perps',
-  'https://defillama.com/protocol/hyperliquid-perps',
-  '公开查看 Perp Volume、Open Interest、Liquidations、Fees / Revenue；核对各项 Methodology。',
-);
-const burn = link(
-  'BNB Burn · 销毁看板',
-  'https://bnbburn.info/',
-  '等待面板加载；季度已执行值、下一季度估计与实时销毁分别显示。',
-);
-const mining = link(
-  'mempool · 挖矿看板',
-  'https://mempool.space/mining',
-  '公开动态看板；分别查看奖励统计、矿池分布、算力与难度。',
-);
-const valuation = link(
-  'Look Into Bitcoin · 成本与估值',
+const sourceView =
+  (site: string, url: string) => (label: string, note: string, steps: readonly string[]) =>
+    link(`${site} · ${label}`, url, note, steps);
+const ultrasound = sourceView('ultrasound.money', 'https://ultrasound.money/');
+const perps = sourceView('DefiLlama', 'https://defillama.com/protocol/hyperliquid-perps');
+const burn = sourceView('BNB Burn', 'https://bnbburn.info/');
+const mining = sourceView('mempool', 'https://mempool.space/mining');
+const valuation = sourceView(
+  'Look Into Bitcoin',
   'https://www.lookintobitcoin.com/charts/mvrv-zscore/',
-  '基础图公开；通过图例查看 Realized Cap / MVRV / Z-Score，勿将比率与 Z 分数混用。',
 );
-const aaveProtocol = link(
-  'DefiLlama · Aave 协议总览',
-  'https://defillama.com/protocol/aave',
-  'Aave (Combined) 汇总来源覆盖的版本与网络；查看字段、时间窗口及 Methodology，不与单版本重复相加。',
-);
+const aaveProtocol = sourceView('DefiLlama', 'https://defillama.com/protocol/aave');
 
 export const metricGuides: Record<AssetSlug, GuideMetric[]> = {
   aave: [
@@ -193,7 +214,17 @@ export const metricGuides: Record<AssetSlug, GuideMetric[]> = {
       definition: '协议合约持有资产的美元估值 TVL，按网络拆分；采用来源 Combined 覆盖范围。',
       reading: '保持版本与统计选项一致，结合币价及借款规模观察变化。',
       caution: '不是 AAVE 代币质押量、全部存款或净流入；不叠加 Combined 与其子版本。',
-      links: [aaveProtocol],
+      links: [
+        aaveProtocol(
+          'Aave TVL 与网络分布',
+          '默认主图看 TVL；确认 Aave (Combined)，不叠加子版本。',
+          [
+            '确认协议为 Aave (Combined)，在 Add Metrics 保留 TVL 并关闭 Fees 等其他曲线；单位选择 USD。',
+            '如页面提供网络筛选，先选全部网络，再逐个网络比较；记录 Borrowed 等统计开关，不把 TVL 当全部存款。',
+            '在同一区间悬停读 TVL 与日期，并核对网络分布；V2 / V3 / V4 子版本不能再与 Combined 汇总相加。',
+          ],
+        ),
+      ],
     },
     {
       key: 'reserve-liquidity',
@@ -203,7 +234,7 @@ export const metricGuides: Record<AssetSlug, GuideMetric[]> = {
       definition:
         'Aave V3 Ethereum Core 资产池的 Utilization rate 与 Available liquidity；比例和资产数量 / USD 估值分别阅读。',
       reading:
-        '以 USDC 池为入口，先核对网络、版本和资产。结合总存入与总借款观察利用率，并核对可用流动性及供给 / 借款上限。',
+        '以 USDC 池为入口，先看可用资金和借款规模如何共同影响利用率，再区分资金不足与治理设置的供给 / 借款上限。',
       caution:
         '单池利用率不代表整个协议；达到借款上限与流动性不足不同。可用流动性不保证个人一定可提取或借入，仍受资产状态与抵押限制影响。',
       links: [
@@ -211,6 +242,11 @@ export const metricGuides: Record<AssetSlug, GuideMetric[]> = {
           'Aave · Ethereum V3 USDC 池',
           'https://app.aave.com/reserve-overview/?underlyingAsset=0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48&marketName=proto_mainnet_v3',
           '顶部查看 Available liquidity / Utilization rate；当前入口限定 Ethereum V3 Core 的 USDC 池，无需连接钱包查看公共字段。',
+          [
+            '确认市场为 Ethereum V3 Core、资产为 USDC；顶部读取 Available liquidity 与 Utilization rate。',
+            '在 Supply Info / Borrow info 分别核对总存入、总借款及供给 / 借款上限；Reserve size 图不是利用率曲线。',
+            '若没有利用率历史选线，只采用当前百分比和流动性，不以 APY / APR 图代替需求走势；换资产或网络后重新核对口径。',
+          ],
         ),
         link(
           'Aave · 市场数据说明',
@@ -235,6 +271,11 @@ export const metricGuides: Record<AssetSlug, GuideMetric[]> = {
           'Aave · USDC 池利率与模型',
           'https://app.aave.com/reserve-overview/?underlyingAsset=0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48&marketName=proto_mainnet_v3',
           'Supply Info / Borrow info 查看 APY，历史图标注 APR，页面底部查看 Interest rate model。',
+          [
+            '先确认 Ethereum V3 Core 的 USDC 池，在 Supply Info 和 Borrow info 分别读 Supply APY、Variable Borrow APY。',
+            '打开各自利率历史图，选择相同时间范围；图例若标 APR 就按 APR 读，不能与顶部 APY 直接相减。',
+            '向下找到 Interest rate model，比较借款利率曲线上的当前与目标利用率；横轴是利用率而非日期，这张模型图不是历史收益。',
+          ],
         ),
         link(
           'Aave · 存入利率机制',
@@ -251,7 +292,13 @@ export const metricGuides: Record<AssetSlug, GuideMetric[]> = {
       definition: 'Active Loans 为来源覆盖市场的当前借款美元余额。',
       reading: '与同范围 TVL、费用趋势一起看，区分借款需求和资产价格影响。',
       caution: '余额不是新增放款或独立借款人数；Active Loans / TVL 不能直接当作单个资金池利用率。',
-      links: [aaveProtocol],
+      links: [
+        aaveProtocol('Aave 未偿借款', '在 Key Metrics 查看 Active Loans；TVL 不能代替借款余额。', [
+          '确认 Aave (Combined)，在 Key Metrics 读取 Active Loans 的 USD 时点余额。',
+          '若 Add Metrics 提供 Borrowed / Active Loans，选择该项并关闭 TVL、Fees；确认图例与借款余额口径一致。',
+          '若没有借款历史选线，本入口只支持当前余额；保持全部网络或同一网络范围，不用默认 TVL 图推断借款趋势。',
+        ]),
+      ],
     },
     {
       key: 'liquidations',
@@ -261,7 +308,17 @@ export const metricGuides: Record<AssetSlug, GuideMetric[]> = {
       definition: 'Collateral Liquidated 是清算中被收取抵押品的美元价值，按 24h / 7d / 30d 阅读。',
       reading: '结合同期价格与借款余额，观察清算放量后借贷规模能否稳定。',
       caution: '不等于永续爆仓、净损失或协议坏账；零与缺失分开，不累加重叠窗口。',
-      links: [aaveProtocol],
+      links: [
+        aaveProtocol(
+          'Aave 抵押品清算',
+          '查看 Collateral Liquidated 的 24h / 7d / 30d 窗口，与永续清算分开。',
+          [
+            '在 Key Metrics 找 Collateral Liquidated，先读取完整的 24h / 7d / 30d 金额与标签。',
+            '若 Add Metrics 提供 Collateral Liquidated，保留此项、关闭 TVL 与费用线，使用日或周粒度；没有选线时只读窗口汇总。',
+            '悬停确认日期、USD 单位与抵押品口径；不能将相邻滚动 24h 值重复相加，也不把抵押品金额当作坏账。',
+          ],
+        ),
+      ],
     },
     {
       key: 'fees-revenue',
@@ -271,7 +328,17 @@ export const metricGuides: Record<AssetSlug, GuideMetric[]> = {
       definition: 'Fees 与 Revenue 分别对应用户付费及协议所得；借款利息等分项随版本方法不同。',
       reading: '比较相同 7 / 30 日窗口，核对 Methodology 和网络贡献。',
       caution: '两者不相加；协议收入不等于持币人分红、净利润或已执行回购。',
-      links: [aaveProtocol],
+      links: [
+        aaveProtocol(
+          'Aave 费用与协议收入',
+          '比较 Fees 和 Revenue；下方收入表可核对借款利息等分项。',
+          [
+            '进入 Fees and Revenue 区域，顶部读取相同 7d / 30d 的 Fees 与 Revenue。',
+            '在 Add Metrics 保留 Fees、Revenue（若提供），关闭 TVL 与借款线；使用相同 D / W 粒度和时间范围，不能把两线求和。',
+            '下方 Income statement 选择同一月 / 季区间，再看借款利息等分项；方法和网络覆盖须与汇总一致。',
+          ],
+        ),
+      ],
     },
     {
       key: 'treasury',
@@ -281,7 +348,13 @@ export const metricGuides: Record<AssetSlug, GuideMetric[]> = {
       definition: 'Treasury 按主要资产、稳定币、自有代币和其他资产展示美元估值。',
       reading: '区分自有 AAVE 与外部资产，留意价格变化对储备估值的影响。',
       caution: '财库不是可自由支配现金或持币人收益，不从余额推算日收入。',
-      links: [aaveProtocol],
+      links: [
+        aaveProtocol('Aave 财库构成', '在 Treasury 核对稳定币、主要资产、自有代币与其他资产。', [
+          '在 Key Metrics 找 Treasury，核对总美元估值；该值不是 TVL、收入或现金余额。',
+          '打开或下移到财库构成区域，分别查看 Stablecoins、Majors、Own Tokens、Others；不要把自有 AAVE 估值当外部储备。',
+          '默认 TVL 图不展示财库历史；未提供 Treasury 历史选线时只使用当前构成，不据此推算每日收入或支出。',
+        ]),
+      ],
     },
     {
       key: 'buyback',
@@ -350,7 +423,17 @@ export const metricGuides: Record<AssetSlug, GuideMetric[]> = {
         '在图例查看 Realized Cap，与 Market Cap 同源比较，观察上涨时成本基础是否扩大、下跌时是否明显重置。',
       caution:
         '自转账也会改变成本记录，增长不是等额现金流入或所有持有者真实购入成本；与 MVRV 共享信息，不能当作两组独立证据。',
-      links: [valuation],
+      links: [
+        valuation(
+          'BTC 已实现市值',
+          '保留 Realized Cap / Realised Value，与 Market Cap 对照；不看比率线。',
+          [
+            '找到图表图例，保留 Realized Cap / Realised Value；可同时启用 Market Cap / Market Value 比较，关闭 MVRV 与 MVRV Z-Score。',
+            '确认纵轴和悬停提示为 USD 金额，再拖选同一区间观察两条市值曲线；Realized Price 是单枚成本，不能代替 Realized Cap。',
+            '若图例只显示 Z-Score，先展开图例或恢复图表；目标金额线仍不可用时，不把当前默认曲线当作已实现市值。',
+          ],
+        ),
+      ],
     },
     {
       key: 'mvrv',
@@ -363,7 +446,17 @@ export const metricGuides: Record<AssetSlug, GuideMetric[]> = {
         '点击图例启用 MVRV 并关闭 Z-Score 可看比率；或单独观察 Z-Score 的周期位置，始终保持同一口径。',
       caution:
         '没有跨周期永久有效的买卖阈值，历史极值不保证重现；数据更新有延迟，不能把比率与 Z 分数的阈值互用。',
-      links: [valuation],
+      links: [
+        valuation(
+          'BTC MVRV 与 Z-Score',
+          '默认图为 Z-Score；查看比率需在图例启用 MVRV 并关闭 MVRV Z-Score。',
+          [
+            '在图例点击 MVRV，使其处于启用状态，再点击 MVRV Z-Score 关闭该线；MVRV 是市值 / 已实现市值的倍数。',
+            '需要比较 Z-Score 时单独启用 MVRV Z-Score 并关闭 MVRV，记录所看口径；金额线可关闭，避免三种量纲混读。',
+            '鼠标拖选时间段并悬停读取日期与比率 / Z 分数，双击复位；MVRV 的 1 倍不等于 Z-Score 的 1。',
+          ],
+        ),
+      ],
     },
     {
       key: 'hodl',
@@ -392,7 +485,13 @@ export const metricGuides: Record<AssetSlug, GuideMetric[]> = {
       reading: '优先看多周趋势，结合已发生的难度调整和奖励变化，区分短期出块运气与持续算力变化。',
       caution:
         '算力是估计值；下一次难度调整尚未执行。硬件效率变化使算力不等于能耗、成本或市场价格。',
-      links: [mining],
+      links: [
+        mining('算力与难度图', '在 Hashrate & Difficulty 卡进入历史图，不使用矿池占比图。', [
+          '在 Mining 总览找到 Hashrate & Difficulty，点击该区的 View more 进入算力 / 难度历史图。',
+          '选择相同 1m / 3m / 1y 区间；图例分别保留 Hashrate 与 Difficulty，算力单位和难度数值分开阅读。',
+          '悬停读同一日期，再与 Difficulty Adjustment 区域对照；预估下次调整与已经发生的难度变化分别记录。',
+        ]),
+      ],
     },
     {
       key: 'pools',
@@ -404,7 +503,13 @@ export const metricGuides: Record<AssetSlug, GuideMetric[]> = {
       reading: '比较头部矿池份额及多周持续性，留意未识别部分和样本区间，结合总算力观察结构变化。',
       caution:
         '矿池并非矿机所有者或同一控制实体，矿工可切换矿池；短窗口有随机性，不将某次份额直接当成固定控制力。',
-      links: [mining],
+      links: [
+        mining('矿池出块分布', '在 Mining Pools 卡查看份额，并通过 View more 进入矿池统计。', [
+          '找到 Mining Pools / Pool Distribution 区域，点击该区 View more，进入矿池分布而非 Hashrate & Difficulty 图。',
+          '固定同一统计区间，按矿池查看已识别区块数及份额；饼图 / 排名统计的是出块归属，不是独立矿工数量。',
+          '比较头部矿池和 Unknown / 未识别份额；切换历史区间后重新核对样本量，不能将单日份额当作长期控制力。',
+        ]),
+      ],
     },
     {
       key: 'rewards',
@@ -417,7 +522,13 @@ export const metricGuides: Record<AssetSlug, GuideMetric[]> = {
         '对比原生 BTC 奖励、手续费与难度，识别减半后手续费是否补充补贴下降，避免只看美元估值。',
       caution:
         '144 个区块不精确等于一个自然日；奖励不是扣除电力和设备成本后的利润，也不是矿工实际卖出金额。',
-      links: [mining],
+      links: [
+        mining('矿工奖励与费用', '先看 Reward stats；手续费贡献与总奖励须分别查看。', [
+          '在 Mining 总览的 Reward stats 读取原生 BTC 奖励和手续费；金额单位为 BTC，不采用美元估值解释发行变化。',
+          '通过站内 Graphs / Mining 图表目录打开 Block Fees vs Subsidy，查看手续费与区块补贴；总奖励趋势另用 Block Rewards 图。',
+          '统一时间区间，图例保留费用 / 补贴相应项，悬停读数；平均每块奖励不等于每日总收入，确认平均值与合计口径。',
+        ]),
+      ],
     },
   ],
   eth: [
@@ -444,7 +555,15 @@ export const metricGuides: Record<AssetSlug, GuideMetric[]> = {
           'https://blobscan.com/',
           '公开动态面板与最近区块、交易；区分 blob gas 单价与总费用。',
         ),
-        ultrasound,
+        ultrasound(
+          'Blob 付费',
+          '点击页面内 blob gas 进入 Blob 专区，不用全网 ETH 销毁代替 Blob 付费。',
+          [
+            '点击页面内 blob gas，进入 Blob 相关区域；先核对 blob gas 使用与费率字段。',
+            '选择相同时间范围，确认原生 ETH / gas 单价与合计费用；不要以 USD 估值变化代替真实用量。',
+            '需要发行 / 销毁总量时再回到供给区；只有字段明确标注 Blob 时才用于本卡，不将全部执行 gas 销毁算作 Blob。',
+          ],
+        ),
       ],
     },
     {
@@ -457,7 +576,13 @@ export const metricGuides: Record<AssetSlug, GuideMetric[]> = {
       reading:
         '对照 7 日、30 日及更长区间，观察变化由发行还是付费需求推动，避免把短期拥堵外推为长期通缩。',
       caution: '净供给不等于流通量或卖压，质押退出另有过程；不要将总销毁已包含的 blob 再加一次。',
-      links: [ultrasound],
+      links: [
+        ultrasound('ETH 发行与销毁', '查看供给区的 issuance、burn 与 net change，先选 ETH 单位。', [
+          '停留在主页面供给区，在 time frame 选择 7d 或 30d，currency 选择 eth。',
+          '分别读 issuance、burn 与 supply change / net change，确认数值对应同一区间；不要启用 SIMULATE PoW 后当作实际结果。',
+          '比较发行和销毁贡献，再看净变化；需要 Blob 专项才进入 blob gas，单独的 Blob 图不能代替全部 ETH 供给变化。',
+        ]),
+      ],
     },
     {
       key: 'staking',
@@ -518,6 +643,11 @@ export const metricGuides: Record<AssetSlug, GuideMetric[]> = {
           'DefiLlama · BSC 应用费用与收入',
           'https://defillama.com/chain/bsc',
           '在 Key Metrics 查看 App Fees / App Revenue；与 Chain Fees / Chain Revenue 分开阅读。',
+          [
+            '确认 BSC，顶部 Key Metrics 读取 App Fees (24h) 与 App Revenue (24h)，不能选 Chain Fees 当本指标。',
+            '若 Add Metrics 提供应用费用 / 收入选线，分别启用 App Fees、App Revenue 并关闭 TVL 和 Chain Fees；若无该项，只读顶部汇总。',
+            '下方 Protocol rankings 切 Fees / Revenue，保持同一 1d / 7d / 1m 窗口查看头部应用；应用合计不与链费用直接相加。',
+          ],
         ),
       ],
     },
@@ -526,11 +656,22 @@ export const metricGuides: Record<AssetSlug, GuideMetric[]> = {
       group: 3,
       title: '季度 Auto-Burn',
       purpose: '跟踪规则化供给缩减的实际执行。',
-      definition: 'BNB Burn 显示最近季度已执行 Auto-Burn 和下一季度估计数量，二者必须分开。',
+      definition:
+        'BNB Burn 展示季度 Auto-Burn 数量、执行状态和下一季度估计；等待执行与已执行必须分开。',
       reading:
         '核对季度、实际 BNB 数量与记录，再比较多季度变化。原生数量比按当前币价换算的美元金额更能说明供给变化。',
       caution: '估计不是已执行销毁，Auto-Burn 不等于当季收入回购；与 BEP-95 实时销毁不可重复记账。',
-      links: [burn],
+      links: [
+        burn(
+          '季度 Auto-Burn',
+          '选择 Quarterly Auto-Burn / Auto-Burn Schedule；下一季度估计不是已销毁数量。',
+          [
+            '在页面定位 Quarterly Auto-Burn，先核对季度和执行状态；Waiting for burn execution 仍是等待执行，不能计作已销毁。',
+            '下方选择 Auto-Burn Schedule，而不是 Real-Time Burn History；按季度核对 BNB 数量、日期与执行状态。',
+            '原生 BNB 与美元估值分别阅读；等待执行或估计值不能计入已销毁总量，面板未加载不能将占位零当实际零。',
+          ],
+        ),
+      ],
     },
     {
       key: 'staking',
@@ -565,7 +706,17 @@ export const metricGuides: Record<AssetSlug, GuideMetric[]> = {
         '实时销毁累计、近期变化与区块记录，来自 gas 费中的销毁部分，独立于季度 Auto-Burn。',
       reading: '对比固定区间 BNB 销毁、链费用与交易活跃，勿将累计数规模误读成近期需求。',
       caution: '销毁不等于全额手续费，不能单独解释价格；区间、区块高度和季度销毁分别核对。',
-      links: [burn],
+      links: [
+        burn(
+          'BEP-95 实时销毁',
+          '选择 Real-Time Burn / Real-Time Burn History，按 7 日与累计 BNB 数量阅读。',
+          [
+            '在页面顶部定位 Real-Time Burn，分别核对 Burned in the last 7 days 与 Total Burned 的 BNB 数量。',
+            '下方切到 Real-Time Burn History，不选择 Auto-Burn Schedule；历史记录核对区块 / 日期及金额。',
+            '累计规模与近期销毁速度分别比较，不把季度 Auto-Burn 加入 BEP-95 历史；动态字段未加载时保留缺失判断。',
+          ],
+        ),
+      ],
     },
   ],
   sol: [
@@ -580,11 +731,11 @@ export const metricGuides: Record<AssetSlug, GuideMetric[]> = {
       group: 3,
       title: '验证者与质押分布',
       purpose: '跟踪网络运行质量和经济安全集中度。',
-      definition: 'Validators.app 主网列表的活跃质押及占比、佣金、客户端版本、跳槽率等验证者指标。',
+      definition: 'Validators.app 主网列表的活跃质押及占比、佣金、客户端版本、跳块率等验证者指标。',
       reading:
         '观察头部质押集中度、版本分布与持续异常；比较同一时间范围的运行表现，不只依据某次评分。',
       caution:
-        '节点不等于独立控制主体，低跳槽率不保证未来可靠；数据中心和运营者关联需要进一步核对。',
+        '节点不等于独立控制主体，低跳块率不保证未来可靠；数据中心和运营者关联需要进一步核对。',
       links: [
         link(
           'Validators.app · 主网验证者',
@@ -621,7 +772,13 @@ export const metricGuides: Record<AssetSlug, GuideMetric[]> = {
         'Hyperliquid Perps 已覆盖市场的永续名义成交额，USD；核对区间及 HIP-3 等市场的纳入范围。',
       reading: '结合未平仓量、清算与费用，区分持续需求、快速换手与剧烈行情造成的放量。',
       caution: '成交不是收入或净流入，同一资金可反复换手；市场覆盖调整可能造成跳升，不与现货混合。',
-      links: [perps],
+      links: [
+        perps('HYPE 永续成交额', '切到 Perp Volume；查看日 / 周成交柱形与相同窗口合计。', [
+          '确认 Hyperliquid Perps，在页首切到 Perp Volume 区域，顶部读取 24h / 7d / 30d 的永续成交额。',
+          '通过 Add Metrics 保留 Perp Volume，关闭 Open Interest、Liquidation Volume、Fees 和 Events；使用 D（日）或 W（周）粒度。',
+          '在完整柱形区间悬停查看 USD 名义成交额；OI 是余额线，不是成交额，滚动 24h 合计不重复相加。',
+        ]),
+      ],
     },
     {
       key: 'open-interest',
@@ -632,7 +789,13 @@ export const metricGuides: Record<AssetSlug, GuideMetric[]> = {
       reading: '结合价格、成交与清算看仓位积累或去杠杆；OI 增长但成交停滞时留意风险集中。',
       caution:
         '合约同时有多空双方，OI 上升不直接代表看多；美元数值随标的价格变化，也不是实际保证金。',
-      links: [perps],
+      links: [
+        perps('HYPE 未平仓量', '在 Key Metrics 查看 Open Interest；与成交额默认图分开。', [
+          '确认 Hyperliquid Perps，顶部 Key Metrics 读取 Open Interest 的 USD 时点规模。',
+          '在 Add Metrics 找 Open Interest，启用后关闭 Perp Volume、Liquidation Volume 和费用线；核对图例后再读历史点。',
+          '若选单未提供 OI 历史，使用顶部当前值，不把默认 Perp Volume 图当 OI；余额不能按日 / 周相加成流量。',
+        ]),
+      ],
     },
     {
       key: 'liquidations',
@@ -643,7 +806,13 @@ export const metricGuides: Record<AssetSlug, GuideMetric[]> = {
         'Liquidations / Liquidation Volume 是已覆盖区间内的清算名义额，USD，与普通成交及 OI 分开。',
       reading: '把清算放量与同期成交、OI 下滑结合看；冲击后观察仓位和费用能否恢复。',
       caution: '清算名义额不等于净损失或协议坏账，覆盖和方向拆分以页面为准；未披露的字段不视为零。',
-      links: [perps],
+      links: [
+        perps('HYPE 清算成交额', '读取 Liquidation Volume，不能用普通 Perp Volume 代替清算。', [
+          '在 Key Metrics 读取 Liquidation Volume 的 24h / 7d / 30d USD 名义额，确认是永续清算。',
+          '若 Add Metrics 提供 Liquidation Volume，保留该项并关闭 Perp Volume、OI 与费用；用 D / W 粒度观察相同区间。',
+          '如果没有清算选线，只采用顶部已披露的窗口汇总；不将默认成交柱形、清算名义额或未披露多空方向当作净损失。',
+        ]),
+      ],
     },
     {
       key: 'fees-revenue',
@@ -654,7 +823,17 @@ export const metricGuides: Record<AssetSlug, GuideMetric[]> = {
       reading: '对照成交与费率结构，看相同 7 / 30 日区间，区分用户增长与收费或市场范围变化。',
       caution:
         '归属持币人的模型收入不能代替 AF 已执行成交；不将不同分配口径相加，也不假设某个分配比例永远不变。',
-      links: [perps],
+      links: [
+        perps(
+          'HYPE 费用与协议收入',
+          '切到 Fees and Revenue；分别看 Fees、Revenue 与 Holders Revenue。',
+          [
+            '切到页首 Fees and Revenue 区域，顶部读取相同 7d / 30d 的费用与收入。',
+            '在 Add Metrics 选择 Fees、Revenue，若需持币人口径再单独启用 Holders Revenue；关闭 Perp Volume、OI 与清算线。',
+            '统一 D / W 粒度及时间区间，并读 Methodology 的分配范围；收入模型不能替代 AF 已执行的 HYPE 买入记录。',
+          ],
+        ),
+      ],
     },
     {
       key: 'af',

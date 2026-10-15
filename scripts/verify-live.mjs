@@ -3,6 +3,7 @@ import { spawn } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { mkdir, mkdtemp, readFile, writeFile, rm, readdir } from 'node:fs/promises';
 import path from 'node:path';
+import { createHash } from 'node:crypto';
 import { setTimeout as delay } from 'node:timers/promises';
 import Database from 'better-sqlite3';
 import { assets } from '../src/config/assets.ts';
@@ -11,25 +12,37 @@ import { assetEvents } from '../src/config/asset-events.ts';
 import { assetEcosystem } from '../src/config/asset-ecosystem.ts';
 import { assetDevelopment } from '../src/config/asset-development.ts';
 import { assetInfo } from '../src/config/asset-info.ts';
-import { marketColumns } from '../src/shared/market-policy.ts';
+import { feedBindings } from '../src/config/feeds.ts';
+import { readingGuides } from '../src/config/reading-guide.ts';
+import { guideGlossary } from '../src/config/guide-glossary.ts';
+import { marketColumns, overviewColumns } from '../src/shared/market-policy.ts';
+import { resolveUiBrowser } from './lib/ui-browser.mjs';
+import { beginValidationRun } from './lib/validation-run.mjs';
+import { writeJsonAtomic } from './lib/json-file.mjs';
 
 const root = path.resolve(import.meta.dirname, '..');
 const { version } = JSON.parse(await readFile(path.join(root, 'package.json'), 'utf8'));
+const chrome = resolveUiBrowser();
+const buildId = (await readFile(path.join(root, '.next', 'BUILD_ID'), 'utf8')).trim();
+const lockHash = createHash('sha256')
+  .update(await readFile(path.join(root, 'package-lock.json')))
+  .digest('hex');
 const testRoot = path.join(root, '.local', 'tests');
-const output = path.join(root, '.local', 'validation', 'guide-ui');
-await mkdir(testRoot, { recursive: true });
-await mkdir(output, { recursive: true });
-const profile = await mkdtemp(path.join(testRoot, 'guide-browser-'));
-const dataDir = await mkdtemp(path.join(output, 'data-'));
-const chrome = [
-  'C:/Program Files/Google/Chrome/Application/chrome.exe',
-  'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe',
-].find(existsSync);
-if (!chrome) throw new Error('A local Chrome or Edge installation is required');
+const validationRoot = path.join(root, '.local', 'validation', 'guide-ui');
+const run = await beginValidationRun(validationRoot, {
+  version,
+  build_id: buildId,
+  browser: path.basename(chrome),
+});
+const output = run.directory;
 const base = 'http://127.0.0.1:3107';
-let server, browser, socket;
+let server, browser, socket, profile, dataDir;
+let outcome = 'failed';
+let finalReport = null;
 const errors = [];
 const requests = [];
+const pausedRequests = [];
+const cancelledRequests = [];
 let serial = 0;
 const pending = new Map();
 async function until(check, description, attempts = 100) {
@@ -75,6 +88,9 @@ async function screenshot(name, captureBeyondViewport = true) {
   await writeFile(path.join(output, name), Buffer.from(shot.data, 'base64'));
 }
 try {
+  await mkdir(testRoot, { recursive: true });
+  profile = await mkdtemp(path.join(testRoot, 'guide-browser-'));
+  dataDir = await mkdtemp(path.join(output, 'data-'));
   try {
     await fetch(`${base}/api/health`, { signal: AbortSignal.timeout(500) });
     throw new Error('Port 3107 is occupied; this check will not stop an existing service');
@@ -92,7 +108,10 @@ try {
     },
   );
   server.stderr.on('data', (chunk) => errors.push(String(chunk)));
-  await until(async () => (await fetch(`${base}/assets/btc`)).ok, 'static guide ready');
+  await until(
+    async () => (await fetch(`${base}/assets/btc`, { signal: AbortSignal.timeout(2000) })).ok,
+    'static guide ready',
+  );
   assert.equal(
     existsSync(path.join(dataDir, 'northstar.sqlite')),
     false,
@@ -121,13 +140,26 @@ try {
       .trim();
     return /^\d+$/.test(debugPort);
   }, 'headless browser port');
-  const targets = await fetch(`http://127.0.0.1:${debugPort}/json/list`).then((response) =>
-    response.json(),
-  );
+  const targets = await fetch(`http://127.0.0.1:${debugPort}/json/list`, {
+    signal: AbortSignal.timeout(10000),
+  }).then((response) => response.json());
   socket = new WebSocket(targets.find((target) => target.type === 'page').webSocketDebuggerUrl);
   await new Promise((resolve, reject) => {
-    socket.addEventListener('open', resolve);
-    socket.addEventListener('error', reject);
+    const finish = (error) => {
+      clearTimeout(timeout);
+      socket.removeEventListener('open', opened);
+      socket.removeEventListener('error', failed);
+      socket.removeEventListener('close', closed);
+      if (error) reject(error);
+      else resolve();
+    };
+    const opened = () => finish();
+    const failed = () => finish(new Error('Browser connection failed'));
+    const closed = () => finish(new Error('Browser closed before connecting'));
+    const timeout = setTimeout(() => finish(new Error('Browser connection timed out')), 15000);
+    socket.addEventListener('open', opened);
+    socket.addEventListener('error', failed);
+    socket.addEventListener('close', closed);
   });
   socket.addEventListener('message', (event) => {
     const message = JSON.parse(event.data);
@@ -137,7 +169,10 @@ try {
       if (message.error) request.reject(new Error(message.error.message));
       else request.resolve(message.result);
     } else if (message.method === 'Network.requestWillBeSent')
-      requests.push(message.params.request);
+      requests.push({ ...message.params.request, documentURL: message.params.documentURL });
+    else if (message.method === 'Fetch.requestPaused') pausedRequests.push(message.params);
+    else if (message.method === 'Network.loadingFailed' && message.params.canceled)
+      cancelledRequests.push(message.params.requestId);
     else if (message.method === 'Runtime.exceptionThrown')
       errors.push(message.params.exceptionDetails.text);
     else if (message.method === 'Log.entryAdded' && message.params.entry.level === 'error')
@@ -147,6 +182,8 @@ try {
   await cdp('Runtime.enable');
   await cdp('Log.enable');
   await cdp('Network.enable');
+  await cdp('Page.bringToFront');
+  await cdp('Emulation.setFocusEmulationEnabled', { enabled: true });
   await cdp('Emulation.setDeviceMetricsOverride', {
     width: 1440,
     height: 1100,
@@ -170,6 +207,7 @@ try {
     cwd: root,
     windowsHide: true,
     stdio: 'inherit',
+    timeout: 90000,
   });
   assert.equal(await new Promise((resolve) => smoke.on('exit', resolve)), 0);
   const fixture = new Database(path.join(dataDir, 'northstar.sqlite'));
@@ -224,6 +262,11 @@ try {
       'a'.repeat(64),
       'ui-fixture',
     );
+  supplyFixture
+    .prepare(
+      "UPDATE feed_jobs SET state='succeeded', last_attempt=?, last_success=?, next_run=?, error=NULL WHERE id IN ('cmc-quotes','cg-quotes')",
+    )
+    .run(stamp, stamp, new Date(Date.now() + 3600000).toISOString());
   supplyFixture.close();
   const checks = [
     'static guide first visit: no database creation and no API requests over 31 seconds',
@@ -243,7 +286,14 @@ try {
     () => evaluate("document.body.innerText.includes('12,345.68')"),
     'cached price fixture',
   );
+  await until(
+    () => requests.some((request) => new URL(request.url).pathname === '/api/dashboard'),
+    'overview client mounted',
+  );
   assert.equal(await evaluate("document.querySelectorAll('tbody tr').length"), assets.length);
+  assert.equal(await evaluate("document.querySelectorAll('.market-provenance').length"), 1);
+  assert.equal(await evaluate("document.querySelectorAll('thead th').length"), 7);
+  assert.equal(await evaluate("document.querySelectorAll('.market-source').length"), 0);
   assert.equal(await evaluate("document.querySelectorAll('.primary-nav a').length"), 2);
   assert.equal(await evaluate("document.querySelectorAll('.header-actions a').length"), 1);
   assert.equal(await evaluate("document.body.innerText.includes('浏览标的')"), false);
@@ -253,21 +303,21 @@ try {
   );
   assert.equal(
     await evaluate("document.querySelector('.brand-caption').innerText"),
-    'Personal Crypto Research OS',
+    'CRYPTO RESEARCH WORKSPACE',
   );
   assert.equal(
-    await evaluate("document.querySelector('footer').innerText.trim()"),
+    await evaluate("document.querySelector('footer > span').innerText.trim()"),
     `NorthStar v${version}`,
   );
   assert.equal(
     await evaluate(
       "document.querySelectorAll('.page-heading,.feed-panel .section-heading').length",
     ),
-    0,
+    1,
   );
   assert.equal(
     await evaluate("document.querySelector('thead th:last-child').innerText"),
-    '来源 & 时间',
+    '24h 成交额',
   );
   assert.equal(
     await evaluate("document.querySelector('.refresh-button').getAttribute('aria-label')"),
@@ -290,23 +340,66 @@ try {
     'quote asset icons',
   );
   assert.equal(await evaluate("!!document.querySelector('[role=tablist]')"), false);
-  await evaluate("document.querySelector('.feed-value summary').click()");
+  await evaluate("document.querySelector('.feed-value').click()");
   assert.equal(
-    await evaluate("document.querySelector('.feed-value[open]').innerText.includes('12345.6789')"),
-    true,
+    await evaluate(
+      "document.querySelectorAll('.feed-value summary,.feed-value .value-evidence').length",
+    ),
+    0,
   );
   assert.equal(
-    await evaluate("!!document.querySelector('thead th:last-child .refresh-button')"),
+    await evaluate("document.querySelector('.feed-value > span').title.includes('12345.6789')"),
+    true,
+  );
+  await evaluate("document.querySelector('.market-asset-order').focus()");
+  await keyPress('Tab');
+  assert.equal(
+    await evaluate("document.activeElement.matches('.feed-value > [tabindex]')"),
+    true,
+    'Tab reaches quote',
+  );
+  await until(
+    () =>
+      evaluate("document.querySelector('[role=tooltip]')?.textContent.includes('12345.6789 USD')"),
+    'keyboard exact quote',
+  );
+  assert.equal(
+    await evaluate(
+      "document.activeElement.getAttribute('aria-describedby') === document.querySelector('[role=tooltip]').id",
+    ),
+    true,
+  );
+  await screenshot('overview-exact-keyboard.png', false);
+  await keyPress('Escape');
+  assert.equal(await evaluate("!!document.querySelector('[role=tooltip]')"), false);
+  assert.equal(await evaluate("document.activeElement.matches('.feed-value > span')"), true);
+  await keyPress('Tab');
+  assert.equal(
+    await evaluate("!!document.querySelector('.overview-toolbar .refresh-button')"),
     true,
   );
   await screenshot('overview-desktop.png');
-  checks.push('six quotes, icon refresh, exact cached value and source time, compact branding');
+  checks.push(
+    'seven-column quotes including circulating supply, toolbar refresh, keyboard exact decimal tooltip with Escape and centralized source time',
+  );
   const marketOrder =
     "[...document.querySelectorAll('tbody tr td:first-child a')].map(a => a.getAttribute('href').split('/').pop())";
   const directoryOrder =
     "[...document.querySelectorAll('.asset-card-link')].map(a => a.getAttribute('href').split('/').pop())";
   const defaultOrder = assets.map((asset) => asset.slug);
   const ethFirst = ['eth', 'btc', 'bnb', 'sol', 'hype', 'aave'];
+  assert.equal(
+    await evaluate(
+      "document.querySelectorAll('.order-toggle,.order-step,.market-order-buttons').length",
+    ),
+    0,
+  );
+  assert.equal(
+    await evaluate("document.querySelector('.market-asset-order').title.includes('按住拖动')"),
+    true,
+  );
+  assert.deepEqual(await evaluate(marketOrder), defaultOrder);
+  checks.push('overview sorting uses asset drag surfaces without separate sorting controls');
   await evaluate(
     `localStorage.setItem('northstar.asset-order.v1', ${JSON.stringify(JSON.stringify(defaultOrder.filter((a) => a !== 'aave')))})`,
   );
@@ -316,9 +409,15 @@ try {
     'old saved order appends AAVE',
   );
   async function keyPress(key) {
-    const code = { ' ': 32, Enter: 13, Escape: 27, ArrowDown: 40, ArrowUp: 38, ArrowRight: 39 }[
-      key
-    ];
+    const code = {
+      ' ': 32,
+      Tab: 9,
+      Enter: 13,
+      Escape: 27,
+      ArrowDown: 40,
+      ArrowUp: 38,
+      ArrowRight: 39,
+    }[key];
     for (const type of ['keyDown', 'keyUp']) {
       await cdp('Input.dispatchKeyEvent', {
         type,
@@ -372,7 +471,6 @@ try {
         await evaluate("document.querySelector('[data-drop-position]').dataset.orderId"),
         target,
       );
-    if (shot) await screenshot(shot);
     if (cancel && !touch) await keyPress('Escape');
     if (touch) {
       await cdp('Input.dispatchTouchEvent', {
@@ -389,6 +487,8 @@ try {
       });
     }
     await until(() => evaluate("!document.querySelector('[data-dragging]')"), 'drag cleanup');
+    // Full-page capture can adjust Chrome's viewport. Capture only after pointer release.
+    if (shot) await screenshot(shot, false);
   }
   assert.equal(
     await evaluate("document.querySelectorAll('.asset-order-controls,.asset-drag-handle').length"),
@@ -398,7 +498,7 @@ try {
   assert.deepEqual(await evaluate(marketOrder), defaultOrder);
   await dragAsset('eth', 'btc', { outside: true });
   assert.deepEqual(await evaluate(marketOrder), defaultOrder);
-  await dragAsset('eth', 'btc', { shot: 'overview-drag.png' });
+  await dragAsset('eth', 'btc', { shot: 'overview-reordered.png' });
   await until(
     async () => JSON.stringify(await evaluate(marketOrder)) === JSON.stringify(ethFirst),
     'mouse market reorder',
@@ -553,9 +653,24 @@ try {
   const payload = await fetch(base + '/api/dashboard').then((r) => r.json());
   assert.deepEqual(payload.dashboard.jobs.map((j) => j.id).sort(), ['cg-quotes', 'cmc-quotes']);
   assert.ok(payload.dashboard.values.every((v) => ['cg-quotes', 'cmc-quotes'].includes(v.job)));
+  // Hold a cache read while repeated visibility events try to start another one.
+  // Leaving the market layout must abort this in-flight request as well as its timer.
+  await cdp('Fetch.enable', {
+    patterns: [{ urlPattern: `${base}/api/dashboard`, requestStage: 'Request' }],
+  });
+  await evaluate("document.dispatchEvent(new Event('visibilitychange'))");
+  await until(() => pausedRequests.length === 1, 'pending cache read');
+  await evaluate("for (let i=0;i<5;i++) document.dispatchEvent(new Event('visibilitychange'))");
+  await delay(200);
+  assert.equal(pausedRequests.length, 1, 'visibility changes must not overlap cache reads');
   // Navigate via the user's entry point, then check each asset and legacy query strings.
   await evaluate('document.querySelector(\'tbody a[href="/assets/btc"]\').click()');
   await until(() => evaluate("!!document.querySelector('.guide-card')"), 'asset link');
+  await cdp('Fetch.disable');
+  await until(
+    () => cancelledRequests.includes(pausedRequests[0].networkId),
+    'leaving quotes aborts the in-flight cache read',
+  );
   const afterGuideNavigation = requests.length;
   await delay(31000);
   assert.equal(
@@ -564,13 +679,29 @@ try {
     0,
     'SPA navigation must unsubscribe from quote polling',
   );
-  checks.push('client navigation from quotes to guide stops API polling for 31 seconds');
+  checks.push(
+    'visibility events do not overlap cache reads; client navigation aborts the pending read and stops API polling for 31 seconds',
+  );
   for (const { slug: asset } of assets) {
     const count = metricGuides[asset].length;
     const eventCount = assetEvents[asset].length;
     const ecosystem = assetEcosystem[asset];
     await navigate(`/assets/${asset}?view=long&chart=old-snapshot`, '.guide-card');
     assert.equal(await evaluate("document.querySelectorAll('.guide-card').length"), count);
+    assert.deepEqual(
+      await evaluate(
+        "[...document.querySelectorAll('.guide-reading a')].map(a=>a.getAttribute('href'))",
+      ),
+      readingGuides[asset].priority.map((step) => `#metric-${step.key}`),
+    );
+    assert.equal(await evaluate("document.querySelectorAll('.guide-terms').length"), count);
+    assert.equal(await evaluate("document.querySelectorAll('.guide-terms[open]').length"), 0);
+    assert.equal(
+      await evaluate(
+        "[...document.querySelectorAll('.guide-related a')].every(a=>a.getAttribute('href').startsWith('#metric-') && document.querySelector(a.getAttribute('href'))?.classList.contains('guide-card'))",
+      ),
+      true,
+    );
     assert.equal(await evaluate("document.querySelectorAll('.guide-group').length"), 3);
     assert.equal(await evaluate("document.querySelectorAll('.asset-basics > div').length"), 4);
     assert.equal(
@@ -636,6 +767,22 @@ try {
     );
     assert.equal(await evaluate("document.querySelectorAll('.guide-explanation[open]').length"), 0);
     assert.equal(
+      await evaluate("document.querySelectorAll('.guide-link-instructions[open]').length"),
+      0,
+    );
+    assert.equal(
+      await evaluate("document.querySelector('.asset-back-link').getAttribute('aria-label')"),
+      '返回全部标的',
+    );
+    assert.equal(await evaluate("!!document.querySelector('.asset-back-link svg')"), true);
+    assert.deepEqual(
+      await evaluate(`(() => {
+        const link = document.querySelector('.asset-back-link');
+        return {text:link.textContent.trim(),href:link.getAttribute('href'),title:link.title};
+      })()`),
+      { text: '', href: '/assets', title: '返回全部标的' },
+    );
+    assert.equal(
       await evaluate(
         "document.querySelectorAll('.history-panel,.asset-workspace,.feed-value').length",
       ),
@@ -656,8 +803,114 @@ try {
       ),
       true,
     );
+    const firstMetric = metricGuides[asset][0];
+    assert.equal(
+      await evaluate("document.querySelectorAll('.metric-copy').length"),
+      metricGuides[asset].length,
+    );
+    // Isolated browser: capture the write without touching the user's system clipboard.
+    await evaluate(
+      "Object.defineProperty(navigator, 'clipboard', {configurable:true,value:{writeText:async text => {window.testCopiedLink=text;}}})",
+    );
+    await evaluate("document.querySelector('.metric-copy').focus()");
+    await keyPress('Enter');
+    await until(
+      () => evaluate("document.querySelector('.metric-copy').title === '链接已复制'"),
+      `${asset}: copied link status`,
+    );
+    assert.equal(
+      await evaluate('window.testCopiedLink'),
+      `${base}/assets/${asset}#metric-${firstMetric.key}`,
+    );
+    await evaluate(
+      "navigator.clipboard.writeText = async () => {throw new Error('clipboard blocked')}",
+    );
+    await keyPress('Enter');
+    await until(
+      () => evaluate("!!document.querySelector('.metric-copy-fallback input')"),
+      `${asset}: manual copy fallback`,
+    );
+    assert.equal(
+      await evaluate("document.querySelector('.metric-copy-fallback input').value"),
+      `${base}/assets/${asset}#metric-${firstMetric.key}`,
+    );
+    await evaluate("document.querySelector('.metric-copy-fallback input').focus()");
+    assert.equal(
+      await evaluate(
+        'document.activeElement.selectionEnd - document.activeElement.selectionStart === document.activeElement.value.length',
+      ),
+      true,
+    );
+    await keyPress('Escape');
+    assert.equal(await evaluate("!!document.querySelector('.metric-copy-fallback')"), false);
+    assert.equal(await evaluate("document.activeElement.matches('.metric-copy')"), true);
+    await evaluate(
+      "Object.defineProperty(navigator, 'clipboard', {configurable:true,value:undefined})",
+    );
+    await keyPress('Enter');
+    await until(
+      () => evaluate("!!document.querySelector('.metric-copy-fallback input')"),
+      `${asset}: unavailable Clipboard API fallback`,
+    );
+    await keyPress('Escape');
+    await evaluate("document.querySelector('.guide-explanation > summary').focus()");
+    const firstTerm = readingGuides[asset].metrics[firstMetric.key].terms[0];
+    const beforeReading = requests.length;
+    await evaluate("document.querySelector('.guide-terms > summary').focus()");
+    await keyPress('Enter');
+    assert.equal(await evaluate("document.querySelector('.guide-terms').open"), true);
+    assert.deepEqual(
+      await evaluate(
+        "[...document.querySelectorAll('.guide-terms [data-term]')].slice(0, document.querySelector('.guide-terms dl').children.length).map(e=>e.dataset.term)",
+      ),
+      readingGuides[asset].metrics[firstMetric.key].terms,
+    );
+    assert.equal(
+      await evaluate(`document.querySelector('[data-term="${firstTerm}"] dd').innerText`),
+      guideGlossary[firstTerm].definition,
+    );
+    await keyPress('Enter');
+    assert.equal(await evaluate("document.querySelector('.guide-terms').open"), false);
+    await evaluate("document.querySelector('.guide-explanation > summary').focus()");
     await keyPress('Enter');
     assert.equal(await evaluate("document.querySelector('.guide-explanation').open"), false);
+    const firstStep = readingGuides[asset].priority[0].key;
+    await evaluate("document.querySelector('.guide-reading a').focus()");
+    await keyPress('Enter');
+    await until(
+      () =>
+        evaluate(
+          `location.hash === '#metric-${firstStep}' && document.activeElement.id === 'metric-${firstStep}'`,
+        ),
+      `${asset}: priority anchor focus`,
+    );
+    await evaluate(
+      `document.querySelector('#metric-${firstStep} .guide-explanation > summary').focus()`,
+    );
+    await keyPress('Enter');
+    const related = readingGuides[asset].metrics[firstStep].related[0];
+    await evaluate(`document.querySelector('#metric-${firstStep} .guide-related a').focus()`);
+    await keyPress('Enter');
+    await until(
+      () =>
+        evaluate(
+          `location.hash === '#metric-${related}' && document.activeElement.id === 'metric-${related}'`,
+        ),
+      `${asset}: related anchor focus`,
+    );
+    await cdp('Page.navigate', { url: `${base}/assets/${asset}#metric-${firstStep}` });
+    await until(
+      () =>
+        evaluate(
+          `!!document.querySelector('#metric-${firstStep}') && document.activeElement.id === 'metric-${firstStep}'`,
+        ),
+      `${asset}: direct fragment landing`,
+    );
+    assert.equal(
+      requests.slice(beforeReading).filter((r) => new URL(r.url).pathname.startsWith('/api/'))
+        .length,
+      0,
+    );
     assert.equal(await evaluate("document.querySelector('.asset-events').open"), false);
     const beforeEvents = requests.length;
     await evaluate("document.querySelector('.asset-events > summary').focus()");
@@ -682,7 +935,7 @@ try {
       );
       assert.equal(
         await evaluate(
-          "document.querySelector('[data-event-id=alpenglow] .event-date').innerText.includes('日期待定')",
+          "document.querySelector('[data-event-id=alpenglow] .event-date time').dateTime === '2026-10-21'",
         ),
         true,
       );
@@ -714,7 +967,7 @@ try {
       'opening static events must not request data or start polling',
     );
     assert.equal(await evaluate("document.querySelector('.asset-ecosystem').open"), false);
-    assert.ok(ecosystem.length >= 2 && ecosystem.length <= 4);
+    assert.ok(ecosystem.length >= 4 && ecosystem.length <= 6);
     const beforeEcosystem = requests.length;
     await evaluate("document.querySelector('.asset-ecosystem > summary').focus()");
     await keyPress('Enter');
@@ -758,6 +1011,8 @@ try {
   }
   checks.push(
     '55 core cards across six assets, public external links, default collapsed explanations, Enter expands/collapses, old queries show guides',
+    'six priority paths, all related targets, contextual glossary keyboard disclosure, fragment focus and direct-link reload without API requests',
+    'all metric copy controls, clean fragment URLs without legacy queries, clipboard success, denied clipboard fallback selection and Escape focus recovery',
   );
   checks.push(
     'six supply allocation descriptions and collapsed development lists: scoped official links, keyboard access and no development API requests',
@@ -766,7 +1021,7 @@ try {
     'six collapsed event tables with eleven records: dated official sources, keyboard expansion, uncertain dates stay pending, announcement dates stay distinct, no API requests',
   );
   checks.push(
-    'six collapsed ecosystem lists with sixteen official entries: identity, purpose, category, no repeated basic links, keyboard expansion and link access, no API requests',
+    `six collapsed ecosystem lists with ${Object.values(assetEcosystem).flat().length} official entries: identity, purpose, category, no repeated basic links, keyboard expansion and link access, no API requests`,
   );
   await navigate('/assets/aave', '.guide-card');
   await evaluate("document.querySelector('.asset-supply > summary').click()");
@@ -782,6 +1037,10 @@ try {
     true,
   );
   await screenshot('aave-supply-desktop.png', false);
+  await until(
+    () => evaluate("document.querySelector('.supply-grid').getAttribute('aria-busy') === 'false'"),
+    'AAVE automatic update completed',
+  );
   checks.push(
     'AAVE default appended order, drag-to-first and restore, governance identity and exact same-source supply read',
   );
@@ -827,7 +1086,7 @@ try {
   assert.equal(await evaluate("document.querySelectorAll('.asset-card').length"), assets.length);
   assert.equal(
     await evaluate(
-      "document.querySelectorAll('.page-heading,.metric-finder,.list-tools,.asset-card-bottom').length",
+      "document.querySelectorAll('.metric-finder,.list-tools,.asset-card-bottom').length",
     ),
     0,
   );
@@ -851,22 +1110,98 @@ try {
     0,
   );
   checks.push('guide shows all metrics without search or favorite controls');
+  await navigate('/assets/hype', '.guide-card');
+  await evaluate(
+    "document.querySelector('#metric-open-interest .guide-link-instructions summary').focus()",
+  );
+  await keyPress('Enter');
+  assert.equal(
+    await evaluate("document.querySelector('#metric-open-interest .guide-link-instructions').open"),
+    true,
+  );
+  assert.equal(
+    await evaluate(
+      "document.querySelector('#metric-open-interest .guide-link-instructions').innerText.includes('Open Interest')",
+    ),
+    true,
+  );
+  assert.equal(
+    await evaluate("document.querySelector('#metric-perps-volume .guide-link-instructions').open"),
+    false,
+  );
+  checks.push(
+    'shared external dashboards: distinct field notes and keyboard-expandable viewing steps',
+  );
   await navigate('/assets/btc', '.guide-card');
+  const automaticFixture = new Database(path.join(dataDir, 'northstar.sqlite'));
+  automaticFixture
+    .prepare("UPDATE feed_jobs SET state='queued', next_run=?, error=NULL WHERE id='cmc-quotes'")
+    .run(new Date(Date.now() - 1000).toISOString());
   const beforeSupplyRead = requests.length;
   await evaluate("document.querySelector('.asset-supply > summary').click()");
   await until(
     () =>
       evaluate("document.querySelector('.asset-supply').innerText.includes('20,999,999.12345678')"),
-    'exact cached supply',
+    'cache shown during automatic update',
   );
-  const supplyRequests = requests
-    .slice(beforeSupplyRead)
-    .filter((r) => new URL(r.url).pathname.startsWith('/api/'));
-  assert.deepEqual(
-    supplyRequests.map((r) => [new URL(r.url).pathname, r.method]),
-    [['/api/assets/btc/supply', 'GET']],
+  await until(
+    () =>
+      requests
+        .slice(beforeSupplyRead)
+        .some((r) => r.method === 'POST' && new URL(r.url).pathname === '/api/data/refresh'),
+    'automatic supply update registration',
   );
-  assert.equal(await evaluate("document.querySelectorAll('.supply-time span[title]').length"), 4);
+  assert.equal(
+    await evaluate("document.querySelector('.supply-grid').getAttribute('aria-busy')"),
+    'true',
+  );
+  const updatedAt = new Date().toISOString();
+  for (const [metric, value] of [
+    ['circulating', '20999999.22345678'],
+    ['totalSupply', '20999999.9'],
+  ])
+    automaticFixture
+      .prepare(
+        'INSERT INTO feed_observations (id,binding_id,value,observed_at,source_published_at,fetched_at,available_at,revision,response_sha256,adapter_version) VALUES (?,?,?,?,?,?,?,1,?,?)',
+      )
+      .run(
+        crypto.randomUUID(),
+        'coinmarketcap:btc:' + metric + ':v1',
+        value,
+        updatedAt,
+        updatedAt,
+        updatedAt,
+        updatedAt,
+        'b'.repeat(64),
+        'ui-auto-update-fixture',
+      );
+  automaticFixture
+    .prepare(
+      "UPDATE feed_jobs SET state='succeeded', last_attempt=?, last_success=?, next_run=? WHERE id='cmc-quotes'",
+    )
+    .run(updatedAt, updatedAt, new Date(Date.now() + 3600000).toISOString());
+  automaticFixture.close();
+  await until(
+    () =>
+      evaluate(
+        "document.querySelector('.asset-supply').innerText.includes('20,999,999.22345678') && document.querySelector('.supply-grid').getAttribute('aria-busy')==='false'",
+      ),
+    'completed update replaces cached supply',
+  );
+  assert.equal(
+    await evaluate(
+      "document.querySelectorAll('.asset-supply button,.supply-toolbar,.supply-values-row').length",
+    ),
+    0,
+  );
+  assert.equal(
+    await evaluate("document.querySelector('.supply-source > span[title]').title"),
+    updatedAt,
+  );
+  assert.equal(
+    await evaluate("getComputedStyle(document.querySelector('.supply-number small')).display"),
+    'inline',
+  );
   assert.equal(
     await evaluate("document.querySelector('.supply-source a').href"),
     'https://coinmarketcap.com/currencies/bitcoin/',
@@ -875,39 +1210,45 @@ try {
     await evaluate("document.querySelector('.asset-supply').innerText.includes('21,000,000 BTC')"),
     true,
   );
+  const supplyWrites = () =>
+    requests
+      .slice(beforeSupplyRead)
+      .filter((r) => r.method === 'POST' && new URL(r.url).pathname === '/api/data/refresh').length;
+  assert.equal(supplyWrites(), 1);
+  await evaluate("document.querySelector('.asset-supply > summary').click()");
+  await evaluate("document.querySelector('.asset-supply > summary').click()");
+  await delay(300);
+  assert.equal(supplyWrites(), 1, 'repeated expansion does not register another update');
+  await screenshot('btc-supply-desktop.png', false);
+  await navigate('/assets/btc', '.guide-card');
   await evaluate(
-    "window.originalSupplyFetch = window.fetch; window.fetch = (url, options) => String(url).includes('/api/assets/btc/supply') ? Promise.resolve(new Response('{}', {status:200,headers:{'Content-Type':'application/json'}})) : window.originalSupplyFetch(url, options); document.querySelector('.supply-toolbar button').click()",
+    "window.originalSupplyFetch=window.fetch; window.supplyUpdateCalls=0; window.fetch=(url,options)=>String(url).includes('/api/data/refresh') ? (window.supplyUpdateCalls++,Promise.resolve(new Response('{}',{status:503}))) : window.originalSupplyFetch(url,options); document.querySelector('.asset-supply > summary').click()",
   );
   await until(
-    () => evaluate("document.querySelector('.supply-message').innerText.includes('读取失败')"),
-    'supply failure preserves cache',
+    () => evaluate("document.querySelector('.supply-message').innerText.includes('自动更新失败')"),
+    'failed automatic update keeps received cache',
   );
   assert.equal(
     await evaluate(
-      "document.querySelector('.asset-supply').innerText.includes('20,999,999.12345678')",
+      "document.querySelector('.asset-supply').innerText.includes('20,999,999.22345678')",
     ),
     true,
   );
-  await evaluate(
-    "window.fetch = window.originalSupplyFetch; document.querySelector('.supply-toolbar button').click()",
-  );
+  await evaluate("document.querySelector('.asset-supply > summary').click()");
+  await evaluate("document.querySelector('.asset-supply > summary').click()");
+  await delay(300);
+  assert.equal(await evaluate('window.supplyUpdateCalls'), 1);
+  await navigate('/assets/btc', '.guide-card');
+  await evaluate("document.querySelector('.asset-supply > summary').click()");
   await until(
     () =>
       evaluate(
-        "!document.querySelector('.supply-toolbar button').disabled && !document.querySelector('.supply-message').innerText",
+        "document.querySelector('.supply-grid').getAttribute('aria-busy')==='false' && !document.querySelector('.supply-message').innerText",
       ),
-    'supply recovery',
-  );
-  const supplyShot = await cdp('Page.captureScreenshot', {
-    format: 'png',
-    captureBeyondViewport: false,
-  });
-  await writeFile(
-    path.join(output, 'btc-supply-desktop.png'),
-    Buffer.from(supplyShot.data, 'base64'),
+    'next visit recovers automatic supply update',
   );
   checks.push(
-    'six asset profiles, cold read without database creation, explicit read-only supply GET, exact decimals and timestamps, failure retains cache and retry recovers',
+    'automatic supply update once per visit: cached values first, completed work replaces values and data time, no manual button, no repeated writes, failure preserves cache and next visit recovers',
   );
   await navigate('/assets/sol', '.guide-card');
   await evaluate("document.querySelector('.asset-supply > summary').click()");
@@ -953,32 +1294,53 @@ try {
   diagnosticFixture
     .prepare('INSERT INTO feed_runs VALUES (?, ?, ?, ?, ?, ?, ?, ?)')
     .run('diagnostic-standby', 'cg-quotes', attemptAt, attemptAt, 'standby', null, null, 0);
+  for (let index = 0; index < 5; index++) {
+    const at = new Date(Date.parse(attemptAt) - (index + 1) * 1000).toISOString();
+    diagnosticFixture
+      .prepare('INSERT INTO feed_runs VALUES (?, ?, ?, ?, ?, ?, ?, ?)')
+      .run(`diagnostic-success-${index}`, 'cmc-quotes', at, at, 'succeeded', null, null, 42);
+  }
   diagnosticFixture.close();
-  await navigate('/settings', '.settings-values');
+  await navigate('/settings', '.source-panel');
   await until(
-    () => evaluate("document.querySelector('.diagnostic-history')?.innerText.includes('失败 1')"),
-    'diagnostic history',
+    () => evaluate("document.querySelectorAll('.diagnostic-history tbody tr').length === 5"),
+    'diagnostic records',
   );
   assert.equal(
     await evaluate("document.querySelector('.source-panel').innerText.includes('来源限流')"),
     true,
   );
   assert.equal(
-    await evaluate("document.querySelector('.source-panel').innerText.includes('最近取得数据')"),
+    await evaluate("document.querySelector('.source-panel').innerText.includes('最近更新')"),
     true,
   );
   assert.equal(
-    await evaluate("document.querySelector('.source-panel').innerText.includes('备用待命')"),
+    await evaluate("document.querySelector('.source-panel').innerText.includes('待命')"),
     true,
   );
   assert.equal(
     await evaluate("document.querySelector('.source-panel').innerText.includes('SECRET_FIXTURE')"),
     false,
   );
-  await evaluate("document.querySelector('.diagnostic-history summary').click()");
+  assert.equal(await evaluate("document.querySelector('.diagnostic-details').open"), false);
+  assert.equal(
+    await evaluate(
+      "document.querySelectorAll('.settings-values,.diagnostic-values,.diagnostic-footnote,.source-panel .refresh-button').length",
+    ),
+    0,
+  );
+  assert.equal(
+    await evaluate(
+      "/近 7 天|连续失败轮次|最近心跳|最近尝试|导出诊断/.test(document.querySelector('.source-panel').innerText)",
+    ),
+    false,
+  );
+  await evaluate("document.querySelector('.diagnostic-details > summary').focus()");
+  await keyPress('Enter');
+  assert.equal(await evaluate("document.querySelector('.diagnostic-details').open"), true);
   assert.equal(
     await evaluate("document.querySelectorAll('.diagnostic-history tbody tr').length"),
-    2,
+    5,
   );
   const beforeDownloads = new Set(await readdir(output));
   await cdp('Browser.setDownloadBehavior', { behavior: 'allow', downloadPath: output });
@@ -995,12 +1357,20 @@ try {
   assert.equal(exported.format_version, 1);
   assert.equal(exported.app_version, version);
   assert.equal(exported.coverage.total, assets.length * marketColumns.length);
+  assert.equal(exported.overview_coverage.total, assets.length * overviewColumns.length);
   assert.equal(exported.history.counts.failed, 1);
+  assert.equal(
+    exported.history.recent.length,
+    7,
+    'download retains records beyond the visible five',
+  );
   assert.equal(exportedText.includes('SECRET_FIXTURE'), false);
   assert.equal(exportedText.includes('csrf'), false);
   assert.equal(exportedText.includes(dataDir), false);
+  await screenshot('settings-diagnostics-desktop.png', false);
+  await evaluate("document.querySelector('.diagnostic-details > summary').click()");
   checks.push(
-    'desktop diagnostics: cache/worker state, rate limit reason, success time, history and actual sanitized JSON download',
+    'simplified settings: concise states and sources, technical details collapsed, five recent records maximum and full sanitized JSON download',
   );
   assert.equal(await evaluate("document.querySelectorAll('.source-card').length"), 2);
   assert.equal(
@@ -1011,7 +1381,7 @@ try {
   );
   assert.equal(
     await evaluate("!!document.querySelector('.source-panel > .section-heading .refresh-button')"),
-    true,
+    false,
   );
   await screenshot('settings-desktop.png');
   await cdp('Emulation.setDeviceMetricsOverride', {
@@ -1039,6 +1409,7 @@ try {
       mobile: false,
     });
     for (const route of [
+      '/overview',
       '/settings',
       '/assets',
       '/assets/btc',
@@ -1050,11 +1421,13 @@ try {
     ]) {
       await navigate(
         route,
-        route === '/settings'
-          ? '.settings-values'
-          : route === '/assets'
-            ? '.asset-grid'
-            : '.guide-card',
+        route === '/overview'
+          ? '.feed-panel'
+          : route === '/settings'
+            ? '.source-panel'
+            : route === '/assets'
+              ? '.asset-grid'
+              : '.guide-card',
       );
       const dimensions = await evaluate(
         '({content:document.documentElement.scrollWidth,viewport:innerWidth})',
@@ -1063,7 +1436,73 @@ try {
         dimensions.content <= dimensions.viewport,
         `${route} at ${width}: ${JSON.stringify(dimensions)}`,
       );
+      if (route === '/overview') {
+        await evaluate("document.querySelector('.feed-value > [tabindex]').focus()");
+        await until(
+          () => evaluate("!!document.querySelector('.value-tooltip')"),
+          `exact quote at ${width}`,
+        );
+        assert.equal(
+          await evaluate(`(() => {
+          const rect = document.querySelector('.value-tooltip').getBoundingClientRect();
+          return rect.left >= 0 && rect.right <= innerWidth && rect.top >= 0 && rect.bottom <= innerHeight;
+        })()`),
+          true,
+          `exact quote bounds at ${width}`,
+        );
+        if (width < 1024) {
+          await evaluate(
+            "document.querySelector('tbody tr [data-metric=circulating] .feed-value > [tabindex]').focus()",
+          );
+          await until(
+            () =>
+              evaluate(
+                "document.activeElement.closest('[data-metric]')?.dataset.metric === 'circulating' && document.querySelector('[role=tooltip]')?.textContent.includes('BTC')",
+              ),
+            `horizontal keyboard exact quote at ${width}`,
+          );
+          assert.equal(
+            await evaluate("document.querySelector('.table-scroll').scrollLeft > 0"),
+            true,
+          );
+        }
+        await keyPress('Escape');
+      }
       if (route.startsWith('/assets/')) {
+        await evaluate(
+          "Object.defineProperty(navigator, 'clipboard', {configurable:true,value:{writeText:async () => {throw new Error('clipboard blocked')}}}); document.querySelector('.metric-copy').click()",
+        );
+        await until(
+          () => evaluate("!!document.querySelector('.metric-copy-fallback input')"),
+          `manual link at ${width}`,
+        );
+        assert.equal(
+          await evaluate('document.documentElement.scrollWidth <= innerWidth'),
+          true,
+          `${route} manual link bounds at ${width}`,
+        );
+        if (route === '/assets/aave' && width === 390)
+          await screenshot('aave-copy-fallback-390.png', false);
+        await keyPress('Escape');
+        await evaluate(
+          "document.querySelector('.guide-explanation > summary').click(); document.querySelector('.guide-terms > summary').click()",
+        );
+        const readingDimensions = await evaluate(
+          '({content:document.documentElement.scrollWidth,viewport:innerWidth})',
+        );
+        assert.ok(
+          readingDimensions.content <= readingDimensions.viewport,
+          `${route} expanded reading aids at ${width}: ${JSON.stringify(readingDimensions)}`,
+        );
+        assert.equal(
+          await evaluate("document.querySelector('.guide-explanation > dl').children.length"),
+          6,
+        );
+        if (route === '/assets/aave' && [390, 1440].includes(width)) {
+          await evaluate("document.querySelector('.guide-terms').scrollIntoView({block:'center'})");
+          await screenshot(`aave-terms-${width}.png`, false);
+        }
+        await evaluate("document.querySelector('.guide-explanation > summary').click()");
         await evaluate("document.querySelector('.asset-events > summary').click()");
         const expandedDimensions = await evaluate(
           '({content:document.documentElement.scrollWidth,viewport:innerWidth})',
@@ -1082,33 +1521,112 @@ try {
           `${route} ecosystem at ${width}: ${JSON.stringify(ecosystemDimensions)}`,
         );
         await evaluate("document.querySelector('.asset-ecosystem > summary').click()");
+        await evaluate("document.querySelector('.asset-supply > summary').click()");
+        await until(
+          () =>
+            evaluate(
+              "document.querySelector('.supply-grid').getAttribute('aria-busy') === 'false'",
+            ),
+          `${route} supply at ${width}`,
+        );
+        const supplyDimensions = await evaluate(
+          '({content:document.documentElement.scrollWidth,viewport:innerWidth})',
+        );
+        assert.ok(
+          supplyDimensions.content <= supplyDimensions.viewport,
+          `${route} supply at ${width}: ${JSON.stringify(supplyDimensions)}`,
+        );
+        if (route === '/assets/btc' && width === 390)
+          await screenshot('btc-supply-mobile.png', false);
+        await evaluate("document.querySelector('.asset-supply > summary').click()");
         assert.equal(
           await evaluate(`(() => {
           const a = document.querySelector('.guide-heading-row .asset-identity').getBoundingClientRect();
-          const b = document.querySelector('.breadcrumb').getBoundingClientRect();
+          const b = document.querySelector('.asset-back-link').getBoundingClientRect();
           return a.top < b.bottom && b.top < a.bottom;
         })()`),
           true,
           route + ' back link shares identity row',
         );
       }
-      if (route === '/settings' && width === 390) await screenshot('settings-mobile.png');
+      if (route === '/settings') {
+        if (width === 390) await screenshot('settings-mobile.png');
+        await evaluate("document.querySelector('.diagnostic-details > summary').click()");
+        const expandedDimensions = await evaluate(
+          '({content:document.documentElement.scrollWidth,viewport:innerWidth})',
+        );
+        assert.ok(
+          expandedDimensions.content <= expandedDimensions.viewport,
+          `diagnostics at ${width}`,
+        );
+        await evaluate("document.querySelector('.diagnostic-details > summary').click()");
+      }
     }
   }
   assert.equal(
-    requests.filter((r) => r.method === 'POST' && new URL(r.url).pathname === '/api/data/refresh')
-      .length,
-    0,
-    'navigation and polling must not write refresh requests',
+    requests
+      .filter((r) => r.method === 'POST' && new URL(r.url).pathname === '/api/data/refresh')
+      .every((r) => new URL(r.documentURL).pathname.startsWith('/assets/')),
+    true,
+    'only explicit supply expansion may automatically register an update',
   );
   checks.push(
-    'single settings entry, no legacy sections, eight pages at five widths, no automatic refresh POST',
+    'single settings entry, no legacy sections, nine pages including focused exact values and manual-copy fallbacks at five widths; no refresh writes from navigation alone',
+  );
+  const healthFixture = new Database(path.join(dataDir, 'northstar.sqlite'));
+  const healthStamp = new Date().toISOString();
+  const healthInsert = healthFixture.prepare(
+    'INSERT INTO feed_observations (id,binding_id,value,observed_at,source_published_at,fetched_at,available_at,revision,response_sha256,adapter_version) VALUES (?,?,?,?,?,?,?,1,?,?)',
+  );
+  // This database was created in the isolated test directory; absent readings have no observation.
+  healthFixture
+    .prepare("DELETE FROM feed_observations WHERE binding_id LIKE '%:circulating:%'")
+    .run();
+  for (const binding of feedBindings.filter(
+    (binding) => binding.source === 'coinmarketcap' && marketColumns.includes(binding.metric),
+  )) {
+    healthInsert.run(
+      crypto.randomUUID(),
+      binding.id,
+      '1',
+      healthStamp,
+      healthStamp,
+      healthStamp,
+      healthStamp,
+      'd'.repeat(64),
+      'ui-coverage-fixture',
+    );
+  }
+  healthFixture.close();
+  await navigate('/settings', '.source-panel');
+  assert.equal(
+    await evaluate("document.querySelector('.diagnostic-health').innerText.includes('行情待更新')"),
+    true,
+  );
+  assert.equal(
+    await evaluate("document.querySelector('.diagnostic-health').innerText.includes('行情完整')"),
+    false,
+  );
+  assert.equal(
+    await evaluate("document.querySelector('.source-panel').innerText.includes('6 项缺失')"),
+    true,
+  );
+  const missingSupplyReport = await (await fetch(base + '/api/diagnostics')).json();
+  assert.equal(missingSupplyReport.coverage.fresh, assets.length * marketColumns.length);
+  assert.equal(missingSupplyReport.overview_coverage.missing, assets.length);
+  await screenshot('settings-missing-supply.png', false);
+  checks.push(
+    'fresh core quotes with missing circulating supply: settings and exported overview coverage stay incomplete',
   );
   await navigate('/overview', '.refresh-button');
+  const beforeManual = requests.filter(
+    (r) => r.method === 'POST' && new URL(r.url).pathname === '/api/data/refresh',
+  ).length;
   await evaluate("document.querySelector('.refresh-button').click()");
   await until(
     () =>
-      requests.some((r) => r.method === 'POST' && new URL(r.url).pathname === '/api/data/refresh'),
+      requests.filter((r) => r.method === 'POST' && new URL(r.url).pathname === '/api/data/refresh')
+        .length > beforeManual,
     'icon refresh action',
   );
   const refreshed = await fetch(base + '/api/data/refresh', {
@@ -1123,23 +1641,74 @@ try {
   assert.equal(refreshed.status, 202);
   assert.deepEqual(errors, []);
   const report = {
+    run_id: run.id,
     checked_at: new Date().toISOString(),
+    version,
+    build_id: buildId,
+    lock_sha256: lockHash,
+    browser: path.basename(chrome),
     isolated_data: dataDir,
     worker_disabled: true,
     checks,
     browser_errors: errors,
   };
   await writeFile(path.join(output, 'report.json'), JSON.stringify(report, null, 2));
-  console.log(JSON.stringify(report, null, 2));
-} finally {
+  finalReport = report;
+  outcome = 'passed';
+} catch (error) {
   if (socket?.readyState === WebSocket.OPEN) {
-    await cdp('Browser.close').catch(() => {});
-    socket.close();
+    await screenshot('failure.png', false).catch(() => {});
   }
-  server?.kill();
-  browser?.kill();
-  await delay(500);
-  if (path.dirname(path.resolve(profile)) !== testRoot)
-    throw new Error('Unsafe browser cleanup path');
-  await rm(profile, { recursive: true, force: true, maxRetries: 6, retryDelay: 300 });
+  await writeFile(
+    path.join(output, 'failure.json'),
+    JSON.stringify(
+      {
+        failed_at: new Date().toISOString(),
+        version,
+        build_id: buildId,
+        message: error.message,
+        page:
+          socket?.readyState === WebSocket.OPEN
+            ? await evaluate(
+                `({url:location.href,focused:document.activeElement.outerHTML,tooltip:document.querySelector('[role=tooltip]')?.outerHTML, errors:${JSON.stringify(errors)}})`,
+              ).catch(() => null)
+            : null,
+      },
+      null,
+      2,
+    ),
+  ).catch(() => {});
+  throw error;
+} finally {
+  try {
+    if (socket?.readyState === WebSocket.OPEN) {
+      await cdp('Browser.close').catch(() => {});
+    }
+    socket?.close();
+    server?.kill();
+    browser?.kill();
+    await delay(500);
+    if (profile) {
+      if (path.dirname(path.resolve(profile)) !== testRoot)
+        throw new Error('Unsafe browser cleanup path');
+      await rm(profile, { recursive: true, force: true, maxRetries: 6, retryDelay: 300 });
+    }
+  } catch (error) {
+    outcome = 'failed';
+    await writeJsonAtomic(path.join(output, 'failure.json'), {
+      failed_at: new Date().toISOString(),
+      version,
+      build_id: buildId,
+      message: `Cleanup failed: ${error.message}`,
+    });
+    throw error;
+  } finally {
+    await run.complete(outcome, outcome === 'passed' ? 'report.json' : 'failure.json');
+  }
 }
+// Compatibility summary only; original reports/screenshots remain under runs/<id>/.
+await writeJsonAtomic(path.join(validationRoot, 'report.json'), {
+  ...finalReport,
+  artifacts: `runs/${run.id}`,
+});
+console.log(JSON.stringify({ ...finalReport, artifacts: output }, null, 2));

@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync } from 'node:fs';
+import { readFile } from 'node:fs/promises';
 import { assets } from '../src/config/assets.ts';
 import { feedAssets } from '../src/config/market-catalog.ts';
 import { assetInfo } from '../src/config/asset-info.ts';
@@ -8,6 +9,34 @@ import { assetEvents } from '../src/config/asset-events.ts';
 import { assetEcosystem } from '../src/config/asset-ecosystem.ts';
 import { assetDevelopment } from '../src/config/asset-development.ts';
 import { metricGuides } from '../src/config/metric-guide.ts';
+import { metricLesson } from '../src/config/metric-lessons.ts';
+
+test('internal ecosystem coverage stays in sync with every entry and its maintained evidence', async () => {
+  const coverage = JSON.parse(
+    await readFile(new URL('../docs/validation/ecosystem-coverage.json', import.meta.url), 'utf8'),
+  );
+  const { sources } = JSON.parse(
+    await readFile(
+      new URL('../docs/validation/public-content-links.json', import.meta.url),
+      'utf8',
+    ),
+  );
+  assert.ok(existsSync(new URL(`../${coverage.evidence_document}`, import.meta.url)));
+  assert.deepEqual(Object.keys(coverage.assets).sort(), Object.keys(assetEcosystem).sort());
+  for (const [asset, entries] of Object.entries(assetEcosystem)) {
+    const rows = coverage.assets[asset];
+    assert.deepEqual(rows.map((row) => row.id).sort(), entries.map((entry) => entry.id).sort());
+    for (const row of rows) {
+      for (const field of ['scenario', 'network_version', 'reason', 'replace_when'])
+        assert.ok(row[field]?.trim(), `${asset}/${row.id}: ${field}`);
+      const url = entries.find((entry) => entry.id === row.id).url;
+      assert.ok(
+        sources.some((source) => source.url === url && source.checked_at && source.evidence),
+        `${asset}/${row.id}: missing source evidence`,
+      );
+    }
+  }
+});
 
 function publicUrl(value) {
   const url = new URL(value);
@@ -19,6 +48,23 @@ function dateOnly(value) {
   assert.match(value, /^\d{4}-\d{2}-\d{2}$/);
   assert.equal(new Date(value).toISOString().slice(0, 10), value);
 }
+
+test('every metric has a complete lesson and asset-specific mechanisms stay distinct', () => {
+  for (const [asset, metrics] of Object.entries(metricGuides)) {
+    for (const metric of metrics) {
+      const lesson = metricLesson(asset, metric.key);
+      for (const key of ['calculation', 'example', 'crosscheck'])
+        assert.ok(lesson[key].length > 30, `${asset}/${metric.key}: ${key}`);
+      assert.equal(lesson.checks.length, 2);
+    }
+  }
+  assert.match(metricLesson('aave', 'liquidations').calculation, /抵押品/);
+  assert.match(metricLesson('hype', 'liquidations').calculation, /合约名义/);
+  assert.match(metricLesson('eth', 'staking').calculation, /ETH/);
+  assert.match(metricLesson('bnb', 'staking').calculation, /BNB/);
+  assert.match(metricLesson('hype', 'staking').calculation, /HYPE/);
+  assert.throws(() => metricLesson('btc', 'not-a-metric'), /Missing metric lesson/);
+});
 
 test('display, provider identities and every content catalog cover the same unique assets', () => {
   const slugs = assets.map((asset) => asset.slug).sort();
@@ -101,7 +147,7 @@ test('events preserve date semantics and ecosystem entries are unique official e
       } else assert.ok(['planned', 'postponed', 'cancelled'].includes(event.status));
     }
     const entries = assetEcosystem[asset.slug];
-    assert.ok(entries.length >= 2 && entries.length <= 4);
+    assert.ok(entries.length >= 4 && entries.length <= 6);
     assert.equal(new Set(entries.map((entry) => entry.id)).size, entries.length);
     const urls = entries.map((entry) => publicUrl(entry.url));
     assert.equal(new Set(urls).size, entries.length);

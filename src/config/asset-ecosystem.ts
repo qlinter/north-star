@@ -13,6 +13,13 @@ export type EcosystemEntry = {
 export const assetEcosystem: Record<AssetConfig['slug'], EcosystemEntry[]> = {
   btc: [
     {
+      id: 'phoenix',
+      name: 'Phoenix',
+      category: '闪电网络钱包',
+      purpose: 'ACINQ 开发的自托管 Bitcoin 钱包，支持通过闪电网络发送与接收比特币。',
+      url: 'https://phoenix.acinq.co/',
+    },
+    {
       id: 'btcpay',
       name: 'BTCPay Server',
       category: '支付',
@@ -25,6 +32,13 @@ export const assetEcosystem: Record<AssetConfig['slug'], EcosystemEntry[]> = {
       category: '桌面钱包',
       purpose: '管理 Bitcoin 交易与 UTXO，支持硬件钱包和多签。',
       url: 'https://sparrowwallet.com/',
+    },
+    {
+      id: 'umbrel',
+      name: 'umbrelOS',
+      category: '节点运行',
+      purpose: '在自己的设备上运行 Bitcoin 节点、验证区块并连接钱包的自托管系统。',
+      url: 'https://umbrel.com/umbrelos',
     },
   ],
   eth: [
@@ -49,6 +63,20 @@ export const assetEcosystem: Record<AssetConfig['slug'], EcosystemEntry[]> = {
       purpose: '在 Ethereum 等网络提供资产存入、抵押借款与流动性市场。',
       url: 'https://aave.com/',
     },
+    {
+      id: 'safe',
+      name: 'Safe',
+      category: '多签账户',
+      purpose: '为 Ethereum 等网络提供智能账户与多签资产管理，支持团队财库等协作场景。',
+      url: 'https://safe.global/',
+    },
+    {
+      id: 'ens',
+      name: 'ENS',
+      category: '域名与身份',
+      purpose: 'Ethereum 域名服务，将可读名称关联到地址与资料，方便识别账户和接收转账。',
+      url: 'https://ens.domains/',
+    },
   ],
   bnb: [
     {
@@ -64,6 +92,20 @@ export const assetEcosystem: Record<AssetConfig['slug'], EcosystemEntry[]> = {
       category: '借贷',
       purpose: '在 BNB Chain 提供资产存入与抵押借贷市场。',
       url: 'https://venus.io/',
+    },
+    {
+      id: 'lista',
+      name: 'Lista DAO',
+      category: '流动性质押 / 稳定币',
+      purpose: '提供 BNB 流动性质押代币 slisBNB，以及抵押借出 lisUSD 的稳定币产品。',
+      url: 'https://lista.org/',
+    },
+    {
+      id: 'bnb-staking',
+      name: 'BNB Chain Staking',
+      category: '原生质押',
+      purpose: '查看 BSC 验证者及 BNB 质押信息，了解原生委托；与流动性质押产品分开。',
+      url: 'https://www.bnbchain.org/en/bnb-staking',
     },
   ],
   sol: [
@@ -88,8 +130,29 @@ export const assetEcosystem: Record<AssetConfig['slug'], EcosystemEntry[]> = {
       purpose: '提供 SOL 原生与流动性质押，支持验证者委托管理。',
       url: 'https://marinade.finance/',
     },
+    {
+      id: 'kamino',
+      name: 'Kamino',
+      category: '借贷',
+      purpose: '在 Solana 提供资产存入、抵押借款与借贷金库，补充交易之外的资金使用场景。',
+      url: 'https://kamino.com/',
+    },
+    {
+      id: 'jito',
+      name: 'Jito',
+      category: '流动性质押 / MEV',
+      purpose: '提供 JitoSOL 流动性质押及 Solana 交易执行相关基础设施，连接质押与 MEV 生态。',
+      url: 'https://www.jito.network/',
+    },
   ],
   hype: [
+    {
+      id: 'hyperliquid',
+      name: 'Hyperliquid',
+      category: 'HyperCore 原生交易',
+      purpose: 'Hyperliquid 原生交易界面，查看现货与永续市场；与 HyperEVM 上的应用区分。',
+      url: 'https://app.hyperliquid.xyz/',
+    },
     {
       id: 'hyperlend',
       name: 'HyperLend',
@@ -111,8 +174,22 @@ export const assetEcosystem: Record<AssetConfig['slug'], EcosystemEntry[]> = {
       purpose: '在 HyperEVM 提供抵押借贷与 feUSD 稳定币相关产品。',
       url: 'https://www.usefelix.xyz/',
     },
+    {
+      id: 'kinetiq',
+      name: 'Kinetiq',
+      category: '流动性质押',
+      purpose: '为 HYPE 提供 kHYPE 流动性质押，将 HyperCore 质押与 HyperEVM 应用使用连接起来。',
+      url: 'https://kinetiq.xyz/',
+    },
   ],
   aave: [
+    {
+      id: 'aave-v3',
+      name: 'Aave V3',
+      category: '借贷界面',
+      purpose: '查看 Aave V3 各网络市场的资产存入与借款信息，使用前核对网络、版本及资产池。',
+      url: 'https://app.aave.com/',
+    },
     {
       id: 'gho',
       name: 'GHO',

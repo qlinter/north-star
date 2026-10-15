@@ -5,6 +5,8 @@ import {
   needsMarketFallback,
   selectMarketRow,
   marketMetrics,
+  overviewColumns,
+  summarizeMarketSources,
 } from '../src/shared/market-policy.ts';
 import { withTestDatabase } from './helpers/database.mjs';
 import { migrate, claim, finish, dashboard, requestRefresh } from '../src/server/db/feeds.ts';
@@ -32,6 +34,72 @@ function values(source, metrics = marketMetrics, asset = 'btc', at = new Date().
 }
 const primary = () =>
   feedAssets.flatMap((asset) => values('coinmarketcap', marketMetrics, asset.slug));
+
+test('overview includes circulating supply without changing core source selection or diagnostics coverage', () => {
+  const input = [
+    ...values('coinmarketcap', ['price', 'change24h', 'change7d', 'marketCap', 'volume24h']),
+    ...values('coingecko', ['circulating']),
+  ];
+  const core = selectMarketRow(input, 'btc');
+  const overview = selectMarketRow(input, 'btc', overviewColumns);
+  assert.equal(overview.source, core.source);
+  assert.equal(core.cells.length, 5);
+  assert.equal(overview.cells.length, 6);
+  const supply = overview.cells.find((cell) => cell.metric === 'circulating');
+  assert.equal(supply.reading, undefined);
+  assert.equal(supply.supplement.value, '0');
+  assert.equal(supply.supplement.source, 'coingecko');
+  assert.equal(summarizeMarketSources([overview]).length, 2);
+  const missing = selectMarketRow([], 'btc', overviewColumns).cells.find(
+    (cell) => cell.metric === 'circulating',
+  );
+  assert.equal(missing.reading, undefined);
+  assert.equal(missing.supplement, undefined);
+});
+
+test('market provenance covers only displayed sources and all displayed data times', () => {
+  const earlier = '2026-10-15T01:00:00.000Z';
+  const later = '2026-10-15T01:05:00.000Z';
+  const input = [
+    ...values('coinmarketcap', marketMetrics, 'btc', earlier),
+    ...values('coinmarketcap', marketMetrics, 'eth', later),
+    ...values('coingecko', marketMetrics, 'btc', later),
+  ];
+  const summary = summarizeMarketSources(
+    ['btc', 'eth'].map((asset) => selectMarketRow(input, asset)),
+  );
+  assert.deepEqual(summary, [
+    {
+      source: 'coinmarketcap',
+      first: earlier,
+      last: later,
+      unknownTime: false,
+      stale: false,
+      assets: ['btc', 'eth'],
+    },
+  ]);
+  assert.deepEqual(summarizeMarketSources([selectMarketRow([], 'btc')]), []);
+});
+
+test('market provenance retains supplemental sources, missing publication times and historical references', () => {
+  const input = [
+    ...values('coinmarketcap', ['price', 'change24h', 'change7d', 'marketCap']),
+    ...values('coingecko', ['volume24h']).map((value) => ({
+      ...value,
+      source_published_at: null,
+      fetched_at: new Date().toISOString(),
+      stale: true,
+    })),
+  ];
+  const summary = summarizeMarketSources([selectMarketRow(input, 'btc')]);
+  assert.equal(summary.length, 2);
+  assert.equal(summary[1].source, 'coingecko');
+  assert.equal(summary[1].first, null);
+  assert.equal(summary[1].last, null);
+  assert.equal(summary[1].unknownTime, true);
+  assert.equal(summary[1].stale, true);
+  assert.deepEqual(summary[1].assets, ['btc']);
+});
 
 test('each registered market field can trigger fallback; zero and complete primary do not', () => {
   assert.equal(needsMarketFallback(primary()), false);
@@ -62,6 +130,23 @@ test('fresh primary price with missing volume selects a complete fallback row wi
     selectMarketRow([...values('coinmarketcap'), ...values('coingecko')], 'btc').source,
     'coinmarketcap',
   );
+});
+
+test('latest primary errors trigger fallback and prefer healthy rows with equal fresh coverage', () => {
+  for (const issue of ['HTTP 429', 'HTTP 403', '本轮 41/42 项有值']) {
+    const cached = primary().map((value) => ({ ...value, issue }));
+    assert.equal(needsMarketFallback(cached), true, issue);
+    const backup = feedAssets.flatMap((asset) => values('coingecko', marketMetrics, asset.slug));
+    for (const asset of feedAssets) {
+      assert.equal(selectMarketRow([...cached, ...backup], asset.slug).source, 'coingecko');
+      // A healthy but incomplete backup cannot displace a more complete fresh row.
+      assert.equal(
+        selectMarketRow([...cached, ...values('coingecko', ['price'], asset.slug)], asset.slug)
+          .source,
+        'coinmarketcap',
+      );
+    }
+  }
 });
 
 test('complementary partial rows keep one main source and explicitly separate the supplemental observation', () => {

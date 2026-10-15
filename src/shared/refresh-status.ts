@@ -1,20 +1,14 @@
-import { feedAssets } from '../config/market-catalog.ts';
 import type { Dashboard } from './dashboard.ts';
-import { freshMarketValue, selectMarketRow } from './market-policy.ts';
+import { marketCoverage } from './market-policy.ts';
 
 export function refreshPending(data: Dashboard) {
   return data.jobs.some((job) => job.state === 'running' || job.next_run <= data.as_of);
 }
 
 export function refreshStatus(data: Dashboard): string | null {
-  const rows = feedAssets.map((asset) => selectMarketRow(data.values, asset.slug));
-  const fresh = rows.filter((row) =>
-    row.cells.every((cell) => freshMarketValue(cell.reading) || freshMarketValue(cell.supplement)),
-  ).length;
-  if (fresh === rows.length) return null;
-  const cached = rows.some((row) =>
-    row.cells.some((cell) => cell.reading?.value != null || cell.supplement?.value != null),
-  );
+  const coverage = marketCoverage(data.values);
+  if (coverage.fresh === coverage.total) return null;
+  const cached = coverage.fresh + coverage.stale > 0;
   const next = data.jobs
     .map((job) => job.next_run)
     .filter((at) => at > data.as_of)

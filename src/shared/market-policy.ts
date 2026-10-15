@@ -2,8 +2,16 @@ import { feedAssets } from '../config/market-catalog.ts';
 import type { FeedValue } from './dashboard.ts';
 
 export const marketColumns = ['price', 'change24h', 'change7d', 'marketCap', 'volume24h'] as const;
-// Supply is also collected even though it is not a column in the compact market table.
+// Core quote coverage uses five fields; supply is collected alongside them for display.
 export const marketMetrics = [...marketColumns, 'circulating', 'totalSupply'] as const;
+export const overviewColumns = [
+  'price',
+  'change24h',
+  'change7d',
+  'marketCap',
+  'circulating',
+  'volume24h',
+] as const;
 export const marketSources = ['coinmarketcap', 'coingecko'] as const;
 export type MarketSource = (typeof marketSources)[number];
 
@@ -13,22 +21,23 @@ export function freshMarketValue(value: FeedValue | undefined): boolean {
 
 export function needsMarketFallback(values: FeedValue[]) {
   return feedAssets.some((asset) =>
-    marketMetrics.some(
-      (metric) =>
-        !freshMarketValue(
-          values.find(
-            (value) =>
-              value.asset === asset.slug &&
-              value.source === 'coinmarketcap' &&
-              value.metric === metric,
-          ),
-        ),
-    ),
+    marketMetrics.some((metric) => {
+      const primary = values.find(
+        (value) =>
+          value.asset === asset.slug && value.source === 'coinmarketcap' && value.metric === metric,
+      );
+      // A retained fresh cache is not evidence that the latest request succeeded.
+      return !freshMarketValue(primary) || Boolean(primary?.issue);
+    }),
   );
 }
 
 // This is a display policy only. It never builds a mixed-source statistical series.
-export function selectMarketRow(values: FeedValue[], asset: string) {
+export function selectMarketRow(
+  values: FeedValue[],
+  asset: string,
+  displayColumns: readonly (typeof marketMetrics)[number][] = marketColumns,
+) {
   const find = (source: MarketSource, metric: string) =>
     values.find(
       (value) => value.asset === asset && value.source === source && value.metric === metric,
@@ -41,6 +50,7 @@ export function selectMarketRow(values: FeedValue[], asset: string) {
       columns.filter(freshMarketValue).length,
       Number(price?.value !== null && price?.value !== undefined),
       columns.filter((value) => value?.value !== null && value?.value !== undefined).length,
+      Number(columns.every((value) => !value?.issue)),
     ];
   };
   const primaryScore = score('coinmarketcap');
@@ -60,7 +70,7 @@ export function selectMarketRow(values: FeedValue[], asset: string) {
   return {
     source,
     price: find(source, 'price'),
-    cells: marketColumns.map((metric) => {
+    cells: displayColumns.map((metric) => {
       const reading = find(source, metric);
       const alternate = find(other, metric);
       // A supplement is separate and labelled, never silently substituted into the row.
@@ -77,4 +87,45 @@ export function selectMarketRow(values: FeedValue[], asset: string) {
       };
     }),
   };
+}
+
+// Coverage follows the displayed cells, including explicitly labelled fallback values.
+export function marketCoverage(
+  values: FeedValue[],
+  columns: readonly (typeof marketMetrics)[number][] = overviewColumns,
+) {
+  const cells = feedAssets.flatMap((asset) => selectMarketRow(values, asset.slug, columns).cells);
+  const fresh = cells.filter(
+    (cell) => freshMarketValue(cell.reading) || freshMarketValue(cell.supplement),
+  ).length;
+  const cached = cells.filter(
+    (cell) => cell.reading?.value != null || cell.supplement?.value != null,
+  ).length;
+  return { fresh, stale: cached - fresh, missing: cells.length - cached, total: cells.length };
+}
+
+// Describe only observations actually displayed, including separately labelled supplements.
+export function summarizeMarketSources(rows: ReturnType<typeof selectMarketRow>[]) {
+  return marketSources.flatMap((source) => {
+    const readings = rows
+      .flatMap((row) => row.cells.flatMap((cell) => [cell.reading, cell.supplement]))
+      .filter((reading): reading is FeedValue =>
+        Boolean(reading && reading.source === source && reading.value !== null),
+      );
+    if (!readings.length) return [];
+    const times = readings
+      .map((reading) => reading.source_published_at)
+      .filter((at): at is string => at !== null)
+      .sort();
+    return [
+      {
+        source,
+        first: times[0] ?? null,
+        last: times.at(-1) ?? null,
+        unknownTime: times.length !== readings.length,
+        stale: readings.some((reading) => reading.stale),
+        assets: [...new Set(readings.map((reading) => reading.asset))],
+      },
+    ];
+  });
 }

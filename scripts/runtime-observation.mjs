@@ -45,7 +45,7 @@ export function runtimeSample(diagnostics, session) {
   const checkedAt = dateTime(diagnostics.checked_at);
   if (!checkedAt) throw new Error('Invalid observation timestamp.');
   return {
-    format_version: 1,
+    format_version: 2,
     session,
     checked_at: checkedAt,
     app_version: /^\d+\.\d+\.\d+$/.test(diagnostics.app_version)
@@ -57,6 +57,7 @@ export function runtimeSample(diagnostics, session) {
       : 'unknown',
     heartbeat_at: dateTime(diagnostics.worker?.heartbeat_at),
     coverage: coverage(diagnostics.coverage),
+    overview_coverage: coverage(diagnostics.overview_coverage),
     sources: (diagnostics.sources ?? [])
       .filter((source) => ['coinmarketcap', 'coingecko'].includes(source.id))
       .map((source) => ({
@@ -85,6 +86,11 @@ const online = (sample) => {
 };
 const fresh = (sample) =>
   online(sample) && sample.coverage?.total > 0 && sample.coverage.fresh === sample.coverage.total;
+const overviewKnown = (sample) => sample.overview_coverage?.total > 0;
+const overviewFresh = (sample) =>
+  online(sample) &&
+  overviewKnown(sample) &&
+  sample.overview_coverage.fresh === sample.overview_coverage.total;
 
 export function summarizeRuntime(samples) {
   // Ignore duplicated checkpoints; credit only short, same-process observed intervals.
@@ -96,9 +102,13 @@ export function summarizeRuntime(samples) {
   const sessions = new Map();
   const intervals = [];
   const freshIntervals = [];
+  const overviewIntervals = [];
+  const overviewFreshIntervals = [];
   let interrupted = 0;
   const recovered = [];
   const degraded = new Map();
+  const overviewDegraded = new Map();
+  const overviewRecovered = [];
   for (const sample of sorted) {
     const previous = sessions.get(sample.session);
     const gap = previous ? Date.parse(sample.checked_at) - Date.parse(previous.checked_at) : 0;
@@ -106,9 +116,15 @@ export function summarizeRuntime(samples) {
     if (continuous && online(previous) && online(sample)) {
       intervals.push([Date.parse(previous.checked_at), Date.parse(sample.checked_at)]);
       if (fresh(previous) && fresh(sample)) freshIntervals.push(intervals.at(-1));
+      if (overviewKnown(previous) && overviewKnown(sample)) {
+        overviewIntervals.push(intervals.at(-1));
+        if (overviewFresh(previous) && overviewFresh(sample))
+          overviewFreshIntervals.push(intervals.at(-1));
+      }
     } else if (previous && gap > maximumSampleGapMs) {
       interrupted++;
       degraded.delete(sample.session);
+      overviewDegraded.delete(sample.session);
     }
     if (online(sample) && !fresh(sample) && !degraded.has(sample.session))
       degraded.set(sample.session, sample.checked_at);
@@ -122,6 +138,23 @@ export function summarizeRuntime(samples) {
       degraded.delete(sample.session);
     }
     if (!online(sample)) degraded.delete(sample.session);
+    if (!online(sample) || !overviewKnown(sample)) overviewDegraded.delete(sample.session);
+    else if (!overviewFresh(sample) && !overviewDegraded.has(sample.session))
+      overviewDegraded.set(sample.session, sample.checked_at);
+    else if (
+      continuous &&
+      overviewKnown(previous) &&
+      overviewFresh(sample) &&
+      overviewDegraded.has(sample.session)
+    ) {
+      overviewRecovered.push({
+        first_degraded_at: overviewDegraded.get(sample.session),
+        recovered_at: sample.checked_at,
+        sampled_seconds:
+          (Date.parse(sample.checked_at) - Date.parse(overviewDegraded.get(sample.session))) / 1000,
+      });
+      overviewDegraded.delete(sample.session);
+    }
     sessions.set(sample.session, sample);
   }
   const unionSeconds = (rows) => {
@@ -141,7 +174,7 @@ export function summarizeRuntime(samples) {
   };
   const observedSeconds = unionSeconds(intervals);
   return {
-    format_version: 1,
+    format_version: 2,
     sample_count: sorted.length,
     first_sample_at: sorted[0]?.checked_at ?? null,
     last_sample_at: sorted.at(-1)?.checked_at ?? null,
@@ -154,6 +187,20 @@ export function summarizeRuntime(samples) {
       sample.sources.some((source) => source.issue === 'RATE_LIMITED'),
     ).length,
     recovery_samples: recovered,
+    overview: {
+      observed_samples: sorted.filter(overviewKnown).length,
+      unobserved_samples: sorted.filter((sample) => !overviewKnown(sample)).length,
+      sampled_observed_seconds: unionSeconds(overviewIntervals),
+      sampled_unobserved_online_seconds: Math.max(
+        0,
+        observedSeconds - unionSeconds(overviewIntervals),
+      ),
+      sampled_fresh_seconds: unionSeconds(overviewFreshIntervals),
+      degraded_samples: sorted.filter(
+        (sample) => online(sample) && overviewKnown(sample) && !overviewFresh(sample),
+      ).length,
+      recovery_samples: overviewRecovered,
+    },
     observation_stage:
       observedSeconds >= 14 * 86400
         ? '14_days_observed'
@@ -161,7 +208,7 @@ export function summarizeRuntime(samples) {
           ? '7_days_observed'
           : 'collecting',
     meaning:
-      'Observed intervals are estimates between online checkpoints at most 90 seconds apart in the same process. Restarts and longer gaps are unobserved, not failures or online time. Source states are checkpoint counts, not request success rates. Reaching 7/14 days does not by itself certify stability.',
+      'Top-level freshness retains core quote coverage. Overview coverage is independent; legacy or absent overview fields are unobserved, never backfilled as fresh or failed. Intervals require online checkpoints at most 90 seconds apart in one process. Restarts and gaps are unobserved. Source states count checkpoints, not requests; observed days do not certify stability.',
   };
 }
 
@@ -192,11 +239,13 @@ export async function readRuntimeReport(directory, days = 30, now = new Date()) 
     for (const line of (await readFile(file, 'utf8')).split(/\r?\n/).filter(Boolean)) {
       try {
         const raw = JSON.parse(line);
-        if (raw.format_version !== 1) throw new Error('Unsupported observation record.');
+        if (![1, 2].includes(raw.format_version))
+          throw new Error('Unsupported observation record.');
         // Revalidate stored records, keeping unknown or malformed text out of the report.
         const sample = runtimeSample(
           {
             ...raw,
+            overview_coverage: raw.format_version === 2 ? raw.overview_coverage : null,
             storage: { state: raw.storage },
             worker: { state: raw.worker, heartbeat_at: raw.heartbeat_at },
             sources: raw.sources?.map((source) => ({ ...source, issue: { code: source.issue } })),

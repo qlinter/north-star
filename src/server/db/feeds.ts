@@ -365,15 +365,16 @@ export function finish(
               : result.state === 'partial'
                 ? Math.min(interval, 21600)
                 : interval;
+      const nextRun = new Date(
+        Date.parse(finished) + Math.max(wait, result.source_backoff_seconds ?? 0) * 1000,
+      ).toISOString();
       if (result.source_backoff_seconds) {
-        const sourceAfter = new Date(
-          Date.parse(finished) + result.source_backoff_seconds * 1000,
-        ).toISOString();
+        // Persist the full rate-limit wait so sibling jobs and refresh share it.
         db.prepare(
           'INSERT INTO feed_meta VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value=max(value, excluded.value)',
-        ).run(`source_after:${spec.source}`, sourceAfter);
+        ).run(`source_after:${spec.source}`, nextRun);
         db.prepare('UPDATE feed_jobs SET next_run=max(next_run, ?) WHERE source=?').run(
-          sourceAfter,
+          nextRun,
           spec.source,
         );
       }
@@ -382,9 +383,7 @@ export function finish(
       last_success=CASE WHEN ? THEN ? ELSE last_success END WHERE id=?`,
       ).run(
         result.state,
-        new Date(
-          Date.parse(finished) + Math.max(wait, result.source_backoff_seconds ?? 0) * 1000,
-        ).toISOString(),
+        nextRun,
         result.error,
         failures,
         Number(checked.length > 0),
@@ -413,13 +412,15 @@ export function requestRefresh(db: Database.Database, id: string, now: string) {
           .changes > 0;
       if (created) {
         // Recover old exponential network backoff after connectivity is repaired.
-        // Never bypass the normal interval, active leases, or provider Retry-After.
+        // Never bypass the normal interval, active leases, or a rate-limit schedule,
+        // including old versions whose source cooldown was shorter than next_run.
         for (const id of guideJobIds) {
           const interval = jobById.get(id)!.seconds;
           const before = new Date(Date.parse(now) - interval * 1000).toISOString();
           db.prepare(
             `UPDATE feed_jobs SET next_run=min(next_run, ?) WHERE id=?
           AND state='failed' AND owner IS NULL AND last_attempt<=?
+          AND (error IS NULL OR error NOT LIKE '%HTTP 429%')
           AND NOT EXISTS (SELECT 1 FROM feed_meta WHERE key='source_after:'||feed_jobs.source AND value>?)`,
           ).run(now, id, before, now);
         }

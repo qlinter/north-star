@@ -253,16 +253,21 @@ export async function fetchSourceText(
       `来源请求失败（HTTP ${response.status}）；保留旧值，稍后重试`,
     );
     if (response.status === 429) {
-      const retry = response.headers.get('retry-after');
+      const retry = response.headers.get('retry-after')?.trim();
+      const now = Date.now();
       const seconds =
         retry && /^\d+$/.test(retry)
           ? Number(retry)
           : retry
-            ? (Date.parse(retry) - Date.now()) / 1000
+            ? Math.ceil((Date.parse(retry) - now) / 1000)
             : 300;
-      error.sourceBackoffSeconds = Number.isFinite(seconds)
-        ? Math.max(300, Math.min(21600, seconds))
-        : 300;
+      // The exponential backoff cap must not shorten a valid provider wait.
+      error.sourceBackoffSeconds =
+        Number.isSafeInteger(seconds) &&
+        seconds >= 0 &&
+        Number.isFinite(new Date(now + seconds * 1000).getTime())
+          ? Math.max(300, seconds)
+          : 300;
     }
     throw error;
   }

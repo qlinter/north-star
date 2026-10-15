@@ -4,9 +4,9 @@
   "sources": [
     {
       "url": "https://bitcoin.org/",
-      "checked_at": "2026-10-05",
+      "checked_at": "2026-10-15",
       "method": "anonymous-page-content",
-      "evidence": "匿名正文跳转至 /en/ 并呈现 Bitcoin 点对点货币介绍及入门 / 开发入口。核对项目基础网站身份与语言跳转，不将网站主页当作网络实时状态。"
+      "evidence": "匿名正文按同域语言跳转到 /en/，实际呈现开放点对点网络介绍、Getting Started、Developer Documentation、White Paper 与节点入口。核对基础网站及语言跳转，不把项目首页当实时网络数据。"
     },
     {
       "url": "https://developer.bitcoin.org/",
@@ -42,10 +42,9 @@
     },
     {
       "url": "https://etherscan.io/",
-      "checked_at": "2026-10-04",
-      "method": "documented-reference",
-      "reference": "docs/validation/asset-info-sources.md",
-      "evidence": "沿用既有基础资料中的 eth 区块浏览器 · Etherscan 域名与身份记录；本轮未重新验收外站动态数据。"
+      "checked_at": "2026-10-15",
+      "method": "anonymous-browser-render",
+      "evidence": "匿名浏览器实际读到 Ethereum 区块浏览器身份、Gas、Finalized/Safe Block、最新区块/时间和交易；登录并不阻挡公共字段。验证基础浏览器入口，不称其首页为链费用完整历史序列。"
     },
     {
       "url": "https://blog.ethereum.org/2014/07/22/launching-the-ether-sale",
@@ -83,22 +82,21 @@
     },
     {
       "url": "https://bscscan.com/",
-      "checked_at": "2026-10-05",
+      "checked_at": "2026-10-15",
       "method": "anonymous-browser-render",
-      "evidence": "匿名浏览器实际呈现 BNB Smart Chain Explorer、交易量 / TPS、Med Gas Price、最新区块 / 验证者与相对时间，以及最新交易。确认链级区块浏览器身份与可公开读取；首页不是完整历史链费用统计，不采用广告或钱包功能。正文通道 403 不等同本次浏览器数据不可读。"
+      "evidence": "匿名浏览器实际读到 BNB Smart Chain 浏览器身份、Gas、Latest Block、Voting Power、最新区块/验证者/交易。登录不阻挡公共字段，首页统计不替代完整历史链费用或独立控制实体分布。"
     },
     {
       "url": "https://www.binance.com/en/academy/articles/what-is-bnb",
-      "checked_at": "2026-10-05",
+      "checked_at": "2026-10-15",
       "method": "anonymous-page-content",
-      "evidence": "匿名读取官方 Academy 的 2017 年 ICO 历史：1 亿 BNB 占当时一半供给，以及代币迁移、质押和治理用途。"
+      "evidence": "匿名官方正文 History 说明 2017 ICO、出售 1 亿枚占初始一半，以及从 Ethereum ERC-20 到 BSC 代币标准的演变；当前用途包括交易费、质押和治理。历史发行不代表当前流通量，不采纳营销收益建议。"
     },
     {
       "url": "https://www.bnbchain.org/en/blog/22nd-bnb-burn",
-      "checked_at": "2026-10-04",
-      "method": "documented-reference",
-      "reference": "docs/validation/asset-info-sources.md",
-      "evidence": "沿用既有基础资料中的 bnb Auto-Burn 说明 域名与身份记录；本轮未重新验收外站动态数据。"
+      "checked_at": "2026-10-15",
+      "method": "anonymous-page-content",
+      "evidence": "匿名官方 2023-01-17 公告说明第 22 次销毁、Auto-Burn 与 Pioneer Burn 的关系、最终 1 亿 BNB 目标及独立 BEP-95 机制。此页是历史机制依据，不作为当前总供给或最新季度记录。"
     },
     {
       "url": "https://www.bnbchain.org/en/blog/introducing-bep-95-with-a-real-time-burning-mechanism",
@@ -123,9 +121,9 @@
     },
     {
       "url": "https://explorer.solana.com/",
-      "checked_at": "2026-10-05",
+      "checked_at": "2026-10-15",
       "method": "anonymous-browser-render",
-      "evidence": "匿名浏览器实际呈现 Mainnet Beta 的 Circulating Supply、Active Stake、Slot / Block height、UTC Cluster time、平均 Slot time、Epoch 和 TPS。核对网络与字段时间；舍入供给数不替代本地精确缓存，TPS 未剔除投票交易，不当用户交易量。未登录或连接钱包。"
+      "evidence": "匿名浏览器实际呈现 Mainnet Beta CONNECTED、Circulating Supply、Active Stake、Slot/Block height、UTC Cluster time、Epoch/TPS，以及尚未主网启用的 Alpenglow feature gate。舍入供给不替代精确行情，TPS 不当剔除投票后的用户交易量。"
     },
     {
       "url": "https://solana.com/news/solana-foundation-transparency-reports",
@@ -168,9 +166,9 @@
     },
     {
       "url": "https://hyperfnd.medium.com/hype-genesis-1830a4dc2e3f",
-      "checked_at": "2026-10-05",
+      "checked_at": "2026-10-15",
       "method": "anonymous-page-content",
-      "evidence": "匿名读取创世原文，2024-11-28 发布，创世分配另定 11-29；31% 等六类分配及贡献者一年锁定已核对，不能推算统一月度释放表。"
+      "evidence": "匿名读取 Hyper Foundation 原文，公告日期 2024-11-28，与 11-29 07:30 UTC 创世时点分开；原公告上限 10 亿、六项创世分配、贡献者锁定一年及 2027–2028/之后归属说明可读。不从年份推出逐月释放量，公告上限不等于当前总量。"
     },
     {
       "url": "https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/hyperevm",
@@ -181,16 +179,15 @@
     },
     {
       "url": "https://aave.com/",
-      "checked_at": "2026-10-05",
-      "method": "documented-reference",
-      "reference": "docs/validation/asset-ecosystem-sources.md",
-      "evidence": "| ETH · Aave | [项目网站](https://aave.com/) | [官方 V3 概览](https://aave.com/docs/aave-v3/overview)说明存入、借款与市场，官方资料包含 Ethereum 及多链部署；不将 Aave 称为 ETH 独占应用。 |"
+      "checked_at": "2026-10-15",
+      "method": "anonymous-page-content",
+      "evidence": "匿名官网正文呈现非托管抵押借贷介绍、AAVE 治理用途和 Aave Pro / V4 产品入口，核对项目身份。首页演示利率及营销统计不作为实际收益承诺，不混为 V3 单池数据。"
     },
     {
       "url": "https://aave.com/docs/ecosystem/aave",
-      "checked_at": "2026-10-05",
+      "checked_at": "2026-10-15",
       "method": "anonymous-page-content",
-      "evidence": "匿名读取官方 ERC-20 身份、治理与回购说明；回购进入储备，未采用预算为执行数据。"
+      "evidence": "匿名官方正文读取 AAVE 的 Ethereum ERC-20 治理身份、投票/委托、流动性池及回购程序：购得代币进入 DAO Ecosystem Reserve，由治理批准使用而非销毁。预算与周期可调整，不当作已成交量；此页不是实时回购报表。"
     },
     {
       "url": "https://etherscan.io/address/0x7Fc66500c84A76Ad7e9c93437bFc5Ac33E2DDaE9",
@@ -231,9 +228,9 @@
     },
     {
       "url": "https://solana.com/upgrades/alpenglow",
-      "checked_at": "2026-10-05",
+      "checked_at": "2026-10-15",
       "method": "anonymous-page-content",
-      "evidence": "匿名读取官方 feature gate 表，主网仍为 Not activated；页面 Q3 2026 预期已经过去，未给一致的确定日期。Votor / Rotor 分期不等于共识已经切换，保持计划中和日期待定。"
+      "evidence": "匿名官方正文 Updated October 2026 明确预期主网 epoch 1064 于 2026-10-21 约 15:00 UTC 开始；feature gate 状态仍为 Mainnet Not activated。Votor 为首期，Rotor 后续且尚未安排日期。将事件由日期待定更新为该计划日期，仍计划中，不用日期推断实际启用。"
     },
     {
       "url": "https://solana.com/upgrades/larger-transaction-sizes",
@@ -243,9 +240,9 @@
     },
     {
       "url": "https://hyperfnd.medium.com/hyperliquids-permissionless-validator-network-secured-by-the-community-ad0057cfad71",
-      "checked_at": "2026-10-05",
+      "checked_at": "2026-10-15",
       "method": "anonymous-page-content",
-      "evidence": "匿名读取基金会回顾，2025-05-14 发布而开放注册发生于 04-21；不采用旧文的活跃验证者数量作为今天集合。"
+      "evidence": "匿名读取 Hyper Foundation 2025-05-14 回顾，正文明确验证者集合于 2025-04-21 开放，公告日与发生日分开。开放注册不等于所有节点同时参与共识，不从基金会委托推断完整独立控制实体分布。"
     },
     {
       "url": "https://aave.com/blog/aave-v4-live-avalanche",
@@ -255,9 +252,9 @@
     },
     {
       "url": "https://aave.com/blog/aave-v4-live-ethereum",
-      "checked_at": "2026-10-05",
+      "checked_at": "2026-10-15",
       "method": "anonymous-page-content",
-      "evidence": "匿名读取 2026-03-30 官方公告，正文确认 V4 在 Ethereum 主网上线，采用 Hub / Spoke；不表示全部 V3 已迁移。"
+      "evidence": "匿名官方公告日期 2026-03-30，明确 V4 已在 Ethereum 主网上线并解释共享流动性 Hub/Spoke。仍作为发生日期，不能扩大成全部 V3 市场已迁移；本轮重读不改变事件发生日。"
     },
     {
       "url": "https://btcpayserver.org/",
@@ -310,10 +307,9 @@
     },
     {
       "url": "https://raydium.io/",
-      "checked_at": "2026-10-05",
-      "method": "documented-reference",
-      "reference": "docs/validation/asset-ecosystem-sources.md",
-      "evidence": "| SOL · Raydium | [项目网站](https://raydium.io/) | 网站跳转 `/swap/`；[项目文档](https://docs.raydium.io/)介绍 Solana 上 AMM / CPMM / CLMM 的兑换与流动性池，[项目 SDK](https://github.com/raydium-io/raydium-sdk-V2)核对 Solana 钱包与池接口。应用正文未呈现，本轮不声称兑换报价已验证。 |"
+      "checked_at": "2026-10-15",
+      "method": "anonymous-browser-render",
+      "evidence": "匿名浏览器确认同域跳转 /swap/，呈现 Swap/Liquidity/Portfolio 与 SOL/RAY 界面；进入完整交互另有条款入口。本轮未接受条款、连接钱包或执行交易，仅验证生态入口身份与用途，不认证交易可用性。"
     },
     {
       "url": "https://marinade.finance/",
@@ -456,6 +452,72 @@
       "checked_at": "2026-10-05",
       "method": "anonymous-page-content",
       "evidence": "匿名读取官方 V3 实现仓库身份和内容；旧 aave-v3-origin 地址重定向到同名新仓库，产品使用当前地址。"
+    },
+    {
+      "url": "https://phoenix.acinq.co/",
+      "checked_at": "2026-10-15",
+      "method": "anonymous-page-content",
+      "evidence": "官网为 JavaScript 外壳；通过 ACINQ 官方仓库 https://github.com/ACINQ/phoenix/blob/master/README.md 核对自托管 Bitcoin / Lightning 钱包与官网域名，未安装或测试支付。"
+    },
+    {
+      "url": "https://umbrel.com/umbrelos",
+      "checked_at": "2026-10-15",
+      "method": "anonymous-page-content",
+      "evidence": "官方产品页 Bitcoin 区域明确提供节点运行、区块验证与钱包连接；仅收录节点工具用途，未下载安装系统。"
+    },
+    {
+      "url": "https://safe.global/",
+      "checked_at": "2026-10-15",
+      "method": "anonymous-page-content",
+      "evidence": "官方主页介绍智能账户、多签及资产管理；Ethereum 官方应用目录 https://ethereum.org/apps/ 同时列出 Safe，核对网络关联，不采用营销规模或安全承诺。"
+    },
+    {
+      "url": "https://ens.domains/",
+      "checked_at": "2026-10-15",
+      "method": "anonymous-page-content",
+      "evidence": "官方主页介绍 Ethereum Name Service、可读名称与地址关联；Ethereum 官方目录也列出 ENS，不承诺域名注册或解析可用性。"
+    },
+    {
+      "url": "https://lista.org/",
+      "checked_at": "2026-10-15",
+      "method": "anonymous-page-content",
+      "evidence": "官网正文有限；使用官方介绍 https://docs.bsc.lista.org/introduction 核对 BNB 流动性质押、slisBNB 与抵押借出 lisUSD，未验证交易或收益。"
+    },
+    {
+      "url": "https://www.bnbchain.org/en/bnb-staking",
+      "checked_at": "2026-10-15",
+      "method": "anonymous-page-content",
+      "evidence": "官方质押页面呈现 BNB Staking 与验证者 / 质押入口；用于识别原生委托用途，不转述实时数量和收益率。"
+    },
+    {
+      "url": "https://kamino.com/",
+      "checked_at": "2026-10-15",
+      "method": "anonymous-page-content",
+      "evidence": "官网与官方文档 https://kamino.com/docs 核对 Solana 借贷市场、资产存入与借贷金库；旧 docs.kamino.finance 跳转该文档，未测试资金操作。"
+    },
+    {
+      "url": "https://www.jito.network/",
+      "checked_at": "2026-10-15",
+      "method": "anonymous-page-content",
+      "evidence": "匿名官网正文呈现 JitoSOL 流动性质押、BAM 执行/区块构建及 JTO 治理入口，核对 Solana 生态与资本/执行基础设施用途。未连接钱包，不将首页未加载的统计作为真实零或承诺收益。"
+    },
+    {
+      "url": "https://app.hyperliquid.xyz/",
+      "checked_at": "2026-10-15",
+      "method": "anonymous-page-content",
+      "evidence": "应用为动态外壳；官方入门文档 https://hyperliquid.gitbook.io/hyperliquid-docs/onboarding/how-to-start-trading 明确链接 app.hyperliquid.xyz/trade 并说明现货 / 永续，未登录或执行交易。"
+    },
+    {
+      "url": "https://kinetiq.xyz/",
+      "checked_at": "2026-10-15",
+      "method": "anonymous-page-content",
+      "evidence": "官网与 https://kinetiq.xyz/docs 介绍 HYPE 质押和 kHYPE、验证者委托及 DeFi 使用；保留功能描述，不采用收益、最优或安全保证。"
+    },
+    {
+      "url": "https://app.aave.com/",
+      "checked_at": "2026-10-15",
+      "method": "anonymous-page-content",
+      "evidence": "应用为动态外壳；https://aave.com/docs/aave-v3/overview 页脚以 Aave V3 明确链接该域名，官方正文核对资产存入 / 借贷用途，未连接钱包。"
     }
   ]
 }

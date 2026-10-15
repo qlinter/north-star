@@ -3,6 +3,8 @@ import assert from 'node:assert/strict';
 import { mkdtemp, appendFile, rm, readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { mkdirSync } from 'node:fs';
+import { marketCoverage, overviewColumns } from '../src/shared/market-policy.ts';
+import { feedBindings } from '../src/config/feeds.ts';
 import {
   runtimeSample,
   summarizeRuntime,
@@ -79,6 +81,101 @@ test('degraded coverage and observed recovery are distinct from source rate limi
   assert.equal(report.rate_limited_samples, 4);
   assert.equal(report.recovery_samples[0].sampled_seconds, 120);
   assert.equal(summarizeRuntime([sample(0, true), sample(3600)]).recovery_samples.length, 0);
+});
+
+test('visible observation distinguishes missing supply, stale values, real zero and fallback recovery while core remains fresh', () => {
+  const values = feedBindings
+    .filter(
+      (binding) => binding.source === 'coinmarketcap' && overviewColumns.includes(binding.metric),
+    )
+    .map((binding) => ({
+      ...binding,
+      value: '0',
+      stale: false,
+      issue: null,
+      source_published_at: '2026-10-05T00:00:00.000Z',
+    }));
+  const missing = values.filter((value) => value.metric !== 'circulating');
+  const stale = values.map((value) => ({ ...value, stale: value.metric === 'circulating' }));
+  const fallback = feedBindings
+    .filter((binding) => binding.source === 'coingecko' && binding.metric === 'circulating')
+    .map((binding) => ({
+      ...binding,
+      value: '0',
+      stale: false,
+      issue: null,
+      source_published_at: '2026-10-05T00:00:00.000Z',
+    }));
+  const inputs = [missing, stale, [...missing, ...fallback], values];
+  const samples = inputs.map((input, index) =>
+    runtimeSample({ ...diagnostic(index * 60), overview_coverage: marketCoverage(input) }, session),
+  );
+  assert.deepEqual(
+    samples.map((row) => row.overview_coverage),
+    [
+      { fresh: 30, stale: 0, missing: 6, total: 36 },
+      { fresh: 30, stale: 6, missing: 0, total: 36 },
+      { fresh: 36, stale: 0, missing: 0, total: 36 },
+      { fresh: 36, stale: 0, missing: 0, total: 36 },
+    ],
+  );
+  const report = summarizeRuntime(samples);
+  assert.equal(samples[0].format_version, 2);
+  assert.equal(report.sampled_fresh_seconds, 180);
+  assert.equal(report.overview.sampled_observed_seconds, 180);
+  assert.equal(report.overview.sampled_fresh_seconds, 60);
+  assert.equal(report.overview.degraded_samples, 2);
+  assert.equal(report.overview.recovery_samples[0].sampled_seconds, 120);
+  assert.equal(report.overview.unobserved_samples, 0);
+});
+
+test('unknown visible samples interrupt recovery and are not counted as healthy or failed intervals', () => {
+  const visible = (seconds, fresh) =>
+    runtimeSample(
+      {
+        ...diagnostic(seconds),
+        overview_coverage: { fresh, stale: 36 - fresh, missing: 0, total: 36 },
+      },
+      session,
+    );
+  const report = summarizeRuntime([visible(0, 30), sample(60), visible(120, 36), visible(180, 36)]);
+  assert.equal(report.overview.observed_samples, 3);
+  assert.equal(report.overview.unobserved_samples, 1);
+  assert.equal(report.overview.sampled_observed_seconds, 60);
+  assert.equal(report.overview.sampled_unobserved_online_seconds, 120);
+  assert.equal(report.overview.sampled_fresh_seconds, 60);
+  assert.equal(report.overview.degraded_samples, 1);
+  assert.deepEqual(report.overview.recovery_samples, []);
+});
+
+test('mixed legacy and current files keep old overview coverage unobserved and preserve raw files', async () => {
+  const testRoot = path.resolve('.local/tests');
+  mkdirSync(testRoot, { recursive: true });
+  const directory = await mkdtemp(path.join(testRoot, 'runtime-mixed-'));
+  try {
+    const known = (seconds) => ({
+      ...sample(seconds),
+      overview_coverage: { fresh: 36, stale: 0, missing: 0, total: 36 },
+    });
+    const legacy = [
+      { ...known(0), format_version: 1 },
+      { ...known(60), format_version: 1 },
+    ];
+    const raw = [...legacy, known(120), known(180)].map(JSON.stringify).join('\n') + '\n';
+    const file = path.join(directory, '2026-10-05.jsonl');
+    await appendFile(file, raw);
+    const report = await readRuntimeReport(directory, 30, new Date('2026-10-05T01:00:00Z'));
+    assert.equal(report.sample_count, 4);
+    assert.equal(report.sampled_fresh_seconds, 180);
+    assert.equal(report.overview.unobserved_samples, 2);
+    assert.equal(report.overview.sampled_observed_seconds, 60);
+    assert.equal(report.overview.sampled_unobserved_online_seconds, 120);
+    assert.equal(await readFile(file, 'utf8'), raw);
+    assert.equal(report.unreadable_records_or_files, 0);
+  } finally {
+    assert.equal(path.dirname(path.resolve(directory)), testRoot);
+    await rm(directory, { recursive: true, force: true });
+  }
 });
 
 test('daily files tolerate partial writes and report missing samples without creating a database', async () => {

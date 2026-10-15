@@ -2,9 +2,14 @@
 import Link from 'next/link';
 import { sourceById } from '../../config/market-catalog';
 import type { FeedJob } from '../../shared/dashboard';
-import { freshMarketValue, selectMarketRow } from '../../shared/market-policy';
+import {
+  freshMarketValue,
+  overviewColumns,
+  selectMarketRow,
+  summarizeMarketSources,
+} from '../../shared/market-policy';
 import { useData } from './data-provider';
-import { AssetIdentity } from '../ui';
+import { AssetIdentity, PageHeading } from '../ui';
 import { Value } from './feed-value';
 import { dateLabel } from './format';
 import { RefreshControl } from './refresh-control';
@@ -69,12 +74,27 @@ export function MarketBoard() {
   const { data } = useData();
   const { order, move, saved, message, orderedAssets } = useAssetOrder();
   const sorting = useAssetDrag(order, move);
+  const rows = orderedAssets.map((asset) => ({
+    asset,
+    row: selectMarketRow(data?.values ?? [], asset.slug, overviewColumns),
+  }));
+  const sources = summarizeMarketSources(rows.map(({ row }) => row));
   return (
     <>
+      <div className="overview-heading">
+        <PageHeading eyebrow="MARKET OVERVIEW" title="市场总览" />
+        <div className="overview-toolbar">
+          <RefreshControl />
+        </div>
+      </div>
       <section className="panel feed-panel" aria-label="行情数据">
         <div className="table-scroll" tabIndex={0} role="region" aria-label="标的行情表格">
           <table>
             <caption className="sr-only">标的最新聚合行情</caption>
+            <colgroup>
+              <col className="market-col-asset" />
+              <col className="market-col-metric" span={overviewColumns.length} />
+            </colgroup>
             <thead>
               <tr>
                 <th>标的</th>
@@ -82,18 +102,12 @@ export function MarketBoard() {
                 <th>24h 涨跌</th>
                 <th>7d 涨跌</th>
                 <th>市值</th>
+                <th title="已进入市场流通的代币数量">流通量</th>
                 <th>24h 成交额</th>
-                <th>
-                  <div className="market-heading">
-                    <span>来源 &amp; 时间</span>
-                    <RefreshControl />
-                  </div>
-                </th>
               </tr>
             </thead>
             <tbody data-asset-sort>
-              {orderedAssets.map((asset) => {
-                const row = selectMarketRow(data?.values ?? [], asset.slug);
+              {rows.map(({ asset, row }) => {
                 return (
                   <tr key={asset.id} {...sorting.itemProps(asset.slug)}>
                     <td>
@@ -106,26 +120,48 @@ export function MarketBoard() {
                       </Link>
                     </td>
                     {row.cells.map((cell) => (
-                      <td key={cell.metric}>
+                      <td key={cell.metric} data-metric={cell.metric}>
                         <MarketCell cell={cell} jobs={data?.jobs ?? []} />
                       </td>
                     ))}
-                    <td>
-                      <small>
-                        {row.price?.value !== null && row.price?.value !== undefined
-                          ? row.source === 'coingecko'
-                            ? 'CoinGecko'
-                            : 'CoinMarketCap'
-                          : '—'}
-                        <br />
-                        {dateLabel(row.price?.source_published_at ?? null)}
-                      </small>
-                    </td>
                   </tr>
                 );
               })}
             </tbody>
           </table>
+        </div>
+        <div className="market-provenance" aria-label="行情来源与数据时间">
+          {sources.length ? (
+            <ul>
+              {sources.map((source) => (
+                <li key={source.source}>
+                  <span>{sourceById.get(source.source)?.name}</span>
+                  {sources.length > 1 && (
+                    <span>（{source.assets.map((slug) => slug.toUpperCase()).join('、')}）</span>
+                  )}
+                  <span className="provenance-time">
+                    {source.first ? (
+                      <>
+                        <time dateTime={source.first}>{dateLabel(source.first)}</time>
+                        {dateLabel(source.first) !== dateLabel(source.last) && (
+                          <>
+                            {' '}
+                            – <time dateTime={source.last!}>{dateLabel(source.last)}</time>
+                          </>
+                        )}
+                      </>
+                    ) : (
+                      '未提供'
+                    )}
+                    {source.unknownTime && source.first ? ' · 部分时间未提供' : ''}
+                    {source.stale ? ' · 含历史参考' : ''}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <span>等待行情数据</span>
+          )}
         </div>
       </section>
       <AssetOrderFeedback saved={saved} message={message} sorting={sorting} />

@@ -38,7 +38,9 @@ export function selectAssetSupply(values: FeedValue[], asset: string, now: strin
     return [
       row.filter(freshMarketValue).length,
       row.filter((value) => value?.value != null).length,
+      row.filter((value) => freshMarketValue(value) && !value!.issue).length,
       times.length ? Math.min(...times) : 0,
+      Math.min(...row.map((value) => Date.parse(value?.fetched_at ?? '') || 0)),
     ];
   };
   const primary = score('coinmarketcap');

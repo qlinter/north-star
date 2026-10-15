@@ -1,25 +1,27 @@
 # 技术架构
 
-更新日期：2026-10-05
+更新日期：2026-10-15
 
-适用版本：**v0.1.3**，应用版本与 SQLite schema v4 独立管理。版本增量与 Git 介绍见[版本说明](releases/v0.1.3.md)，旧版本保留历史证据。
+适用版本：**v0.1.4**，应用版本与 SQLite schema v4 独立管理。版本增量见[版本说明](releases/v0.1.4.md)，旧版本保留历史证据。
 
 ## 运行结构
 
-应用使用 Next.js App Router、React、TypeScript 和本地 SQLite；只监听本机回环地址。Next.js 与配套 ESLint 配置目前为 16.3.8；依赖精确版本由 [package.json](../package.json) 和锁文件维护，安装、安全核查与启动见[运行手册](operations.md)。
+应用使用 Next.js App Router、React、TypeScript 和本地 SQLite；只监听本机回环地址。Next.js 与配套 ESLint 配置目前为 16.4.1；依赖精确版本由 [package.json](../package.json) 和锁文件维护，安装、安全核查与启动见[运行手册](operations.md)。
 
 ```text
 访问总览 / 设置 / 行情 API → 启动行情 worker → SQLite 缓存 → guideDashboard
 静态资料 / 分配 / 治理开发 / 事件 / 生态 / 指标 → 构建期生成六标的详情
-用户展开供给信息 → 只读 supply API → 已有行情缓存（不启动 worker）
+用户首次展开供给信息 → 共用行情更新客户端 → 受保护刷新登记 → 到期采集 → 同源供给数值
 已有行情 worker → 每分钟脱敏运行检查点 → 本地 JSONL → 手动汇总报告
 手动维护 → SQLite 一致备份 → 独立恢复目录 → 校验与兼容读取报告
 既有观测 / 固定快照 → 隐藏的历史兼容路由（不在日常导航显示）
 ```
 
-根布局只负责外壳。六标的详情通过 `generateStaticParams` 在构建时生成，首次访问不读写数据库、不自动调用 API，也不定时轮询。仅用户展开供给区或主动读取时调用只读供给 API。导航关闭动态行情页的预取，避免阅读指引时触发服务。
+根布局只负责外壳。六标的详情通过 `generateStaticParams` 在构建时生成，首次访问不读写数据库、不自动调用 API，也不定时轮询。用户每次进入标的后首次展开供给时自动检查更新，复用行情接口、主备和调度；重复折叠不再次登记。导航关闭动态行情页的预取，避免阅读指引时触发服务。
 
-总览、设置和隐藏研究页位于 `src/app/(market)/` 路由组，共用一个布局挂载 [market-context.tsx](../src/server/market-context.tsx)。组内导航复用缓存订阅，离开该组时卸载；行情 API 也可按需启动 worker。已启动的 worker 随本机服务运行，异常退出后等待 30 秒再重启，页面请求不能绕过等待。构建与隔离验证不启动 worker。可见行情页面每 30 秒读取缓存，隐藏标签页暂停读取；仅手动刷新登记写请求，采集仍受约 5 分钟任务间隔与退避控制。
+[reading-guide.ts](../src/config/reading-guide.ts) 与 [guide-glossary.ts](../src/config/guide-glossary.ts) 提供独立的阅读顺序、同标的指标引用及按指标选择的简短术语。`ReadingOrder` 和 `MetricExplanation` 均随详情静态生成，无客户端状态或订阅。原生片段链接指向已有指标 id，`tabIndex=-1` 让链接跳转和直接片段访问可将焦点交给文章，CSS `:target` 提供定位强调；不会将每个文章加入 Tab 常规顺序。术语使用详解内部的原生 `details`，样式限制到直接子元素以避免嵌套折叠状态或布局串联。回归检查完整引用、无自引用/重复引用、词条作用域与键盘导航。
+
+总览、设置和隐藏研究页位于 `src/app/(market)/` 路由组，共用一个布局挂载 [market-context.tsx](../src/server/market-context.tsx)。组内导航复用缓存订阅，离开该组时卸载；行情 API 也可按需启动 worker。已启动的 worker 随本机服务运行，异常退出后等待 30 秒再重启，页面请求不能绕过等待。构建与隔离验证不启动 worker。可见行情页面每 30 秒读取缓存，隐藏标签页暂停读取；总览手动刷新及供给首次展开登记更新，导航和普通缓存轮询不登记。采集仍受约 5 分钟任务间隔与退避控制。
 
 根地址和四个旧设置地址的 307 跳转统一在 [next.config.mjs](../next.config.mjs) 配置，无需保留空页面。路径不因路由组名称改变。
 
@@ -52,6 +54,8 @@
 
 ## 行情数据路径
 
+[feed-value.tsx](../src/components/market/feed-value.tsx) 的临时精确值提示由鼠标 / 焦点触发，固定在视口内，不扩展表格列宽或行高；支持 Escape、失焦、resize 收起及鼠标进入提示。焦点数字随滚动重新定位，移出视口时关闭。精确值格式化保留十进制字符串，比例只移动小数点，避免 Number 舍入。缺失不加入数字焦点，现有缺口入口保持。指标复制由独立客户端 [copy-metric-link.tsx](../src/components/guide/copy-metric-link.tsx) 处理 Clipboard API 与只读输入回退；静态正文仍 SSG，不新增行情订阅、服务端接口、依赖或存储。
+
 [use-data-diagnostics.ts](../src/components/market/use-data-diagnostics.ts) 管理诊断读取、取消请求、错误状态与导出；`source-status.tsx` 负责展示。
 
 [guide-policy.ts](../src/config/guide-policy.ts) 是默认任务白名单，仅包含 `cmc-quotes` 和 `cg-quotes`。领取任务的 SQL、应用 worker、单次同步均使用该范围；刷新与重启不能恢复暂停任务。内部回归测试可显式传入旧任务列表，生产命令没有启用旧任务的参数。
@@ -62,11 +66,11 @@ worker 每 2 秒检查到期任务，启动时立即记录心跳，之后心跳�
 
 [asset-info.ts](../src/config/asset-info.ts) 存放独立编辑资料和供给规则，避开冻结的历史 profile。`GET /api/assets/:id/supply` 仅接受当前六个标的，通过 [server/asset-supply.ts](../src/server/asset-supply.ts) 以 `readonly / fileMustExist` 打开已有 schema v4，复用最新行情观测；不创建目录、迁移、登记刷新或启动 worker，存储不可读返回固定文字 503。响应只含标的、读取时点、选定来源、两个字段的原值 / 发布时间 / 取得时间 / 过期标记与异常布尔值，不透传任务 error、token、配置或路径。
 
-[shared/asset-supply.ts](../src/shared/asset-supply.ts) 定义响应契约、同源选择与十进制文本分组。供给客户端只在展开和手动读取时 GET，校验标的和响应、限制请求为 10 秒、卸载时取消；失败保留上次快照。供给功能本身不新增任务、依赖或 schema；加入 AAVE 的两源各 7 项行情绑定后，每源覆盖为 42 项，总览为 30 项。
+[shared/asset-supply.ts](../src/shared/asset-supply.ts) 定义响应契约、同源选择与十进制文本分组。供给客户端与总览通过 [market-request.ts](../src/components/market/market-request.ts) 共用更新流程：先 GET 行情与新令牌，展示缓存，再提交受保护的刷新登记；单次请求限时 10 秒，短间隔读缓存等待最多 45 秒，离开页面取消。常规缓存轮询共享一次在途读取，可见性事件不会重叠发起请求，卸载时同时取消读取与刷新等待。供给从最新响应选择并校验同源数值，覆盖相同时优先新鲜且无异常的字段，再比较来源与采集时间；保留缺失、过期、更新失败及未完成状态，不提供手动刷新。原只读 supply API 继续保留，契约不变。供给功能不新增任务、依赖或 schema；两源各覆盖 42 项，核心报价为 30 项，总览可见数值为 36 项。
 
 数据库创建、失败关闭和回调结束释放共用一处实现；行情、历史及只读接口分别传入自己的初始化检查。供给与诊断复用 `withReadonlyMarketDatabase`，使用现有文件、1 秒繁忙等待和 schema 校验，不创建目录、不执行迁移或改变日志模式。新库和 v1–v3 旧库经完整迁移初始化。已升级到 v4 的库，行情页、行情 API、健康接口与 worker 核对行情结构后直接读取，不重复检查历史布局与来源配置。历史接口继续执行完整迁移及版本保护。v4 行情打开先批量比较当前绑定，仅有新增或展示配置变化时才进入注册事务，并校验既有绑定语义；不重写旧观测、profile 或 schema。首次加入标的时只在没有租约及来源退避的情况下提前安排相关行情任务；配置未变时不申请注册写事务。只读供给 / 诊断仍仅校验，不补配置。行情快速路径拒绝未来版本和不完整结构；健康接口按缓存可读性返回 200 或 503，并给出脱敏故障类别，后台状态单独报告。
 
-[market-policy.ts](../src/shared/market-policy.ts) 负责行情主备选择，不生成混合来源统计序列。任务租约、请求间隔、来源退避和请求预算持久化；普通网络失败超过正常间隔后可手动唤醒旧版长退避任务，不能绕过配额或来源限流。失败不清空缓存，旧值保持原时间及陈旧提示。Windows worker 启动时继承当前用户系统 HTTP/HTTPS 代理，显式环境配置优先。刷新前重新取得本机令牌，登记后短间隔读缓存最多 45 秒并显示结果；旧响应不能覆盖较新的缓存快照。
+[market-policy.ts](../src/shared/market-policy.ts) 负责行情主备选择，不生成混合来源统计序列。主源观测带最近异常时触发备用判断，即使旧值仍新鲜；覆盖与新鲜度相同的行优先无异常来源，正常主源仍优先。任务租约、请求间隔、来源退避和请求预算持久化；429 的完整有效等待同时写入任务与来源级 `source_after`，不受程序指数退避上限截短。刷新只唤醒旧版普通网络长退避，429 任务还按原计划执行，兼容旧库较短的来源等待记录。重启不重置失败数或等待，正常取得数据后恢复普通间隔。具体规则见[运行手册](operations.md#数据稳定性与故障诊断)。失败不清空缓存，旧值保持原时间及陈旧提示。Windows worker 启动时继承当前用户系统 HTTP/HTTPS 代理，显式环境配置优先。刷新前重新取得本机令牌，登记后短间隔读缓存最多 45 秒并显示结果；旧响应不能覆盖较新的缓存快照。
 
 指标逐项复核记录在 [public-guide-links.json](validation/public-guide-links.json)，其他产品外链在 [public-content-links.json](validation/public-content-links.json)，保留日期、证据方法与适用边界。[guide-source-audit.mjs](../scripts/guide-source-audit.mjs) 与六类当前配置精确比对，发现缺项、重复、未使用 URL 或事件日期超出证据时拒绝通过。同 URL 合并传输请求，保留各用途与独立证据，采用最早核对日期提醒维护。编辑日期按 Asia/Shanghai 校验，机器时间为 ISO UTC；文档引用与实际匿名内容 / 渲染证据分开。
 
@@ -78,23 +82,23 @@ BSC / HYPE 质押卡仅扩充 `metric-guide.ts`，分组名称使用当前展示
 
 [asset-events.ts](../src/config/asset-events.ts) 与 [guide/asset-events.tsx](../src/components/guide/asset-events.tsx) 维护及渲染少量编辑事件记录。该服务端组件随详情构建为静态 HTML，原生 `details` 展开不调用 API、不创建库或启动 worker。状态由已核验的官方证据明确设置，日期为空不补值，也不基于系统日期把计划改为已确认；配置顺序即阅读顺序。每条来源与核对时间随表展示，证据及维护流程见[事件来源](validation/asset-event-sources.md)。不恢复已移除的事件管理后端，不增加 schema、采集任务或 LLM。
 
-[asset-ecosystem.ts](../src/config/asset-ecosystem.ts) 与 [guide/asset-ecosystem.tsx](../src/components/guide/asset-ecosystem.tsx) 维护及渲染六币 16 项生态入口。服务端组件在基础资料区输出原生 `details` 与语义列表，复用供给 / 事件的折叠样式；名称、类别、用途和官方链接按配置顺序静态展示，不新增客户端状态、API、采集、数据库或依赖。人工依据见[生态入口来源](validation/asset-ecosystem-sources.md)，逐 URL 记录已纳入统一巡检，不前移指南日期。UI 回归覆盖默认折叠、键盘访问、无重复基础链接、无请求及展开布局。
+[asset-ecosystem.ts](../src/config/asset-ecosystem.ts) 与 [guide/asset-ecosystem.tsx](../src/components/guide/asset-ecosystem.tsx) 维护及渲染六币 27 项生态入口。服务端组件在基础资料区输出原生 `details` 与语义列表，复用供给 / 事件的折叠样式；名称、类别、用途和官方链接按配置顺序静态展示，不新增客户端状态、API、采集、数据库或依赖。人工依据见[生态入口来源](validation/asset-ecosystem-sources.md)，逐 URL 记录已纳入统一巡检，不前移指南日期。UI 回归覆盖默认折叠、键盘访问、无重复基础链接、无请求及展开布局。
 
-[asset-development.ts](../src/config/asset-development.ts) 与 [guide/asset-development.tsx](../src/components/guide/asset-development.tsx) 用同一目录类型维护六币共 15 个治理 / 开发入口，服务端原生折叠默认关闭。分配事实为 `assetInfo.supply.allocation`，随既有供给组件展示，新增 AAVE 两项只扩充指标配置。新内容不增加页面订阅、API、schema、采集或依赖；供给的动态字段仍沿用既有只读调用。
+[asset-development.ts](../src/config/asset-development.ts) 与 [guide/asset-development.tsx](../src/components/guide/asset-development.tsx) 用同一目录类型维护六币共 15 个治理 / 开发入口，服务端原生折叠默认关闭。分配事实为 `assetInfo.supply.allocation`，随既有供给组件展示，新增 AAVE 两项只扩充指标配置。治理、开发和分配规则保持静态编辑资料；自动更新只影响现有行情接口的流通量和总供给，不新增 API、schema、采集或依赖。
 
 观测保存精确十进制字符串、来源绑定、观测与获取时间、首次可用时间、修订、响应哈希和适配器版本。修订追加写入，不覆盖旧观测；同记录重复响应不制造新版本。
 
 ## 存储与写入约束
 
-设置页的 [data-diagnostics.ts](../src/server/data-diagnostics.ts) 通过 SQLite 只读连接和 `validateMarketSchema` 校验现有 schema v4，不执行迁移或初始化。独立 `GET /api/diagnostics` 不启动 worker，也不访问外站；存储故障返回脱敏 503 报告。页面跟随行情 Provider 的缓存时间更新诊断，离开设置后取消请求；无需给静态指引挂载行情订阅。
+设置页的 [data-diagnostics.ts](../src/server/data-diagnostics.ts) 通过 SQLite 只读连接和 `validateMarketSchema` 校验现有 schema v4，不执行迁移或初始化。独立 `GET /api/diagnostics` 不启动 worker，也不访问外站；存储故障返回脱敏 503 报告。页面跟随行情 Provider 的缓存时间更新诊断，离开设置后取消请求；默认只展示简短状态与来源卡片，最多五条最近记录、故障建议和导出收进原生折叠区。API 及下载仍保留完整报告，不新增面板请求；无需给静态指引挂载行情订阅。
 
-诊断复用 `feed_jobs`、`feed_meta`、`feed_runs` 和最新观测，按标的目录计算 30 项总览覆盖及每源 42 项覆盖。记录统计限定行情白名单与近 7 天，结果最多 5000 条，超量标注截断，详情仅返回最近 20 条。故障说明通过固定类别生成，不透传历史 error 字符串；报告按字段白名单构造，不返回路径、环境配置、token、原始响应、报价明细或私人记录。未升级 schema、未改变重试预算、未清理原有运行记录。
+诊断复用 `feed_jobs`、`feed_meta`、`feed_runs` 和最新观测。旧 `coverage` 保持 30 项核心报价契约，新增 `overview_coverage` 按当前六个数值列计算 36 项可见覆盖，每源覆盖仍为 42 项。设置的“行情完整”与刷新结果共用可见字段覆盖规则，缺失、过期及明确标注的备用补充值分别处理，真实零仍为有效值；旧运行观察继续读核心覆盖，历史结果不改变口径。记录统计限定行情白名单与近 7 天，结果最多 5000 条，超量标注截断，详情仅返回最近 20 条。故障说明通过固定类别生成，不透传历史 error 字符串；报告按字段白名单构造，不返回路径、环境配置、token、原始响应、报价明细或私人记录。未升级 schema、未改变重试预算、未清理原有运行记录。
 
 心跳在线判定既检查 45 秒窗口，也要求心跳不早于当前应用进程启动时间，避免重启时误认上一进程在线。排查正式实例应读取其 `/api/diagnostics`；独立 Node 进程直接调用诊断函数时有自己的启动时间，不能用该结果替代运行服务的 worker 状态。启动后核对与证据留存见[运行手册](operations.md#启动后复核)。
 
 长期观察复用现有 [data-worker.mjs](../scripts/data-worker.mjs) 循环和已打开的数据库，每分钟读取脱敏诊断，调用 [runtime-observation.mjs](../scripts/runtime-observation.mjs) 白名单写入数据目录的 UTC 日期 JSONL；不新增进程、请求、表或刷新任务。单次同步不写观察记录；记录失败只输出固定日志，采集继续。进程 UUID 区分启动段，报价、原始错误、路径、配置和私人内容不写入。
 
-手动 `runtime:report` 默认汇总最近 30 天，给实际 7 / 14 天在线观察留出停机与检查点边界余量，复校验记录并计数无法读取的行或大文件；最多读取每天 16 MiB。只累计同进程、相邻不超过 90 秒且两端缓存 / 心跳在线的区间，并合并重叠区间避免重复统计。重启与睡眠间隔不计在线或失败；故障计数是检查点数量，不冒充请求成功率。完整行情覆盖、限流检查点和连续可观测恢复分别输出；累计 7 / 14 天只代表观察量，仍需人工判断稳定性。运行目录与报告不入 Git。
+手动 `runtime:report` 默认汇总最近 30 天，给实际 7 / 14 天在线观察留出停机与检查点边界余量，复校验记录并计数无法读取的行或大文件；最多读取每天 16 MiB。只累计同进程、相邻不超过 90 秒且两端缓存 / 心跳在线的区间，并合并重叠区间避免重复统计。重启与睡眠间隔不计在线或失败；故障计数是检查点数量，不冒充请求成功率。v2 检查点白名单新增 `overview_coverage`，汇总顶层仍保留核心 30 项报价的原含义，新增 `overview` 独立统计 36 项可见字段的已观察 / 未观察检查点、在线可观测 / 不可观测秒数、新鲜区间、降级和恢复。v1 / v2 混用时旧记录的可见覆盖为未观察，不补成新鲜或失败，不改写历史 JSONL。未知覆盖、离线或超过 90 秒缺口中断可见恢复链。缺失 / 过期 / 真实零 / 备用补充及混合格式均有回归；限流检查点不当请求数。累计 7 / 14 天只代表观察量，仍需人工判断稳定性。运行目录与报告不入 Git。
 
 长期运行验证由用户日常使用完成；当前记录机制保留，不增加代理每日调度或以运行天数阻止下一阶段开发。
 
@@ -135,12 +139,12 @@ BSC / HYPE 质押卡仅扩充 `metric-guide.ts`，分组名称使用当前展示
 
 ## 后续修改边界
 
-新阶段继续以静态配置和现有卡片扩充简洁信息，顺序为来源入口、基础资料、供给字段、少量指标及后续标的 / 事件 / 生态入口。基础资料使用独立展示配置，不改动冻结的历史 profile；复用行情供给字段前核对覆盖及缺失语义，不为文字或外链新增数据库任务。联动专题和 LLM 分析不属于本阶段，计划见 README。
+v0.1.4 的当前范围已交付。新增指标、标的或本地数值须由明确研究缺口驱动，优先复用静态配置和既有组件；保留冻结历史 profile、数据库及证据兼容。维护优先级统一见[项目审核](validation/project-audit.md#后续维护)，不为文字或外链新增采集任务。
 
 新增指标说明优先修改静态配置；修改行情接入才涉及适配器和任务。恢复本地计算必须重新核对来源、单位、完整区间、时间截止及修订；模型接入还需要持久预算、工具权限和引用校验。优先级见 [README](../README.md#后续开发)。
 
 ## 共用展示与维护基础
 
-[external-link.tsx](../src/components/external-link.tsx) 统一产品外链的新标签、安全属性与辅助阅读提示，[source-links.tsx](../src/components/guide/source-links.tsx) 复用指标 / 治理开发的来源列表，不引入客户端请求或改变默认折叠。页脚和诊断共用 [shared/version.ts](../src/shared/version.ts)，项目版本从包元数据读取。
+[external-link.tsx](../src/components/external-link.tsx) 统一产品外链的新标签、安全属性与辅助阅读提示，[source-links.tsx](../src/components/guide/source-links.tsx) 复用指标 / 治理开发的来源列表，按 `GuideLink.steps` 渲染可选的原生折叠步骤。指标定义、目标字段说明和操作步骤集中在 `metric-guide.ts`；共用 URL 保留独立的指标语义，静态展开不请求 API。总览与标的列表复用直接拖动、键盘排序及同一浏览器存储，数字以文本展示；供给自动检查与首页刷新共用客户端，不复制调度逻辑。页脚和诊断共用 [shared/version.ts](../src/shared/version.ts)，项目版本从包元数据读取。
 
 [scripts/lib/json-file.mjs](../scripts/lib/json-file.mjs) 为启动器和可替换报告提供原子 JSON 写入：唯一临时文件、完整写入后替换、有上限重试 Windows 临时占用、失败清理。备份及恢复校验文件仍独占创建，避免覆盖恢复点；Lint / 格式递归检查全部脚本子目录。维护命令与应用统一存储配置，空白目录不回落到默认库；未知运行记录格式计入不可读，不加入观察量。

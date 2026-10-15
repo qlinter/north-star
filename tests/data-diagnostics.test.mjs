@@ -14,7 +14,8 @@ import {
   guideDashboard,
 } from '../src/server/db/feeds.ts';
 import { feedBindings, feedAssets } from '../src/config/feeds.ts';
-import { marketColumns } from '../src/shared/market-policy.ts';
+import { marketColumns, overviewColumns } from '../src/shared/market-policy.ts';
+import { refreshStatus } from '../src/shared/refresh-status.ts';
 import { readDataDiagnostics, getDataDiagnostics } from '../src/server/data-diagnostics.ts';
 import { sourceIssue } from '../src/shared/data-diagnostics.ts';
 import { GET } from '../src/app/api/diagnostics/route.ts';
@@ -141,6 +142,79 @@ test('diagnostics respect rate limits and distinguish standby, active lease and 
     assert.equal(readDataDiagnostics(db).sources[0].schedule, 'running');
     db.prepare("UPDATE feed_jobs SET lease_until=? WHERE id='cmc-quotes'").run(at(-1));
     assert.equal(readDataDiagnostics(db).sources[0].schedule, 'lease_expired');
+  });
+});
+
+test('overview health includes missing and stale supply, accepts a fresh zero fallback, and preserves core coverage', async () => {
+  await withTestDatabase((db) => {
+    migrate(db);
+    const start = at(-20);
+    const core = readingsAt(start).filter((reading) =>
+      feedBindings.some(
+        (binding) => binding.id === reading.binding_id && marketColumns.includes(binding.metric),
+      ),
+    );
+    const missingAt = publish(db, 'partial', start, core);
+    const missing = readDataDiagnostics(db, missingAt);
+    assert.deepEqual(missing.coverage, {
+      fresh: coverageTotal,
+      stale: 0,
+      missing: 0,
+      total: coverageTotal,
+    });
+    assert.deepEqual(missing.overview_coverage, {
+      fresh: coverageTotal,
+      stale: 0,
+      missing: feedAssets.length,
+      total: feedAssets.length * overviewColumns.length,
+    });
+    assert.match(refreshStatus(guideDashboard(db, missingAt)), /部分数据暂未更新/);
+
+    const oldSupply = readingsAt(at(-2000)).filter((reading) =>
+      feedBindings.some(
+        (binding) => binding.id === reading.binding_id && binding.metric === 'circulating',
+      ),
+    );
+    const staleAt = publish(db, 'partial', at(-10), oldSupply);
+    const stale = readDataDiagnostics(db, staleAt);
+    assert.equal(stale.coverage.fresh, coverageTotal);
+    assert.equal(stale.overview_coverage.stale, feedAssets.length);
+    assert.equal(stale.overview_coverage.missing, 0);
+    assert.match(refreshStatus(guideDashboard(db, staleAt)), /部分数据暂未更新/);
+
+    const fallbackAt = at(-5);
+    db.prepare("UPDATE feed_jobs SET next_run=? WHERE id='cg-quotes'").run(fallbackAt);
+    assert.ok(claim(db, 'diagnostic-fallback', fallbackAt, ['cg-quotes']));
+    assert.ok(
+      finish(
+        db,
+        'cg-quotes',
+        'diagnostic-fallback',
+        {
+          state: 'partial',
+          readings: feedBindings
+            .filter((binding) => binding.job === 'cg-quotes' && binding.metric === 'circulating')
+            .map((binding) => ({
+              binding_id: binding.id,
+              value: '0',
+              observed_at: fallbackAt,
+              source_published_at: fallbackAt,
+              period_start: null,
+              period_end: null,
+            })),
+          error: null,
+          hash: 'b'.repeat(64),
+        },
+        fallbackAt,
+        fallbackAt,
+      ),
+    );
+    const complete = readDataDiagnostics(db, fallbackAt);
+    assert.equal(complete.coverage.total, coverageTotal);
+    assert.equal(complete.overview_coverage.fresh, feedAssets.length * overviewColumns.length);
+    assert.equal(complete.overview_coverage.stale, 0);
+    assert.equal(complete.overview_coverage.missing, 0);
+    assert.equal(refreshStatus(guideDashboard(db, fallbackAt)), null);
   });
 });
 

@@ -1,0 +1,207 @@
+{
+  "scope": "内部场景覆盖表，沿用 asset-ecosystem-sources.md 及 public-content-links.json 的逐 URL 证据与日期；整理日期不推进外站复核日期。页面不加载本表。",
+  "evidence_document": "docs/validation/asset-ecosystem-sources.md",
+  "assets": {
+    "btc": [
+      {
+        "id": "phoenix",
+        "scenario": "闪电支付",
+        "network_version": "Bitcoin / Lightning；移动钱包",
+        "reason": "观察链下支付如何连接 BTC 使用，与链上桌面钱包分工。",
+        "replace_when": "官方不再维护 Lightning 收发或自托管定位发生变化时替换；不能以下载量推断支付活跃度。"
+      },
+      {
+        "id": "btcpay",
+        "scenario": "商户收款",
+        "network_version": "Bitcoin；自托管商户工具",
+        "reason": "补充发票、店铺和商户集成，区别于个人钱包。",
+        "replace_when": "停止提供 Bitcoin 商户收款或官方域名无法确认时替换；不因服务商宣传保证费用与到账。"
+      },
+      {
+        "id": "sparrow",
+        "scenario": "UTXO 与保管",
+        "network_version": "Bitcoin；桌面钱包",
+        "reason": "连接 UTXO、交易管理、硬件钱包及多签，方便理解链上使用方式。",
+        "replace_when": "桌面版本停止维护或 Bitcoin 交易管理范围改变时重选；下载身份需按官方发布信息复核。"
+      },
+      {
+        "id": "umbrel",
+        "scenario": "节点自托管",
+        "network_version": "Bitcoin 节点；umbrelOS",
+        "reason": "补充用户自行验证区块与连接钱包的基础设施入口。",
+        "replace_when": "不再支持 Bitcoin 节点或用途退化为无节点能力的通用主页时替换；不把软件安装量当活跃节点数。"
+      }
+    ],
+    "eth": [
+      {
+        "id": "uniswap",
+        "scenario": "代币交易",
+        "network_version": "Ethereum 部署；应用同时包含其他网络",
+        "reason": "提供兑换与流动性池的具体应用，连接 DEX 活动指标。",
+        "replace_when": "Ethereum 相关部署或官方应用入口改变时复核；如新增同类，须说明机制差异而非单凭排名。"
+      },
+      {
+        "id": "lido",
+        "scenario": "流动性质押",
+        "network_version": "Ethereum / ETH / stETH",
+        "reason": "连接原生质押与可转移凭证，区别于交易和借贷。",
+        "replace_when": "ETH 质押或 stETH 产品范围变化时替换或修订；其他网络产品不能直接沿用本用途。"
+      },
+      {
+        "id": "aave",
+        "scenario": "抵押借贷",
+        "network_version": "Ethereum 及多链；进入后确认市场与版本",
+        "reason": "补充资金借用场景，与 Ethereum 链费用、稳定币供给分开观察。",
+        "replace_when": "Ethereum 市场或版本入口变化时修订；不得将多链汇总量当 Ethereum 独有活动。"
+      },
+      {
+        "id": "safe",
+        "scenario": "账户与财库",
+        "network_version": "Ethereum 等网络；智能账户",
+        "reason": "覆盖多签协作和团队财库，区别于金融交易应用。",
+        "replace_when": "智能账户或 Ethereum 支持范围改变时复核；应用外壳不能证明具体账户配置可用。"
+      },
+      {
+        "id": "ens",
+        "scenario": "名称与身份",
+        "network_version": "Ethereum 名称服务；具体解析链需单独确认",
+        "reason": "覆盖账户识别与名称解析，补充金融应用之外的基础设施。",
+        "replace_when": "官方域名、名称解析机制或支持范围变更时修订；不把名称注册数等同独立用户。"
+      }
+    ],
+    "bnb": [
+      {
+        "id": "pancakeswap",
+        "scenario": "代币交易",
+        "network_version": "BNB Smart Chain；应用同时包含其他网络",
+        "reason": "连接 BSC 兑换与流动性池使用，对照 DEX 指标。",
+        "replace_when": "BSC 部署或官方应用入口变化时修订；其他网络流量不能计入 BSC 活动。"
+      },
+      {
+        "id": "venus",
+        "scenario": "抵押借贷",
+        "network_version": "BNB Chain 借贷市场；使用前确认网络与池",
+        "reason": "补充存入与借款的资金使用场景，与交易量分开。",
+        "replace_when": "BNB Chain 市场下线或当前入口不再提供该市场时替换；不将各网络资金合并归因。"
+      },
+      {
+        "id": "lista",
+        "scenario": "质押凭证与抵押稳定币",
+        "network_version": "BNB / slisBNB / lisUSD；具体池依官方文档",
+        "reason": "连接流动性质押和稳定币机制，与原生委托入口区分。",
+        "replace_when": "slisBNB、lisUSD 机制或支持网络变化时修订；不能将稳定币目标价格当持续成交价。"
+      },
+      {
+        "id": "bnb-staking",
+        "scenario": "原生委托",
+        "network_version": "BSC 验证者 / BNB 质押",
+        "reason": "保留原生验证者与委托视角，避免流动性质押代表全部质押。",
+        "replace_when": "官方委托入口迁移、验证者机制变化或动态字段不再可匿名读取时复核；不直接采纳页面 APY。"
+      }
+    ],
+    "sol": [
+      {
+        "id": "jupiter",
+        "scenario": "交易路线聚合",
+        "network_version": "Solana；兑换聚合入口",
+        "reason": "呈现交易路线聚合，与单一 AMM 池机制区分。",
+        "replace_when": "兑换聚合不再是当前入口的明确功能或官方应用迁移时修订；不将路线宣称为保证最优。"
+      },
+      {
+        "id": "raydium",
+        "scenario": "流动性池交易",
+        "network_version": "Solana；AMM / CPMM / CLMM",
+        "reason": "补充流动性供给侧，区别于 Jupiter 的聚合路线。",
+        "replace_when": "池机制或官方兑换入口变化时修订；同类补充需提供不同机制与实际用途证据。"
+      },
+      {
+        "id": "marinade",
+        "scenario": "验证者委托管理",
+        "network_version": "Solana / SOL；原生与流动性质押",
+        "reason": "覆盖验证者委托与 SOL 质押，而非只提供交易入口。",
+        "replace_when": "原生委托或流动性质押产品范围变化时修订；与 Jito 完全同质且无阅读价值时考虑合并。"
+      },
+      {
+        "id": "kamino",
+        "scenario": "抵押借贷",
+        "network_version": "Solana；借贷市场与金库",
+        "reason": "补充交易之外的资金使用和借贷需求场景。",
+        "replace_when": "Solana 借贷范围或官方文档迁移时修订；新增金库不能自动推断已验证策略与收益。"
+      },
+      {
+        "id": "jito",
+        "scenario": "质押与交易执行",
+        "network_version": "Solana / JitoSOL；交易执行基础设施",
+        "reason": "通过交易执行及 MEV 关联补充 Marinade 的委托管理视角。",
+        "replace_when": "JitoSOL 或执行基础设施范围变化时修订；若仅剩质押同类入口且无机制区别则重选。"
+      }
+    ],
+    "hype": [
+      {
+        "id": "hyperliquid",
+        "scenario": "核心现货与永续",
+        "network_version": "HyperCore；非 HyperEVM 应用",
+        "reason": "先覆盖 HYPE 研究核心业务，避免外围应用取代原生市场入口。",
+        "replace_when": "官方交易域名或 HyperCore 现货、永续范围变化时修订；不能用 EVM 活动代替核心交易量。"
+      },
+      {
+        "id": "hyperlend",
+        "scenario": "EVM 借贷",
+        "network_version": "HyperEVM；具体池依文档与市场入口",
+        "reason": "观察生态资金存入与借用，与 HyperCore 原生交易区分。",
+        "replace_when": "HyperEVM 市场或抵押借贷功能变化时修订；与 Felix 完全同质时按机制和使用证据决定取舍。"
+      },
+      {
+        "id": "hyperbeat",
+        "scenario": "账户与资产管理",
+        "network_version": "HyperEVM；账户、资产管理与支付介绍",
+        "reason": "保留交易和借贷之外的资产管理场景，不沿用旧的单一金库描述。",
+        "replace_when": "官网产品定位再次变化时重读并改文案；仅营销外壳且无法证实具体用途时替换。"
+      },
+      {
+        "id": "felix",
+        "scenario": "CDP 稳定币与借贷",
+        "network_version": "HyperEVM；feUSD / CDP 与 Vanilla 市场",
+        "reason": "通过抵押稳定币机制区别于 HyperLend 的借贷入口。",
+        "replace_when": "feUSD、CDP 或 Vanilla 范围变化时修订；不再有机制差异时与其他借贷入口择一。"
+      },
+      {
+        "id": "kinetiq",
+        "scenario": "HYPE 流动性质押",
+        "network_version": "HyperCore 质押 / HyperEVM kHYPE",
+        "reason": "连接原生质押与 EVM 资产使用，补充两层网络关系。",
+        "replace_when": "kHYPE 质押或跨层使用范围改变时修订；不把凭证可用性等同所有 EVM 应用均支持。"
+      }
+    ],
+    "aave": [
+      {
+        "id": "aave-v3",
+        "scenario": "V3 市场",
+        "network_version": "Aave V3；多网络，池级指标入口为 Ethereum USDC",
+        "reason": "保留当前指标对应的 V3 市场，先核对网络、版本与资产池。",
+        "replace_when": "V3 市场退役或官方入口迁移时重选；不能因 V4 上线将 V3 池数据自动换为 V4。"
+      },
+      {
+        "id": "gho",
+        "scenario": "原生稳定币",
+        "network_version": "GHO；具体网络与发行路径依官方文档",
+        "reason": "覆盖协议稳定币及其抵押借款机制，与 AAVE 代币供给分开。",
+        "replace_when": "GHO 发行、抵押机制或官方产品页变化时修订；不得保证美元锚定始终实现。"
+      },
+      {
+        "id": "umbrella",
+        "scenario": "坏账覆盖",
+        "network_version": "Aave V3；对应网络与资产的 Umbrella",
+        "reason": "补充风险承担路径，区别于链验证者质押或所有市场保险。",
+        "replace_when": "覆盖的网络、资产或坏账机制改变时修订；不将模块存在当损失保证。"
+      },
+      {
+        "id": "aave-pro",
+        "scenario": "V4 市场",
+        "network_version": "Aave V4 / Ethereum；Hub / Spoke 界面",
+        "reason": "明确 V4 的研究入口，与 app.aave.com 的 V3 及池级指标区分。",
+        "replace_when": "V4 网络、Hub / Spoke 结构或官方界面迁移时修订；不把上线公告当全部市场已经可用。"
+      }
+    ]
+  }
+}

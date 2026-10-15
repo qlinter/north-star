@@ -18,7 +18,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
             <Icon name="star" size={25} />
           </span>
           <span>
-            NorthStar<span className="brand-caption">Personal Crypto Research OS</span>
+            NorthStar<span className="brand-caption">CRYPTO RESEARCH WORKSPACE</span>
           </span>
         </Link>
         <nav className="primary-nav" aria-label="主导航">
@@ -32,19 +32,29 @@ export function Shell({ children }: { children: React.ReactNode }) {
               key={href}
               aria-current={pathname.startsWith(href) ? 'page' : undefined}
             >
+              <Icon name={href === '/overview' ? 'chart' : 'grid'} size={16} />
               {title}
             </Link>
           ))}
         </nav>
         <div className="header-actions">
-          <Link className="icon-button" href="/settings" prefetch={false} aria-label="设置">
+          <Link
+            className="icon-button"
+            href="/settings"
+            prefetch={false}
+            aria-label="设置"
+            aria-current={pathname.startsWith('/settings') ? 'page' : undefined}
+          >
             <Icon name="sliders" />
           </Link>
         </div>
       </header>
       <div className="workspace">
         <main id="main">{children}</main>
-        <footer>NorthStar v{appVersion}</footer>
+        <footer>
+          <span>NorthStar v{appVersion}</span>
+          <span className="footer-caption">独立思考，循证研究。</span>
+        </footer>
       </div>
     </>
   );

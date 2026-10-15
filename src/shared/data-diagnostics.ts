@@ -78,6 +78,8 @@ export type DataDiagnostics = {
   storage: { state: 'ready' | 'unavailable'; issue: string | null };
   worker: { state: 'online' | 'offline' | 'disabled' | 'unknown'; heartbeat_at: string | null };
   coverage: { fresh: number; stale: number; missing: number; total: number } | null;
+  // Additive field: coverage retains the original five-field diagnostic contract.
+  overview_coverage: { fresh: number; stale: number; missing: number; total: number } | null;
   sources: DiagnosticSource[];
   history: {
     since: string;

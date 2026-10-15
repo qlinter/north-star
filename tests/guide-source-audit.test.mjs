@@ -176,7 +176,12 @@ test('all displayed content links have evidence and preserve duplicate use conte
   assert.ok(shared.uses.some((use) => use.category === 'metric'));
   assert.ok(shared.uses.some((use) => use.category === 'supply'));
   assert.equal(shared.reviews.length, 2);
-  assert.equal(shared.checked_at, '2026-10-04');
+  const sharedFixture = combinedInventory(
+    [{ url: shared.url, checked_at: '2026-10-15', uses: [] }],
+    [{ url: shared.url, checked_at: '2026-10-04', uses: [] }],
+  )[0];
+  assert.equal(sharedFixture.checked_at, '2026-10-04');
+  assert.equal(sharedFixture.reviews.length, 2);
   assert.throws(
     () => contentInventory({ ...contentManifest, sources: contentManifest.sources.slice(1) }),
     /no review/,
@@ -192,7 +197,13 @@ test('all displayed content links have evidence and preserve duplicate use conte
   const documented = structuredClone(contentManifest);
   delete documented.sources.find((source) => source.method === 'documented-reference').reference;
   assert.throws(() => contentInventory(documented), /repository reference/);
-  const due = dueReviews(sources, '2026-11-05');
+  const latestReview = sources
+    .map((source) => source.checked_at)
+    .sort()
+    .at(-1);
+  const afterReviewWindow = new Date(`${latestReview}T00:00:00.000Z`);
+  afterReviewWindow.setUTCDate(afterReviewWindow.getUTCDate() + 31);
+  const due = dueReviews(sources, afterReviewWindow.toISOString().slice(0, 10));
   assert.equal(due.length, sources.length);
   assert.ok(due.some((source) => source.uses.some((use) => use.category === 'ecosystem')));
 });

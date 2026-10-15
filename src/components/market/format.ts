@@ -1,4 +1,29 @@
 import type { FeedValue } from '../../shared/dashboard';
+// Preserve the stored decimal text; Number would round long quantities and small changes.
+export function exactValue(reading: FeedValue) {
+  if (reading.value === null) return null;
+  if (reading.unit === 'ratio') {
+    const negative = reading.value.startsWith('-');
+    const [whole, fraction = ''] = reading.value.replace(/^-/, '').split('.');
+    const digits = whole + fraction.padEnd(2, '0');
+    const split = whole.length + 2;
+    const integer = digits.slice(0, split).replace(/^0+(?=\d)/, '');
+    const decimal = digits.slice(split).replace(/0+$/, '');
+    const sign = negative
+      ? '-'
+      : reading.metric.startsWith('change') && reading.value !== '0'
+        ? '+'
+        : '';
+    return `${sign}${integer}${decimal ? `.${decimal}` : ''}%`;
+  }
+  const unit =
+    reading.unit === 'token'
+      ? reading.asset.toUpperCase()
+      : reading.unit === 'multiple'
+        ? '倍'
+        : reading.unit;
+  return `${reading.value} ${unit}`;
+}
 export function dateLabel(value: string | null) {
   return value
     ? new Intl.DateTimeFormat('zh-CN', {

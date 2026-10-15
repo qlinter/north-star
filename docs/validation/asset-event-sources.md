@@ -2,21 +2,23 @@
 
 核对日期：2026-10-05，11 条记录重新读取官方原文，具体来源与证据在 [public-content-links.json](public-content-links.json)。维护配置为 [asset-events.ts](../../src/config/asset-events.ts)，页面使用 [asset-events.tsx](../../src/components/guide/asset-events.tsx)。本轮按匿名页面内容核对，不把传输成功或搜索摘要单独作为发生证据；静态原文复核不等于外站交互验收。
 
+10-15 增量：重新读取 Alpenglow、Aave V4 Ethereum 与两篇 Hyper Foundation 原文。Alpenglow 官方已明确预期为 **10-21 约 15:00 UTC、epoch 1064**，主网状态仍为 Not activated；更新日期及核对日，保留计划中。另三条既有事件的日期与状态仍有原文支持；其余事件保留 10-05 核对日。下文 10-05 的日期待定描述是当时证据，不作为当前计划。
+
 ## 当前记录
 
-| 标的 / 事项 | 页面时间与状态 | 官方依据及核对说明 |
-| --- | --- | --- |
-| AAVE · V4 Ethereum 上线 | 2026-03-30，发生日期，已确认 | [官方上线公告](https://aave.com/blog/aave-v4-live-ethereum)明确 Ethereum 主网已启用，介绍 Hub / Spoke 架构；不将上线理解为所有 V3 市场自动迁移。 |
-| AAVE · V4 Avalanche 上线 | 2026-07-15，发生日期，已确认 | [官方上线公告](https://aave.com/blog/aave-v4-live-avalanche)明确 V4 已上线 Avalanche，是 V4 首次部署于 Ethereum 之外；采用正文确认与事件日，不推断其他网络已经启用。 |
-| BTC · Bitcoin Core 31.0 | 2026-04-19，发生日期，已确认 | [发布公告](https://bitcoincore.org/en/2026/04/19/release-31.0/)明确可下载；[维护周期](https://bitcoincore.org/en/lifecycle/)列出发布日期。该记录不是“最新客户端版本”标签，也不代表协议硬分叉。 |
-| ETH · Fusaka | 2025-12-03，发生日期，已确认 | [官方历史](https://ethereum.org/ethereum-forks/)列出 21:49:11 UTC、epoch 411392 与激活区块；[升级说明](https://ethereum.org/roadmap/fusaka/)核对 PeerDAS 的用途。采用事件日，不用预告或网页更新日替代。 |
-| ETH · Pectra | 2025-05-07，发生日期，已确认 | [官方历史](https://ethereum.org/ethereum-forks/)列出 10:05:11 UTC、epoch 364032；[主网公告](https://blog.ethereum.org/2025/04/23/pectra-mainnet)核对账户、验证者与 L2 能力范围。公告发表于 04-23，不作为启用日期。 |
-| BNB · Pasteur | 2026-08-25，发生日期，已确认 | [升级后报告](https://www.bnbchain.org/en/blog/post-pasteur-hard-fork-bsc-packs-28-more-gas-per-block-with-more-scale-ahead)发表于 09-14，明确主网 08-25 went live。采用回顾确认，不仅凭事前计划；不把 QANet 测试吞吐数字当作主网当前性能。 |
-| BNB · 第 36 次季度销毁 | 2026-07-15，发生日期，已确认 | [销毁公告](https://www.bnbchain.org/en/blog/36th-bnb-burn)确认完成及 1,615,827.795 BNB，文内记录日为 07-15；只保留该次历史原生数量，不当作当前总量，不把 BEP-95 累计计入该次季度销毁。 |
-| SOL · Alpenglow | 日期待定，计划日期，计划中 | [官方状态页](https://solana.com/upgrades/alpenglow)实际显示 In Development、Mainnet Not activated；同页仍有 Q3 2026 预期，[升级目录](https://solana.com/upgrades)和其他官方介绍给出较晚窗口。未取得一致的确定主网日期，故不固化季度或自动判完成。BLS / VAT 启用不等于 Alpenglow 切换。 |
-| SOL · V1 交易格式 | 2026-09-15，发生日期，已确认 | [主网启用说明](https://solana.com/upgrades/larger-transaction-sizes)明确 epoch 1035、约 01:00 UTC、Mainnet Active 与 4096 字节；旧 v0 / legacy 继续可用。不以随后周报发布日期替代发生日期。 |
-| HYPE · 验证者开放注册 | 2025-04-21，发生日期，已确认 | [基金会回顾](https://hyperfnd.medium.com/hyperliquids-permissionless-validator-network-secured-by-the-community-ad0057cfad71)发表于 05-14，正文明确 04-21 became permissionless。只记录开放注册的历史变化，不采用旧文当时的验证者数量作为当前集合。 |
-| HYPE · 创世分配公告 | 2024-11-28，公告日期，已公告 | [基金会公告](https://hyperfnd.medium.com/hype-genesis-1830a4dc2e3f)发表于 11-28，创世计划另写 11-29；页面明确这行记录的是公告发布，不把 11-28 写成分配发生日，也不将锁定一年推出逐月解锁表。 |
+| 标的 / 事项              | 页面时间与状态               | 官方依据及核对说明                                                                                                                                                                                                                                  |
+| ------------------------ | ---------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| AAVE · V4 Ethereum 上线  | 2026-03-30，发生日期，已确认 | [官方上线公告](https://aave.com/blog/aave-v4-live-ethereum)明确 Ethereum 主网已启用，介绍 Hub / Spoke 架构；不将上线理解为所有 V3 市场自动迁移。                                                                                                    |
+| AAVE · V4 Avalanche 上线 | 2026-07-15，发生日期，已确认 | [官方上线公告](https://aave.com/blog/aave-v4-live-avalanche)明确 V4 已上线 Avalanche，是 V4 首次部署于 Ethereum 之外；采用正文确认与事件日，不推断其他网络已经启用。                                                                                |
+| BTC · Bitcoin Core 31.0  | 2026-04-19，发生日期，已确认 | [发布公告](https://bitcoincore.org/en/2026/04/19/release-31.0/)明确可下载；[维护周期](https://bitcoincore.org/en/lifecycle/)列出发布日期。该记录不是“最新客户端版本”标签，也不代表协议硬分叉。                                                      |
+| ETH · Fusaka             | 2025-12-03，发生日期，已确认 | [官方历史](https://ethereum.org/ethereum-forks/)列出 21:49:11 UTC、epoch 411392 与激活区块；[升级说明](https://ethereum.org/roadmap/fusaka/)核对 PeerDAS 的用途。采用事件日，不用预告或网页更新日替代。                                             |
+| ETH · Pectra             | 2025-05-07，发生日期，已确认 | [官方历史](https://ethereum.org/ethereum-forks/)列出 10:05:11 UTC、epoch 364032；[主网公告](https://blog.ethereum.org/2025/04/23/pectra-mainnet)核对账户、验证者与 L2 能力范围。公告发表于 04-23，不作为启用日期。                                  |
+| BNB · Pasteur            | 2026-08-25，发生日期，已确认 | [升级后报告](https://www.bnbchain.org/en/blog/post-pasteur-hard-fork-bsc-packs-28-more-gas-per-block-with-more-scale-ahead)发表于 09-14，明确主网 08-25 went live。采用回顾确认，不仅凭事前计划；不把 QANet 测试吞吐数字当作主网当前性能。          |
+| BNB · 第 36 次季度销毁   | 2026-07-15，发生日期，已确认 | [销毁公告](https://www.bnbchain.org/en/blog/36th-bnb-burn)确认完成及 1,615,827.795 BNB，文内记录日为 07-15；只保留该次历史原生数量，不当作当前总量，不把 BEP-95 累计计入该次季度销毁。                                                              |
+| SOL · Alpenglow          | 2026-10-21，计划日期，计划中 | [官方状态页](https://solana.com/upgrades/alpenglow)10-15 重读：预期 epoch 1064 于 10-21 约 15:00 UTC 启用 Votor，Mainnet 仍 Not activated；Rotor 后续且未定日期。计划不作为实际启用证明。                                                           |
+| SOL · V1 交易格式        | 2026-09-15，发生日期，已确认 | [主网启用说明](https://solana.com/upgrades/larger-transaction-sizes)明确 epoch 1035、约 01:00 UTC、Mainnet Active 与 4096 字节；旧 v0 / legacy 继续可用。不以随后周报发布日期替代发生日期。                                                         |
+| HYPE · 验证者开放注册    | 2025-04-21，发生日期，已确认 | [基金会回顾](https://hyperfnd.medium.com/hyperliquids-permissionless-validator-network-secured-by-the-community-ad0057cfad71)发表于 05-14，正文明确 04-21 became permissionless。只记录开放注册的历史变化，不采用旧文当时的验证者数量作为当前集合。 |
+| HYPE · 创世分配公告      | 2024-11-28，公告日期，已公告 | [基金会公告](https://hyperfnd.medium.com/hype-genesis-1830a4dc2e3f)发表于 11-28，创世计划另写 11-29；页面明确这行记录的是公告发布，不把 11-28 写成分配发生日，也不将锁定一年推出逐月解锁表。                                                        |
 
 简表共 11 条记录，展示 10 个唯一官方 URL / 11 处来源引用；上表另保留辅助依据。已纳入全部产品外链的统一离线校验、到期提醒和手动传输巡检，指标单独计数为 44 URL / 61 链接。HYPE 选取机制里程碑，不冒充最近完整更新；记录不构成全部历史或未来事项清单。
 

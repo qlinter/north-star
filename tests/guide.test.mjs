@@ -42,6 +42,30 @@ test('current guides cover three dimensions and only reviewed public source page
   assert.deepEqual([...used].sort(), [...reviewed.keys()].sort());
 });
 
+test('shared sources within an asset distinguish the target and explain how to view it', () => {
+  for (const [asset, metrics] of Object.entries(metricGuides)) {
+    const uses = new Map();
+    for (const metric of metrics)
+      for (const source of metric.links)
+        uses.set(source.url, [...(uses.get(source.url) ?? []), { ...source, metric: metric.key }]);
+    for (const [url, group] of uses) {
+      if (group.length < 2) continue;
+      assert.equal(
+        new Set(group.map((source) => source.note)).size,
+        group.length,
+        `${asset}: ${url}`,
+      );
+      assert.equal(
+        new Set(group.map((source) => source.steps?.join('\n'))).size,
+        group.length,
+        `${asset}: different metrics need different operations`,
+      );
+      for (const source of group)
+        assert.ok(source.steps?.length >= 2, `${asset}/${source.metric}: viewing steps missing`);
+    }
+  }
+});
+
 test('default worker skips every legacy job even after refresh and restart registration', async () => {
   await withTestDatabase(async (db) => {
     migrate(db);

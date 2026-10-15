@@ -21,7 +21,6 @@ export function AssetEvents({ asset }: { asset: AssetConfig }) {
   return (
     <details className="asset-events">
       <summary>重要事件</summary>
-      <p className="event-note">精选记录，人工维护；日期沿用官方来源口径，状态以核对日期为准。</p>
       <div className="event-table-scroll" tabIndex={0} role="region" aria-label="重要事件记录">
         <table className="event-table">
           <caption className="sr-only">{asset.symbol} 重要事件简表</caption>

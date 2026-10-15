@@ -2,10 +2,14 @@ import 'server-only';
 import type Database from 'better-sqlite3';
 import { guideDashboard, validateMarketSchema, withReadonlyMarketDatabase } from './db/feeds.ts';
 import { localIssue } from './diagnostics.ts';
-import { feedAssets } from '../config/market-catalog.ts';
 import { appVersion } from '../shared/version.ts';
 import { guideJobIds } from '../config/guide-policy.ts';
-import { marketSources, selectMarketRow, freshMarketValue } from '../shared/market-policy.ts';
+import {
+  marketSources,
+  marketColumns,
+  marketCoverage,
+  freshMarketValue,
+} from '../shared/market-policy.ts';
 import {
   sourceIssue,
   runStates,
@@ -34,13 +38,6 @@ export function readDataDiagnostics(
             { value: string } | undefined
         )?.value,
       );
-    const cells = feedAssets.flatMap((asset) => selectMarketRow(data.values, asset.slug).cells);
-    const fresh = cells.filter(
-      (cell) => freshMarketValue(cell.reading) || freshMarketValue(cell.supplement),
-    ).length;
-    const cached = cells.filter(
-      (cell) => cell.reading?.value != null || cell.supplement?.value != null,
-    ).length;
     const since = new Date(Date.parse(now) - 7 * 86400000).toISOString();
     const rows = db
       .prepare(
@@ -83,12 +80,8 @@ export function readDataDiagnostics(
               : 'offline',
         heartbeat_at: meta('worker_heartbeat'),
       },
-      coverage: {
-        fresh,
-        stale: cached - fresh,
-        missing: cells.length - cached,
-        total: cells.length,
-      },
+      coverage: marketCoverage(data.values, marketColumns),
+      overview_coverage: marketCoverage(data.values),
       sources: marketSources.map((id) => {
         const job = data.jobs.find((item) => item.source === id)!;
         const extra = db
@@ -158,6 +151,7 @@ export function getDataDiagnostics(now = new Date().toISOString()): DataDiagnost
       storage: { state: 'unavailable', issue: localIssue(error) },
       worker: { state: 'unknown', heartbeat_at: null },
       coverage: null,
+      overview_coverage: null,
       sources: [],
       history: null,
     };

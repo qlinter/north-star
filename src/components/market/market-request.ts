@@ -1,0 +1,61 @@
+import type { Dashboard } from '../../shared/dashboard';
+import { refreshPending } from '../../shared/refresh-status.ts';
+
+export async function readMarketData(signal?: AbortSignal, transport: typeof fetch = fetch) {
+  const timeout = AbortSignal.timeout(10000);
+  const response = await transport('/api/dashboard', {
+    cache: 'no-store',
+    signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
+  });
+  if (!response.ok) throw new Error('缓存读取失败');
+  const result = (await response.json()) as { dashboard: Dashboard; token: string };
+  if (!result.dashboard || typeof result.token !== 'string' || !result.token)
+    throw new Error('缓存响应不完整');
+  return result;
+}
+
+function waitForUpdate(signal: AbortSignal) {
+  return new Promise<void>((resolve, reject) => {
+    signal.throwIfAborted();
+    const abort = () => {
+      clearTimeout(timer);
+      reject(signal.reason);
+    };
+    const timer = setTimeout(() => {
+      signal.removeEventListener('abort', abort);
+      resolve();
+    }, 2000);
+    signal.addEventListener('abort', abort, { once: true });
+  });
+}
+
+// Both automatic supply checks and the overview use the same guarded scheduler.
+// The server retains source intervals, active leases and rate-limit backoff.
+export async function updateMarketData(
+  signal: AbortSignal,
+  onRead: (data: Dashboard) => void,
+  transport: typeof fetch = fetch,
+) {
+  const initial = await readMarketData(signal, transport);
+  signal.throwIfAborted();
+  onRead(initial.dashboard);
+  signal.throwIfAborted();
+  const response = await transport('/api/data/refresh', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', 'x-northstar-token': initial.token },
+    body: JSON.stringify({ request_id: crypto.randomUUID() }),
+    signal: AbortSignal.any([signal, AbortSignal.timeout(10000)]),
+  });
+  if (!response.ok) throw new Error('更新登记失败');
+  let latest = (await readMarketData(signal, transport)).dashboard;
+  signal.throwIfAborted();
+  onRead(latest);
+  const deadline = Date.now() + 45000;
+  while (refreshPending(latest) && Date.now() < deadline) {
+    await waitForUpdate(signal);
+    latest = (await readMarketData(signal, transport)).dashboard;
+    signal.throwIfAborted();
+    onRead(latest);
+  }
+  return { data: latest, pending: refreshPending(latest) };
+}

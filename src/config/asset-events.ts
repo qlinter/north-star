@@ -95,16 +95,16 @@ export const assetEvents: Record<AssetConfig['slug'], AssetEvent[]> = {
     {
       id: 'alpenglow',
       title: 'Alpenglow 共识升级',
-      date: null,
+      date: '2026-10-21',
       dateKind: 'expected',
       status: 'planned',
       summary:
-        '官方升级页仍标注主网未启用，具体日期待确认；BLS / VAT 等前置功能已启用不代表共识切换完成。',
+        '官方计划在 epoch 1064、约 10 月 21 日 15:00 UTC 启用 Votor；核对时主网仍未启用，Rotor 另行推进。计划日期不代表已经完成。',
       source: {
         label: 'Solana · 升级状态',
         url: 'https://solana.com/upgrades/alpenglow',
       },
-      reviewedAt: '2026-10-05',
+      reviewedAt: '2026-10-15',
     },
     {
       id: 'transaction-v1',
@@ -133,7 +133,7 @@ export const assetEvents: Record<AssetConfig['slug'], AssetEvent[]> = {
         label: 'Hyper Foundation · 验证者回顾',
         url: 'https://hyperfnd.medium.com/hyperliquids-permissionless-validator-network-secured-by-the-community-ad0057cfad71',
       },
-      reviewedAt: '2026-10-05',
+      reviewedAt: '2026-10-15',
     },
     {
       id: 'genesis-announcement',
@@ -146,7 +146,7 @@ export const assetEvents: Record<AssetConfig['slug'], AssetEvent[]> = {
         label: 'Hyper Foundation · 创世公告',
         url: 'https://hyperfnd.medium.com/hype-genesis-1830a4dc2e3f',
       },
-      reviewedAt: '2026-10-05',
+      reviewedAt: '2026-10-15',
     },
   ],
   aave: [
@@ -175,7 +175,7 @@ export const assetEvents: Record<AssetConfig['slug'], AssetEvent[]> = {
         label: 'Aave · 上线公告',
         url: 'https://aave.com/blog/aave-v4-live-ethereum',
       },
-      reviewedAt: '2026-10-05',
+      reviewedAt: '2026-10-15',
     },
   ],
 };

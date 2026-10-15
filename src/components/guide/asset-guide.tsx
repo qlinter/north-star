@@ -4,16 +4,26 @@ import { metricGuides } from '../../config/metric-guide';
 import { AssetIdentity } from '../ui';
 import { AssetInformation } from './asset-info';
 import { SourceLinks } from './source-links';
+import { Icon } from '../icon';
+import { MetricExplanation } from './metric-explanation';
+import { ReadingOrder } from './reading-order';
+import { CopyMetricLink } from './copy-metric-link';
 
 export function AssetGuide({ asset }: { asset: AssetConfig }) {
   const metrics = metricGuides[asset.slug];
   return (
     <>
       <div className="guide-heading">
+        <div className="eyebrow">ASSET RESEARCH / {asset.symbol}</div>
         <div className="guide-heading-row">
           <AssetIdentity asset={asset} />
-          <Link className="breadcrumb" href="/assets">
-            ← 全部标的
+          <Link
+            className="asset-back-link"
+            href="/assets"
+            aria-label="返回全部标的"
+            title="返回全部标的"
+          >
+            <Icon name="back-list" size={20} />
           </Link>
         </div>
         <h1>
@@ -25,6 +35,7 @@ export function AssetGuide({ asset }: { asset: AssetConfig }) {
         </h1>
       </div>
       <AssetInformation asset={asset} />
+      <ReadingOrder asset={asset.slug} metrics={metrics} />
       <nav className="guide-jump" aria-label="核心指标分组">
         {asset.groups.map(
           (group, i) =>
@@ -57,32 +68,19 @@ export function AssetGuide({ asset }: { asset: AssetConfig }) {
                     <article
                       className="panel guide-card"
                       id={`metric-${metric.key}`}
+                      tabIndex={-1}
+                      aria-labelledby={`metric-${metric.key}-title`}
                       key={metric.key}
                     >
                       <div className="guide-intro">
                         <div className="guide-title-row">
-                          <h3>{metric.title}</h3>
+                          <h3 id={`metric-${metric.key}-title`}>{metric.title}</h3>
+                          <CopyMetricLink metric={metric.key} title={metric.title} />
                         </div>
                         <p className="guide-purpose">{metric.purpose}</p>
                       </div>
                       <SourceLinks links={metric.links} />
-                      <details className="guide-explanation">
-                        <summary>指标详解</summary>
-                        <dl>
-                          <div>
-                            <dt>它衡量什么</dt>
-                            <dd>{metric.definition}</dd>
-                          </div>
-                          <div>
-                            <dt>如何观察</dt>
-                            <dd>{metric.reading}</dd>
-                          </div>
-                          <div>
-                            <dt>容易误读的地方</dt>
-                            <dd>{metric.caution}</dd>
-                          </div>
-                        </dl>
-                      </details>
+                      <MetricExplanation asset={asset.slug} metric={metric} />
                     </article>
                   ))}
               </div>

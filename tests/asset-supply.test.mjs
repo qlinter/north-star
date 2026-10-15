@@ -78,6 +78,27 @@ test('supply retains one scope for complementary fields, prefers newer cache, an
   );
   assert.equal(missingTime.circulating.source_published_at, null);
 });
+test('supply switches away from failed collection and uses latest acquisition to break timestamp ties', () => {
+  const primary = readings('coinmarketcap').map((row) => ({ ...row, issue: 'HTTP 429' }));
+  const fallback = readings('coingecko');
+  const selected = selectAssetSupply([...primary, ...fallback], 'btc', now);
+  assert.equal(selected.source, 'coingecko');
+  assert.equal(selected.delayed, false);
+  const newerFallback = fallback.map((row) => ({ ...row, fetched_at: '2026-10-04T13:01:00.000Z' }));
+  assert.equal(
+    selectAssetSupply([...readings('coinmarketcap'), ...newerFallback], 'btc', now).source,
+    'coingecko',
+  );
+  const restored = readings('coinmarketcap').map((row) => ({
+    ...row,
+    fetched_at: '2026-10-04T13:02:00.000Z',
+  }));
+  assert.equal(
+    selectAssetSupply([...restored, ...newerFallback], 'btc', now).source,
+    'coinmarketcap',
+  );
+});
+
 test('supply API is read-only on cold, ready and incompatible storage and excludes job errors and tokens', async () => {
   await withTestDatabase(async (_, directory) => {
     const previous = process.env.NORTHSTAR_DATA_DIR;
