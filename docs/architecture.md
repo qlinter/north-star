@@ -1,6 +1,6 @@
 # 技术架构
 
-更新日期：2026-11-09，适用 **v0.1.5**。本页维护代码职责、数据路径与兼容约束；产品行为见[产品说明](product.md)，命令、配置和排障见[运行手册](operations.md)，验收见[定版记录](validation/v0.1.5-readiness.md)。
+更新日期：2026-11-09，适用 **v0.1.5**。本页维护代码职责、数据路径与兼容约束；产品行为见[产品说明](product.md)，命令、配置和排障见[运行手册](operations.md)，验收见[定版记录](validation/project-audit.md#定版验收)。
 
 ## 运行结构
 
@@ -54,6 +54,8 @@
 
 [industry-news.ts](../src/shared/industry-news.ts) 集中新闻 DTO、来源域名校验、URL 规范化、主题与去重；[news-parser.ts](../src/server/news-parser.ts) 只解析有限 RSS 字段，拒绝 DTD、超大 / 过深输入及无明确时区的日期。[server/industry-news.ts](../src/server/industry-news.ts) 管理逐源间隔、条件请求、并发更新、429 等待及独立 JSON 缓存，损坏或保存失败有明确降级，不触碰行情 SQLite。
 
+只读取 [news-feeds.ts](../src/config/news-feeds.ts) 白名单中的 RSS，不携带外站凭证、不跟随任意跳转；响应限 1 MiB / 8 秒，拒绝 ENTITY、登录 HTML 和未知来源，原文链接限对应媒体 HTTPS 域名并去除跟踪参数。标题按纯文本渲染，排除显式广告、赞助、新闻稿及常见价格预测，不抓全文或图片。每源最多缓存 50 条，汇总最多 60 条，排除未来与七天外记录；抓取 / 304 时间不替换原文发布时间。缓存校验拒绝损坏、超大和未来检查时间，失败保留旧内容；仅内存保存时明确提示。媒体文章不写静态证据目录，RSS 状态与编辑复核日期分开管理。
+
 客户端将最新响应与阅读列表分开，只有首次有效内容或用户明确插入才改变列表；新闻筛选 / 已读使用 sessionStorage，查看基线和排序分别使用 localStorage，均有有界校验与内存回退。外链统一用 [ExternalLink](../src/components/external-link.tsx)，保留安全属性、辅助阅读和已读回调；行情、变化和新闻复用时间格式。频率、存储键及使用方法见[运行手册](operations.md#使用与刷新)。
 
 ## 存储与写入约束
@@ -81,4 +83,4 @@ SQLite schema v4 与 btc-history-v1/v2 是独立版本体系。冻结布局不�
 
 ## 后续修改边界
 
-静态说明优先修改配置；新数值、历史图表或模型须单独核对来源、单位、范围、截止点、修订、预算和权限。模型预留实现已移除，重新接入需另定范围。候选与当前优先级见[计划](v0.1.5-plan.md)和[项目审核](validation/project-audit.md#后续维护)，不为文字整理新增采集任务或 schema。
+静态说明优先修改配置；新数值、历史图表或模型须单独核对来源、单位、范围、截止点、修订、预算和权限。模型预留实现已移除，重新接入需另定范围。候选与当前优先级见[计划](roadmap.md)和[项目审核](validation/project-audit.md#后续维护)，不为文字整理新增采集任务或 schema。

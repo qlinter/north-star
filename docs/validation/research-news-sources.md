@@ -7,7 +7,7 @@
 | Sentora 在 Aave V4 推出独立策展市场 | 2026-10-22，[Aave Labs 公告](https://aave.com/blog/sentora-aave-launch)                             | Ethereum 上三个市场及其管理角色，不能当所有 Aave 网络、市场的状态或收益承诺。 |
 | 原生交易断言研究                    | 2026-10-05，[Ethereum Foundation 研究](https://blog.ethereum.org/2026/10/05/transaction-assertions) | EIP-7906 是候选方案，研究讨论不等于已经纳入升级或主网部署。                   |
 
-两条新闻涉及 AAVE / ETH，形成 2 个唯一 URL / 3 处标的关联。没有为其他标的补造内容；发布日期与核对日期分别保存，页面默认仅显示近 30 天的已核实记录。后续收录规则、归档与自动聚合设计见[新闻面板设计](../news-panel-design.md)。
+两条新闻涉及 AAVE / ETH，形成 2 个唯一 URL / 3 处标的关联。没有为其他标的补造内容；发布日期与核对日期分别保存，页面默认仅显示近 30 天的已核实记录。展示规则见[产品说明](../product.md#近期事件与新闻)，读取约束见[架构](../architecture.md#事件与新闻)，后续候选见[开发计划](../roadmap.md)。
 
 ## 行业 RSS 运行来源
 

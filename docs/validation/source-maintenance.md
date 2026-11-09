@@ -25,4 +25,17 @@
 
 证据在[指标记录](public-guide-links.json)、[其他内容记录](public-content-links.json)与[明确补查](source-followups.json)；本机原始报告为 .local/validation/guide-source-scan.json、source-maintenance-report.json 和 v0.1.5-closeout-*，不入 Git。依赖状态单独见[项目审核](project-audit.md#依赖安全)。
 
-10-28 的阶段与最终维护依据见[历史记录](../archive/validation/source-maintenance-2026-10-28-stages.md)，旧计数不作为当前状态。
+## 证据索引
+
+指标与其他内容 JSON 是逐 URL 证据入口，以下文档补充各用途的口径、身份和访问边界；它们仍被证据记录引用，保持固定路径，不复制成逐阶段报告。
+
+| 文档                                       | 记录范围                            |
+| ------------------------------------------ | ----------------------------------- |
+| [基础资料与供给](asset-info-sources.md)    | 标的身份、官网、发行规则和供给限制  |
+| [治理与开发](asset-development-sources.md) | 提案、开发与发布入口                |
+| [事件](asset-event-sources.md)             | 官方原文、发生 / 计划日期和状态依据 |
+| [生态入口](asset-ecosystem-sources.md)     | 产品用途、网络与域名身份            |
+| [AAVE 接入](aave-sources.md)               | 代币、协议与示例池指标的语义边界    |
+| [新闻来源](research-news-sources.md)       | 人工精选证据与 RSS 来源边界         |
+
+10 月的补查过程与最终维护依据已合并至[来源维护沿革](../archive/history.md#来源维护沿革)，旧计数不作为当前状态。
