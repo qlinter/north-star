@@ -509,7 +509,7 @@ footer {
 .source-card p {
   margin: 6px 0 0;
   color: var(--muted);
-  font-size: 13px;
+  font-size: 14px;
   line-height: 1.8;
 }
 .source-card a {
@@ -747,9 +747,6 @@ tbody tr:hover {
 .value-evidence a {
   color: var(--accent);
 }
-.source-card p {
-  font-size: 14px;
-}
 .source-card a:hover {
   text-decoration: underline;
   text-underline-offset: 4px;
@@ -947,15 +944,6 @@ tr[data-drop-position='after'] {
 .asset-development,
 .asset-ecosystem {
   border-top: 1px solid var(--line);
-}
-.asset-supply > summary,
-.asset-events > summary,
-.asset-development > summary,
-.asset-ecosystem > summary {
-  cursor: pointer;
-  padding: 12px 0;
-  font-size: 14px;
-  color: var(--accent);
 }
 .asset-supply > summary span {
   margin-left: 12px;
@@ -1600,9 +1588,6 @@ tr[data-drop-position='after'] {
   min-width: 640px;
   font-size: 14px;
 }
-.changes-table th:first-child {
-  width: 13%;
-}
 .changes-table th,
 .changes-table td {
   padding: 10px 12px;
@@ -1612,6 +1597,7 @@ tr[data-drop-position='after'] {
   overflow-wrap: anywhere;
 }
 .changes-table th:first-child {
+  width: 13%;
   text-align: left;
 }
 .changes-table thead th {
@@ -2056,6 +2042,8 @@ tr[data-drop-position='after'] {
 .asset-events > summary,
 .asset-development > summary,
 .asset-ecosystem > summary {
+  cursor: pointer;
+  padding: 12px 0;
   display: flex;
   align-items: center;
   min-height: 46px;

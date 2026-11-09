@@ -9,19 +9,18 @@ import { assetDevelopment } from '../../src/config/asset-development.ts';
 import { researchNews } from '../../src/config/research-news.ts';
 
 const allowedMethods = new Set(['anonymous-browser-render', 'anonymous-page-content']);
-export const reviewIntervalDays = 30;
-// Editorial review dates follow the project's local calendar, not the UTC day.
-export const reviewDate = (now = new Date()) =>
-  new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Shanghai' }).format(now);
-
-function validDate(value) {
-  return (
-    typeof value === 'string' &&
-    /^\d{4}-\d{2}-\d{2}$/.test(value) &&
-    Number.isFinite(Date.parse(`${value}T00:00:00.000Z`)) &&
-    new Date(`${value}T00:00:00.000Z`).toISOString().slice(0, 10) === value
-  );
-}
+import {
+  calendarDate as reviewDate,
+  validCalendarDate as validDate,
+} from '../../src/shared/calendar.ts';
+export {
+  reviewDate,
+  reviewIntervalDays,
+  dueReviews,
+  eventFollowups,
+  validateFollowups,
+  sourceMaintenanceReport,
+} from '../../src/shared/source-maintenance.ts';
 
 export function validateUrl(value, allowFragment = false) {
   let url;
@@ -204,153 +203,4 @@ export function inventory(manifest, guides = metricGuides, today = reviewDate())
   return result.sort(
     (a, b) => a.checked_at.localeCompare(b.checked_at) || a.url.localeCompare(b.url),
   );
-}
-
-export function dueReviews(sources, today = reviewDate()) {
-  if (!validDate(today)) throw new Error('Invalid review date.');
-  const todayTime = Date.parse(`${today}T00:00:00.000Z`);
-  return sources.flatMap((source) => {
-    const reviewedTime = Date.parse(`${source.checked_at}T00:00:00.000Z`);
-    const ageDays = Math.floor((todayTime - reviewedTime) / 86400000);
-    if (ageDays < reviewIntervalDays) return [];
-    return [
-      {
-        url: source.url,
-        checked_at: source.checked_at,
-        due_at: new Date(reviewedTime + reviewIntervalDays * 86400000).toISOString().slice(0, 10),
-        age_days: ageDays,
-        uses: source.uses,
-      },
-    ];
-  });
-}
-
-export function eventFollowups(sources) {
-  return sources.flatMap((source) =>
-    source.uses
-      .filter((use) => use.category === 'event' && ['planned', 'postponed'].includes(use.status))
-      .map((use) => ({ url: source.url, ...use })),
-  );
-}
-
-export function validateFollowups(manifest, sources, today = reviewDate()) {
-  if (!Array.isArray(manifest.sources) || !validDate(today))
-    throw new Error('Manual follow-ups or review date are invalid.');
-  const urls = new Set(sources.map((source) => source.url));
-  const seen = new Set();
-  for (const entry of manifest.sources) {
-    if (!urls.has(entry.url) || seen.has(entry.url))
-      throw new Error('Unused or duplicate follow-up URL.');
-    seen.add(entry.url);
-    if (
-      !validDate(entry.attempted_at) ||
-      entry.attempted_at > today ||
-      ![
-        'dynamic_content_unverified',
-        'access_restriction',
-        'scope_unverified',
-        'replacement_required',
-      ].includes(entry.reason) ||
-      typeof entry.notes !== 'string' ||
-      !entry.notes.trim()
-    )
-      throw new Error('Manual follow-up evidence is incomplete.');
-  }
-  return manifest.sources;
-}
-
-// Rebuild from today's inventory and dates, without treating old scan metadata as current evidence.
-export function sourceMaintenanceReport(sources, scan, followups, now = new Date()) {
-  const today = reviewDate(now);
-  validateFollowups({ sources: followups }, sources, today);
-  const hints = new Set([
-    'reachable_only',
-    'network_error_hint',
-    'rate_limited_hint',
-    'upstream_error_hint',
-    'redirect_hint',
-    'login_redirect_hint',
-    'auth_or_payment_hint',
-    'access_block_hint',
-    'missing_page_hint',
-    'http_status_hint',
-  ]);
-  const rows = Array.isArray(scan?.sources) ? scan.sources : [];
-  const timestamp = typeof scan?.scanned_at === 'string' ? Date.parse(scan.scanned_at) : NaN;
-  const validScan =
-    Number.isFinite(timestamp) &&
-    timestamp <= now.getTime() &&
-    rows.length > 0 &&
-    rows.every((row) => row && typeof row.url === 'string' && row.url && hints.has(row.hint)) &&
-    new Set(rows.map((row) => row.url)).size === rows.length;
-  const scanRows = new Map(validScan ? rows.map((row) => [row.url, row]) : []);
-  const ageDays = validScan ? Math.floor((now.getTime() - timestamp) / 86400000) : null;
-  const scanStatus = !scan
-    ? 'missing'
-    : !validScan
-      ? 'invalid'
-      : rows.every((row) => row.hint === 'network_error_hint')
-        ? 'network_unavailable'
-        : ageDays >= 7
-          ? 'stale'
-          : 'available';
-  const due = new Set(dueReviews(sources, today).map((row) => row.url));
-  const events = eventFollowups(sources);
-  const eventUrls = new Set(events.map((event) => event.url));
-  const manual = new Map(followups.map((entry) => [entry.url, entry]));
-  const tasks = sources.flatMap((source) => {
-    const transport = scanRows.get(source.url);
-    const reasons = [
-      ...(manual.has(source.url) ? ['manual_followup'] : []),
-      ...(eventUrls.has(source.url) ? ['event_followup'] : []),
-      ...(due.has(source.url) ? ['review_due'] : []),
-      ...(!transport
-        ? ['not_scanned']
-        : transport.hint !== 'reachable_only'
-          ? ['transport_hint']
-          : []),
-    ];
-    return reasons.length
-      ? [
-          {
-            url: source.url,
-            checked_at: source.checked_at,
-            uses: source.uses,
-            reasons,
-            transport_hint: transport?.hint ?? null,
-            ...(manual.has(source.url) ? { manual: manual.get(source.url) } : {}),
-          },
-        ]
-      : [];
-  });
-  return {
-    format_version: 1,
-    generated_at: now.toISOString(),
-    review_date: today,
-    inventory: {
-      urls: sources.length,
-      references: sources.reduce((count, source) => count + source.uses.length, 0),
-    },
-    scan: {
-      status: scanStatus,
-      scanned_at: validScan ? scan.scanned_at : null,
-      age_days: ageDays,
-      covered_urls: sources.filter((source) => scanRows.has(source.url)).length,
-      retired_urls: validScan
-        ? rows.filter((row) => !sources.some((source) => source.url === row.url)).length
-        : 0,
-    },
-    counts: {
-      tasks: tasks.length,
-      manual_followups: followups.length,
-      due_urls: due.size,
-      pending_events: events.length,
-      transport_hints: tasks.filter((task) => task.reasons.includes('transport_hint')).length,
-      not_scanned: tasks.filter((task) => task.reasons.includes('not_scanned')).length,
-    },
-    tasks,
-    event_followups: events,
-    meaning:
-      'Manual maintenance queue only. Transport hints do not certify data or free access; a recent review does not close an explicitly unresolved content follow-up. No dates or configurations were changed.',
-  };
 }

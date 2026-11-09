@@ -4,17 +4,9 @@ import Link from 'next/link';
 import { sourceById } from '../../config/market-catalog';
 import { changeNumber, visitMetricLabels } from '../../shared/visit-summary';
 import type { VisitComparison, VisitChangeCell } from './use-visit-comparison';
+import { dateLabel } from './format';
 
-const localDateTime = new Intl.DateTimeFormat('zh-CN', {
-  timeZone: 'Asia/Shanghai',
-  year: 'numeric',
-  month: '2-digit',
-  day: '2-digit',
-  hour: '2-digit',
-  minute: '2-digit',
-  hour12: false,
-});
-const dateTime = (value: string) => localDateTime.format(new Date(value));
+const dateTime = (value: string) => dateLabel(value, true);
 
 export function VisitBaseline({ comparison }: { comparison: VisitComparison }) {
   const { state } = comparison;

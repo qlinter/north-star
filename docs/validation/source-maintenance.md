@@ -25,34 +25,4 @@
 
 证据在[指标记录](public-guide-links.json)、[其他内容记录](public-content-links.json)与[明确补查](source-followups.json)；本机原始报告为 .local/validation/guide-source-scan.json、source-maintenance-report.json 和 v0.1.5-closeout-*，不入 Git。依赖状态单独见[项目审核](project-audit.md#依赖安全)。
 
-## 10-28 历史记录
-
-以下计数、成功及未完成项均为 2026-10-28 当时的结果，不作为 11-09 当前状态。
-
-## 定版准备增量：五项动态补查已关闭
-
-10-28 17:50 至 18:02 北京时间，在独立临时 Chrome 配置中匿名渲染并保存截图 / 可见字段，取得五项实际证据：
-
-| 来源             | 结果与边界                                                                                                                                          |
-| ---------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Blobscan         | 最近区块 / 交易实际显示 gas 单价、blob 数量、使用和大小；汇总图仍为 No Chart Data，指引收窄到已可读字段，不用最近几块估算区间总量。                 |
-| HypurrScan AF    | 完整地址及 Assistance Fund 标记、Transactions 的 Buy / HYPE、时间、数量和价格可读；Transfer 和其他代币另计，改正旧 Trades 标签。                    |
-| ultrasound.money | 7d / ETH 的供给变化、发行、销毁、当前供给和更新时间可读，PoW 模拟关闭；Blob Fees / Blob Fee Burn 专区有实际字段。                                   |
-| HODL Waves       | 延长等待后呈现 0–100% 币龄堆叠图和十二个币龄图例；悬停取得日期、价格及多个币龄占比。首次加载较慢的截图保留。                                        |
-| MVRV             | 默认金额 / Z-Score 曲线、悬停字段可读，实际切换 MVRV / Z-Score 成功。图例现名为 Z-Score，轴标题在切换后仍可能沿用旧名；指引要求结合图例和悬停字段。 |
-
-上述五个 URL 的指标证据日期推进到 10-28，并从明确补查清单移除；整份指南日期仍为 09-24，其他用途的较旧证据不被覆盖。没有把动态数值写入产品，未登录或连接钱包。证据在 `.local/validation/dynamic-sources-2026-10-28/` 及 `-retry` / `-final` / `-last` 批次。
-
-**剩余一项：mempool Mining。** 正文与独立 Chrome 多次检查仍只有空 app-root；首页和官方 www 入口、英文语言设置也未取得实际字段。未把搜索摘要当页面验收，没有据此判为失效、收费或数据为零；保留 09-24 原动态证据日期，继续补验主网算力 / 难度、矿池份额及奖励字段。单独尝试证据在 `dynamic-sources-2026-10-28-mempool/`。
-
-重算后的内容清单为 **3 个唯一入口**：1 项到期 / 明确补查、2 条待确认事件；完整维护报告为 **32 个合并任务**，含 29 个传输提示、未扫描 0，原因可重叠。Rotor 未排期与 Hoodi 延期保持待确认。定版准备见[检查记录](v0.1.5-readiness.md)。
-
-## 传输基线与维护依据
-
-本日 17:18:22 北京时间扫描全部 126 URL / 152 引用：97 个可达提示、26 个访问限制、1 个限流、2 个跳转，无新增异常、无 404 / 410，7 个旧异常恢复。HTTP 成功不等于字段可读，访问限制也不直接判为失效。当天传输基线继续复用，未重复扫描。
-
-逐 URL 依据见[指标记录](public-guide-links.json)、[其他内容记录](public-content-links.json)与[明确补查](source-followups.json)；整份指南复核日期仍为 2026-09-24。报告在 `.local/validation/source-maintenance-report.json`，扫描在 `.local/validation/guide-source-scan.json`。内容清单与 CLI 共用规则，产品不包含传输提示。只有取得实际内容与口径证据才推进日期。
-
-依赖本日联网报告生产 / 全量均为 0 告警，安装树有效，证据在 `.local/validation/v0.1.5-reading-dependency-report.json`。运行方法见[运行手册](../operations.md#来源与内容维护)。
-
-此前同日的六项未关闭、8 个内容入口和 37 个任务，以及 10-15 历史基线，保存在[阶段归档](../archive/validation/source-maintenance-2026-10-28-stages.md)；更早记录见[10 月维护历史](../archive/validation/source-maintenance-2026-10.md)。历史计数不作为当前状态。
+10-28 的阶段与最终维护依据见[历史记录](../archive/validation/source-maintenance-2026-10-28-stages.md)，旧计数不作为当前状态。

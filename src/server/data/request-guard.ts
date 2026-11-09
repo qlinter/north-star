@@ -1,34 +1,30 @@
 import 'server-only';
 import { timingSafeEqual } from 'node:crypto';
-export function validLocalRead(request: Request) {
+function localOrigin(request: Request) {
   try {
     const url = new URL(request.url),
       host = request.headers.get('host') ?? url.host;
-    const expected = `${url.protocol}//${host}`,
-      origin = request.headers.get('origin'),
-      site = request.headers.get('sec-fetch-site');
+    const expected = `${url.protocol}//${host}`;
     const local = (value: string) =>
       ['localhost', '127.0.0.1', '[::1]'].includes(new URL(value).hostname);
-    return (
-      local(url.href) &&
-      local(expected) &&
-      (!origin || origin === expected) &&
-      (!site || ['same-origin', 'none'].includes(site))
-    );
+    return local(url.href) && local(expected) ? expected : null;
   } catch {
-    return false;
+    return null;
   }
 }
+export function validLocalRead(request: Request) {
+  const expected = localOrigin(request),
+    origin = request.headers.get('origin'),
+    site = request.headers.get('sec-fetch-site');
+  return Boolean(
+    expected &&
+    (!origin || origin === expected) &&
+    (!site || ['same-origin', 'none'].includes(site)),
+  );
+}
 export function validLocalWrite(request: Request, token: string) {
-  const url = new URL(request.url);
-  const host = request.headers.get('host') ?? url.host;
-  const expectedOrigin = `${url.protocol}//${host}`;
-  if (
-    !['localhost', '127.0.0.1', '[::1]'].includes(url.hostname) ||
-    !['localhost', '127.0.0.1', '[::1]'].includes(new URL(expectedOrigin).hostname) ||
-    request.headers.get('origin') !== expectedOrigin
-  )
-    return false;
+  const expectedOrigin = localOrigin(request);
+  if (!expectedOrigin || request.headers.get('origin') !== expectedOrigin) return false;
   const site = request.headers.get('sec-fetch-site');
   if (site && site !== 'same-origin') return false;
   const supplied = request.headers.get('x-northstar-token') ?? '';

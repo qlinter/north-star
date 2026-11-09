@@ -1,11 +1,27 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { validLocalRead, validLocalWrite } from '../src/server/data/request-guard.ts';
 import path from 'node:path';
 import Database from 'better-sqlite3';
 import { readJsonBody } from '../src/server/http.ts';
 import { csrfToken, migrate } from '../src/server/db/feeds.ts';
 import { POST } from '../src/app/api/data/refresh/route.ts';
 import { withTestDatabase } from './helpers/database.mjs';
+
+test('local request guards reject malformed hosts without throwing and retain distinct read/write origin rules', () => {
+  const request = (headers = {}) => new Request('http://127.0.0.1:3000/api', { headers });
+  for (const host of ['[', 'evil.test', '127.0.0.1:invalid']) {
+    assert.equal(validLocalRead(request({ host })), false);
+    assert.equal(validLocalWrite(request({ host }), 'token'), false);
+  }
+  assert.equal(validLocalRead(request()), true);
+  assert.equal(validLocalWrite(request(), 'token'), false);
+  const headers = { origin: 'http://127.0.0.1:3000', 'x-northstar-token': 'token' };
+  assert.equal(validLocalWrite(request(headers), 'token'), true);
+  assert.equal(validLocalWrite(request(headers), 'other'), false);
+  assert.equal(validLocalRead(request({ ...headers, 'sec-fetch-site': 'none' })), true);
+  assert.equal(validLocalWrite(request({ ...headers, 'sec-fetch-site': 'none' }), 'token'), false);
+});
 
 function streamedRequest(headers = {}) {
   let cancelled = false;

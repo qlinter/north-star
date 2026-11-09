@@ -1,18 +1,15 @@
 import Link from 'next/link';
 import { ExternalLink } from '../external-link';
 import { IndustryNews } from './industry-news';
-import {
-  recentObservations,
-  eventStatusLabels,
-  eventDateLabels,
-} from '../../shared/recent-observations';
+import { recentObservations } from '../../shared/recent-observations';
+import { eventStatusLabels, eventDateLabels, isPendingEvent } from '../../shared/asset-events';
 
 export function RecentObservations() {
   const data = recentObservations();
   const groups = [
     {
       label: '待关注',
-      events: data.events.filter((event) => ['planned', 'postponed'].includes(event.status)),
+      events: data.events.filter((event) => isPendingEvent(event.status)),
     },
     {
       label: '已发生',
@@ -24,7 +21,7 @@ export function RecentObservations() {
       label: '状态更新',
       events: data.events.filter(
         (event) =>
-          !['planned', 'postponed'].includes(event.status) &&
+          !isPendingEvent(event.status) &&
           !(event.status === 'confirmed' && event.dateKind === 'occurred'),
       ),
     },

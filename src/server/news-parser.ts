@@ -1,30 +1,9 @@
 import 'server-only';
 import sax from 'sax';
-import { newsFeeds, type NewsSourceId } from '../config/news-feeds.ts';
-import { NewsItem, newsTopic, newsWindowMs } from '../shared/industry-news.ts';
+import type { NewsSourceId } from '../config/news-feeds.ts';
+import { NewsItem, newsTopic, newsWindowMs, canonicalNewsUrl } from '../shared/industry-news.ts';
+export { canonicalNewsUrl } from '../shared/industry-news.ts';
 
-export function canonicalNewsUrl(value: string, source: NewsSourceId) {
-  const config = newsFeeds.find((row) => row.id === source)!;
-  try {
-    const url = new URL(value.trim());
-    if (
-      url.protocol !== 'https:' ||
-      url.username ||
-      url.password ||
-      url.port ||
-      !(config.hosts as readonly string[]).includes(url.hostname)
-    )
-      return null;
-    url.hostname = config.hosts[0];
-    url.hash = '';
-    for (const key of [...url.searchParams.keys()])
-      if (/^utm_|^ref$|^source$/i.test(key)) url.searchParams.delete(key);
-    if (url.pathname !== '/') url.pathname = url.pathname.replace(/\/+$/, '');
-    return url.href;
-  } catch {
-    return null;
-  }
-}
 const plain = (value: string) =>
   value
     .replace(/<[^>]*>/g, ' ')

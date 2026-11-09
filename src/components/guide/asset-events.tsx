@@ -1,7 +1,7 @@
 import type { AssetConfig } from '../../config/assets';
 import { assetEvents } from '../../config/asset-events';
 import { ExternalLink } from '../external-link';
-import { eventStatusLabels, eventDateLabels } from '../../shared/recent-observations';
+import { eventStatusLabels, eventDateLabels } from '../../shared/asset-events';
 
 export function AssetEvents({ asset }: { asset: AssetConfig }) {
   const events = assetEvents[asset.slug];

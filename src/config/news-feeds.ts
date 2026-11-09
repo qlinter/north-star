@@ -4,14 +4,12 @@ export const newsFeeds = [
     name: 'Cointelegraph',
     url: 'https://cointelegraph.com/rss',
     hosts: ['cointelegraph.com', 'www.cointelegraph.com'],
-    language: 'en',
   },
   {
     id: 'coindesk',
     name: 'CoinDesk',
     url: 'https://www.coindesk.com/arc/outboundfeeds/rss/',
     hosts: ['www.coindesk.com', 'coindesk.com'],
-    language: 'en',
   },
 ] as const;
 export const newsTopics = {

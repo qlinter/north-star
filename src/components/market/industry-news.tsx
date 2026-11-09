@@ -1,18 +1,13 @@
 'use client';
 import { useEffect, useState } from 'react';
 import { newsFeeds, newsTopics } from '../../config/news-feeds';
-import { NewsResponse } from '../../shared/industry-news';
+import { NewsResponse, newsWindowMs } from '../../shared/industry-news';
 import { useNewsReading } from './news-reading';
+import { dateLabel as time } from './format';
+import { ExternalLink } from '../external-link';
 
-const time = (at: string) =>
-  new Intl.DateTimeFormat('zh-CN', {
-    timeZone: 'Asia/Shanghai',
-    month: '2-digit',
-    day: '2-digit',
-    hour: '2-digit',
-    minute: '2-digit',
-    hour12: false,
-  }).format(new Date(at));
+const pageSize = 8;
+
 export function IndustryNews({
   children,
   excludedUrls,
@@ -25,7 +20,7 @@ export function IndustryNews({
   const reading = useNewsReading();
   const { topic, source } = reading;
   const [error, setError] = useState(false),
-    [limit, setLimit] = useState(8);
+    [limit, setLimit] = useState(pageSize);
   useEffect(() => {
     let stopped = false,
       generation = 0,
@@ -72,7 +67,7 @@ export function IndustryNews({
       (topic === 'all' || item.topic === topic) && (source === 'all' || item.source === source),
     inWindow = (item: NewsResponse['items'][number]) =>
       Date.parse(item.published_at) >=
-        Date.parse(data?.as_of ?? displayed?.as_of ?? '1970-01-01') - 7 * 86400000 &&
+        Date.parse(data?.as_of ?? displayed?.as_of ?? '1970-01-01') - newsWindowMs &&
       !excludedUrls.includes(item.url);
   const items = (displayed?.items ?? []).filter(inWindow);
   const visible = items.filter(matches);
@@ -123,7 +118,7 @@ export function IndustryNews({
               value={topic}
               onChange={(event) => {
                 reading.filter({ topic: event.target.value });
-                setLimit(8);
+                setLimit(pageSize);
               }}
             >
               {Object.entries(newsTopics).map(([id, label]) => (
@@ -140,7 +135,7 @@ export function IndustryNews({
               value={source}
               onChange={(event) => {
                 reading.filter({ source: event.target.value });
-                setLimit(8);
+                setLimit(pageSize);
               }}
             >
               <option value="all">全部来源</option>
@@ -181,18 +176,15 @@ export function IndustryNews({
                 <time dateTime={item.published_at}>{time(item.published_at)}</time>
               </div>
               <div className="observation-title">
-                <a
+                <ExternalLink
                   href={item.url}
-                  target="_blank"
-                  rel="noopener noreferrer"
                   onClick={() => reading.markRead(item.url)}
                   onAuxClick={(event) => {
                     if (event.button === 1) reading.markRead(item.url);
                   }}
                 >
-                  {item.title} <span aria-hidden="true">↗</span>
-                  <span className="sr-only">（在新标签页打开）</span>
-                </a>
+                  {item.title}
+                </ExternalLink>
               </div>
             </li>
           ))}
@@ -201,9 +193,9 @@ export function IndustryNews({
           <button
             type="button"
             className="news-more"
-            onClick={() => setLimit((value) => value + 8)}
+            onClick={() => setLimit((value) => value + pageSize)}
           >
-            再看 {Math.min(8, visible.length - limit)} 条
+            再看 {Math.min(pageSize, visible.length - limit)} 条
           </button>
         )}
         <details className="news-source-status">

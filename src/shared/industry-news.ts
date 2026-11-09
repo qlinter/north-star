@@ -1,38 +1,45 @@
 import { z } from 'zod';
-import { newsFeeds, type NewsTopic } from '../config/news-feeds.ts';
+import { newsFeeds, type NewsTopic, type NewsSourceId } from '../config/news-feeds.ts';
 import { Timestamp } from './contracts/primitives.ts';
 
-function allowedNewsUrl(value: string, sourceId?: string) {
+function trustedNewsLink(value: string, sourceId: NewsSourceId) {
   try {
     const url = new URL(value);
-    return (
+    const feed = newsFeeds.find((source) => source.id === sourceId);
+    return feed &&
       url.protocol === 'https:' &&
       !url.username &&
       !url.password &&
       !url.port &&
-      newsFeeds.some(
-        (source) =>
-          (!sourceId || source.id === sourceId) &&
-          (source.hosts as readonly string[]).includes(url.hostname),
-      )
-    );
+      (feed.hosts as readonly string[]).includes(url.hostname)
+      ? { url, feed }
+      : null;
   } catch {
-    return false;
+    return null;
   }
+}
+
+export function canonicalNewsUrl(value: string, source: NewsSourceId) {
+  const link = trustedNewsLink(value.trim(), source);
+  if (!link) return null;
+  const { url, feed } = link;
+  url.hostname = feed.hosts[0];
+  url.hash = '';
+  for (const key of [...url.searchParams.keys()])
+    if (/^utm_|^ref$|^source$/i.test(key)) url.searchParams.delete(key);
+  if (url.pathname !== '/') url.pathname = url.pathname.replace(/\/+$/, '');
+  return url.href;
 }
 
 export const NewsItem = z
   .strictObject({
     source: z.enum(newsFeeds.map((source) => source.id)),
     title: z.string().min(1).max(300),
-    url: z
-      .url()
-      .max(2048)
-      .refine((value) => allowedNewsUrl(value)),
+    url: z.url().max(2048),
     published_at: Timestamp,
     topic: z.enum(['market', 'regulation', 'security', 'technology', 'industry']),
   })
-  .refine((item) => allowedNewsUrl(item.url, item.source));
+  .refine((item) => Boolean(trustedNewsLink(item.url, item.source)));
 export type NewsItem = z.infer<typeof NewsItem>;
 export const NewsSourceState = z
   .strictObject({

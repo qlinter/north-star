@@ -1,4 +1,4 @@
-import type { PendingEvent, SourceUse } from '../../scripts/lib/source-maintenance.mjs';
+import type { PendingEvent, SourceUse } from './source-maintenance';
 
 export type ContentMaintenanceData = {
   as_of: string;

@@ -24,17 +24,20 @@ export function exactValue(reading: FeedValue) {
         : reading.unit;
   return `${reading.value} ${unit}`;
 }
-export function dateLabel(value: string | null) {
-  return value
-    ? new Intl.DateTimeFormat('zh-CN', {
-        timeZone: 'Asia/Shanghai',
-        month: '2-digit',
-        day: '2-digit',
-        hour: '2-digit',
-        minute: '2-digit',
-        hour12: false,
-      }).format(new Date(value))
-    : '尚未取得';
+const dateFormats = [false, true].map(
+  (year) =>
+    new Intl.DateTimeFormat('zh-CN', {
+      timeZone: 'Asia/Shanghai',
+      ...(year ? { year: 'numeric' } : {}),
+      month: '2-digit',
+      day: '2-digit',
+      hour: '2-digit',
+      minute: '2-digit',
+      hour12: false,
+    }),
+);
+export function dateLabel(value: string | null, includeYear = false) {
+  return value ? dateFormats[Number(includeYear)].format(new Date(value)) : '尚未取得';
 }
 export function formatted(reading: FeedValue) {
   if (reading.value === null) return '—';

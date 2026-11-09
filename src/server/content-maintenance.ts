@@ -7,13 +7,15 @@ import {
   contentInventory,
   combinedInventory,
   contentUses,
+} from '../../scripts/lib/source-maintenance.mjs';
+import {
   validateFollowups,
   sourceMaintenanceReport,
   reviewDate,
   dueReviews,
   type MaintenanceSource,
   type Followup,
-} from '../../scripts/lib/source-maintenance.mjs';
+} from '../shared/source-maintenance.ts';
 
 // Same rule engine as sources:report, without transport hints or external requests.
 export function contentMaintenanceList(
