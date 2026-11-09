@@ -2,6 +2,8 @@
 
 核对日期：2026-10-05。维护配置为 [asset-ecosystem.ts](../../src/config/asset-ecosystem.ts)，页面使用 [asset-ecosystem.tsx](../../src/components/guide/asset-ecosystem.tsx)。本轮采用匿名官方页面内容（`anonymous-page-content`）核对项目身份、用途、关联网络与域名；没有连接钱包、执行交易或验证外站动态图表。
 
+11-09 增量：重新读取 BTCPay、Sparrow、Lido、Jupiter、Marinade、Hyperbeat、Aave 产品入口及相关官方文档。Uniswap、PancakeSwap、Venus、HyperLend、Felix 继续仅核对官方文档支持的域名 / 用途，应用空壳不作为报价或交易验收；逐项方法与日期见 [public-content-links.json](public-content-links.json)，没有推进其余入口日期。
+
 ## 当前入口
 
 | 标的 / 项目          | 页面入口                                           | 官方依据及核对说明                                                                                                                                                                                                                                                                                                                                      |

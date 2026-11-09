@@ -2,6 +2,9 @@
 const config = {
   poweredByHeader: false,
   serverExternalPackages: ['better-sqlite3'],
+  outputFileTracingIncludes: {
+    '/settings': ['./docs/validation/*.json', './docs/validation/*.md'],
+  },
   turbopack: { root: import.meta.dirname },
   async redirects() {
     return [

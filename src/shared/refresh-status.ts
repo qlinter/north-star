@@ -5,6 +5,12 @@ export function refreshPending(data: Dashboard) {
   return data.jobs.some((job) => job.state === 'running' || job.next_run <= data.as_of);
 }
 
+export function startupUpdateNeeded(data: Dashboard | null) {
+  if (!data) return true;
+  const coverage = marketCoverage(data.values);
+  return coverage.fresh < coverage.total && (!data.worker_online || refreshPending(data));
+}
+
 export function refreshStatus(data: Dashboard): string | null {
   const coverage = marketCoverage(data.values);
   if (coverage.fresh === coverage.total) return null;

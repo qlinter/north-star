@@ -170,7 +170,7 @@ test('all displayed content links have evidence and preserve duplicate use conte
   );
   assert.deepEqual(
     [...new Set(sources.flatMap((source) => source.uses.map((use) => use.category)))].sort(),
-    ['basic', 'development', 'ecosystem', 'event', 'metric', 'supply'],
+    ['basic', 'development', 'ecosystem', 'event', 'metric', 'news', 'supply'],
   );
   const shared = sources.find((source) => source.url === 'https://aave.com/docs/ecosystem/aave');
   assert.ok(shared.uses.some((use) => use.category === 'metric'));
@@ -311,7 +311,9 @@ test('transport scan reports hints without certifying data access', async () => 
 });
 
 test('review queue distinguishes new page failures, network failures, recovery and due dates', () => {
-  const picked = inventory(manifest).slice(0, 3);
+  const picked = inventory(manifest)
+    .slice(0, 3)
+    .map((source) => ({ ...source, checked_at: '2026-09-24' }));
   const previous = {
     scanned_at: '2026-09-29T00:00:00.000Z',
     sources: [

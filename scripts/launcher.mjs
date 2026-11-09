@@ -9,6 +9,7 @@ import { fileURLToPath } from 'node:url';
 import { setTimeout as delay } from 'node:timers/promises';
 import { fingerprint, ownsProcess, supportedNode } from './launcher-core.mjs';
 import { classifyHealth } from './launcher-health.mjs';
+import { prepareMarketStartup } from './launcher-market.mjs';
 import { writeJsonAtomic as saveJson } from './lib/json-file.mjs';
 
 const exec = promisify(execFile);
@@ -91,6 +92,16 @@ async function openBrowser() {
   }
 }
 
+async function updateBeforeOpening() {
+  log('Checking startup market updates before opening the overview...');
+  const result = await prepareMarketStartup();
+  log(
+    result.state === 'fresh'
+      ? 'Startup update checked: current quotes are ready.'
+      : 'Startup update is incomplete or waiting for a source; cached timestamps remain unchanged.',
+  );
+}
+
 async function withLock(run) {
   let handle;
   const token = randomUUID();
@@ -171,6 +182,9 @@ async function prepare() {
     'package.json',
     'package-lock.json',
     'next.config.mjs',
+    'scripts/lib/source-maintenance.mjs',
+    'scripts/lib/json-file.mjs',
+    'scripts/network-proxy.mjs',
     'tsconfig.json',
     '.npmrc',
   ]);
@@ -197,6 +211,7 @@ async function start() {
         `The managed server is running but ${current.state === 'storage_unavailable' ? `storage is unavailable (${current.issue})` : 'the health endpoint is unreachable'}. Check .local/launcher/server-error.log.`,
       );
     log(`Already running (PID ${state.pid}; worker ${current.worker}): ${url}`);
+    await updateBeforeOpening();
     await openBrowser();
     return;
   }
@@ -265,6 +280,7 @@ async function start() {
     child.unref();
     log(`Ready (PID ${child.pid}; worker ${ready.worker}): ${url}`);
     log('The server runs in the background. Use the stop launcher to close it.');
+    await updateBeforeOpening();
     await openBrowser();
   } finally {
     closeSync(output);

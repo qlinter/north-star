@@ -1,5 +1,6 @@
 import type { Dashboard } from '../../shared/dashboard';
 import { refreshPending } from '../../shared/refresh-status.ts';
+import { marketCoverage } from '../../shared/market-policy.ts';
 
 export async function readMarketData(signal?: AbortSignal, transport: typeof fetch = fetch) {
   const timeout = AbortSignal.timeout(10000);
@@ -35,6 +36,7 @@ export async function updateMarketData(
   signal: AbortSignal,
   onRead: (data: Dashboard) => void,
   transport: typeof fetch = fetch,
+  options: { startup?: boolean } = {},
 ) {
   const initial = await readMarketData(signal, transport);
   signal.throwIfAborted();
@@ -51,11 +53,15 @@ export async function updateMarketData(
   signal.throwIfAborted();
   onRead(latest);
   const deadline = Date.now() + 45000;
-  while (refreshPending(latest) && Date.now() < deadline) {
+  const waiting = () => {
+    const coverage = marketCoverage(latest.values);
+    return refreshPending(latest) && (!options.startup || coverage.fresh < coverage.total);
+  };
+  while (waiting() && Date.now() < deadline) {
     await waitForUpdate(signal);
     latest = (await readMarketData(signal, transport)).dashboard;
     signal.throwIfAborted();
     onRead(latest);
   }
-  return { data: latest, pending: refreshPending(latest) };
+  return { data: latest, pending: waiting() };
 }

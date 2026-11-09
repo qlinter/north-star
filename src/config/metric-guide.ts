@@ -108,7 +108,9 @@ const activity = (chain: string, slug: string): GuideMetric => ({
     '结合地址交易频率、费用与 DEX 成交，识别使用规模和强度是否同时增长；先核对字段的更新时间和缺口。',
   caution:
     '地址不是独立用户，交易不等于经济活动。机器人、自转账和失败交易的纳入规则会影响比较，不跨链直接排名。' +
-    (slug === 'solana' ? '另需核对是否包含投票交易。' : ''),
+    (slug === 'solana'
+      ? 'Votor 于 2026-10-21 上线后投票交易不再进入区块；跨越该日比较时核对供应商是否已调整统计，不将口径变化直接当用户活动下降。'
+      : ''),
   links: [
     link(
       `DefiLlama · ${chain} 活跃与交易`,
@@ -426,9 +428,9 @@ export const metricGuides: Record<AssetSlug, GuideMetric[]> = {
       links: [
         valuation(
           'BTC 已实现市值',
-          '保留 Realized Cap / Realised Value，与 Market Cap 对照；不看比率线。',
+          '保留 Realized Cap / Realised Value，与 Market Cap 对照；关闭比率与 Z-Score 线。',
           [
-            '找到图表图例，保留 Realized Cap / Realised Value；可同时启用 Market Cap / Market Value 比较，关闭 MVRV 与 MVRV Z-Score。',
+            '找到图表图例，保留 Realized Cap / Realised Value；可同时启用 Market Cap / Market Value 比较，关闭 MVRV 与 Z-Score（部分版本写作 MVRV Z-Score）。',
             '确认纵轴和悬停提示为 USD 金额，再拖选同一区间观察两条市值曲线；Realized Price 是单枚成本，不能代替 Realized Cap。',
             '若图例只显示 Z-Score，先展开图例或恢复图表；目标金额线仍不可用时，不把当前默认曲线当作已实现市值。',
           ],
@@ -451,9 +453,9 @@ export const metricGuides: Record<AssetSlug, GuideMetric[]> = {
           'BTC MVRV 与 Z-Score',
           '默认图为 Z-Score；查看比率需在图例启用 MVRV 并关闭 MVRV Z-Score。',
           [
-            '在图例点击 MVRV，使其处于启用状态，再点击 MVRV Z-Score 关闭该线；MVRV 是市值 / 已实现市值的倍数。',
-            '需要比较 Z-Score 时单独启用 MVRV Z-Score 并关闭 MVRV，记录所看口径；金额线可关闭，避免三种量纲混读。',
-            '鼠标拖选时间段并悬停读取日期与比率 / Z 分数，双击复位；MVRV 的 1 倍不等于 Z-Score 的 1。',
+            '在图例点击 MVRV，使其处于启用状态，再点击 Z-Score（部分版本写作 MVRV Z-Score）关闭该线；MVRV 是市值 / 已实现市值的倍数。',
+            '需要比较 Z-Score 时单独启用 Z-Score 并关闭 MVRV，记录所看口径；金额线可关闭，避免三种量纲混读。',
+            '鼠标拖选时间段并悬停核对日期与比率 / Z 分数；切换后轴标题可能沿用 MVRV Z-Score，以已启用图例和悬停字段为准。双击复位，MVRV 的 1 倍不等于 Z-Score 的 1。',
           ],
         ),
       ],
@@ -553,7 +555,7 @@ export const metricGuides: Record<AssetSlug, GuideMetric[]> = {
         link(
           'Blobscan · Blob 浏览器',
           'https://blobscan.com/',
-          '公开动态面板与最近区块、交易；区分 blob gas 单价与总费用。',
+          '查看最近区块与交易中的 blob 数量、使用和 gas 单价；汇总图为空时不据此计算区间总量。',
         ),
         ultrasound(
           'Blob 付费',
@@ -849,7 +851,7 @@ export const metricGuides: Record<AssetSlug, GuideMetric[]> = {
         link(
           'HypurrScan · AF 成交历史',
           'https://hypurrscan.io/address/0xfefefefefefefefefefefefefefefefefefefefe',
-          '无需连接钱包查看 Trades；核对 Buy 记录、数量与时间。',
+          '无需连接钱包，在 Transactions 中核对 Method 为 Buy、Token 为 HYPE 的记录、数量与时间；Transfer 另计。',
         ),
       ],
     },

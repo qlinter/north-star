@@ -31,10 +31,24 @@ export const assetEvents: Record<AssetConfig['slug'], AssetEvent[]> = {
         label: 'Bitcoin Core · 发布公告',
         url: 'https://bitcoincore.org/en/2026/04/19/release-31.0/',
       },
-      reviewedAt: '2026-10-05',
+      reviewedAt: '2026-11-09',
     },
   ],
   eth: [
+    {
+      id: 'glamsterdam-hoodi',
+      title: 'Hoodi 的 Glamsterdam 升级延期',
+      date: null,
+      dateKind: 'expected',
+      status: 'postponed',
+      summary:
+        '10 月 22 日官方撤销原定 10 月 26 日的 Hoodi 测试网升级，新日期未定；该公告不确定 Ethereum 主网升级时间。',
+      source: {
+        label: 'Ethereum Foundation · 延期公告',
+        url: 'https://blog.ethereum.org/2026/10/22/glamsterdam-hoodi-delay',
+      },
+      reviewedAt: '2026-11-09',
+    },
     {
       id: 'fusaka',
       title: 'Fusaka 主网升级',
@@ -46,7 +60,7 @@ export const assetEvents: Record<AssetConfig['slug'], AssetEvent[]> = {
         label: 'Ethereum · 升级记录',
         url: 'https://ethereum.org/ethereum-forks/',
       },
-      reviewedAt: '2026-10-05',
+      reviewedAt: '2026-11-09',
     },
     {
       id: 'pectra',
@@ -59,10 +73,24 @@ export const assetEvents: Record<AssetConfig['slug'], AssetEvent[]> = {
         label: 'Ethereum · 升级记录',
         url: 'https://ethereum.org/ethereum-forks/',
       },
-      reviewedAt: '2026-10-05',
+      reviewedAt: '2026-11-09',
     },
   ],
   bnb: [
+    {
+      id: 'burn-37',
+      title: '第 37 次季度 BNB 销毁',
+      date: '2026-10-19',
+      dateKind: 'occurred',
+      status: 'confirmed',
+      summary:
+        '官方确认完成本次季度销毁，共 1,646,196.44 BNB；公告中的美元估值不等于回购买单，也不代表当前供给。',
+      source: {
+        label: 'BNB Chain · 销毁公告',
+        url: 'https://www.bnbchain.org/en/blog/37th-bnb-burn',
+      },
+      reviewedAt: '2026-10-28',
+    },
     {
       id: 'pasteur',
       title: 'Pasteur 主网升级',
@@ -74,7 +102,7 @@ export const assetEvents: Record<AssetConfig['slug'], AssetEvent[]> = {
         label: 'BNB Chain · 升级后报告',
         url: 'https://www.bnbchain.org/en/blog/post-pasteur-hard-fork-bsc-packs-28-more-gas-per-block-with-more-scale-ahead',
       },
-      reviewedAt: '2026-10-05',
+      reviewedAt: '2026-11-09',
     },
     {
       id: 'burn-36',
@@ -88,23 +116,37 @@ export const assetEvents: Record<AssetConfig['slug'], AssetEvent[]> = {
         label: 'BNB Chain · 销毁公告',
         url: 'https://www.bnbchain.org/en/blog/36th-bnb-burn',
       },
-      reviewedAt: '2026-10-05',
+      reviewedAt: '2026-11-09',
     },
   ],
   sol: [
     {
       id: 'alpenglow',
-      title: 'Alpenglow 共识升级',
+      title: 'Alpenglow · Votor 主网上线',
       date: '2026-10-21',
-      dateKind: 'expected',
-      status: 'planned',
+      dateKind: 'occurred',
+      status: 'confirmed',
       summary:
-        '官方计划在 epoch 1064、约 10 月 21 日 15:00 UTC 启用 Votor；核对时主网仍未启用，Rotor 另行推进。计划日期不代表已经完成。',
+        '官方确认 epoch 1064、10 月 21 日约 13:36 UTC 启用 Votor；投票交易移出区块，交易统计需核对升级前后口径，Rotor 尚未排期。',
       source: {
         label: 'Solana · 升级状态',
         url: 'https://solana.com/upgrades/alpenglow',
       },
-      reviewedAt: '2026-10-15',
+      reviewedAt: '2026-11-09',
+    },
+    {
+      id: 'alpenglow-rotor',
+      title: 'Alpenglow · Rotor 后续阶段',
+      date: null,
+      dateKind: 'expected',
+      status: 'planned',
+      summary:
+        'Rotor 负责后续区块数据传播改进；官方尚未给出时间表，不能由 Votor 上线推断 Rotor 已启用。',
+      source: {
+        label: 'Solana · 升级状态',
+        url: 'https://solana.com/upgrades/alpenglow',
+      },
+      reviewedAt: '2026-11-09',
     },
     {
       id: 'transaction-v1',
@@ -117,7 +159,7 @@ export const assetEvents: Record<AssetConfig['slug'], AssetEvent[]> = {
         label: 'Solana · 主网启用说明',
         url: 'https://solana.com/upgrades/larger-transaction-sizes',
       },
-      reviewedAt: '2026-10-05',
+      reviewedAt: '2026-11-09',
     },
   ],
   hype: [
@@ -161,7 +203,7 @@ export const assetEvents: Record<AssetConfig['slug'], AssetEvent[]> = {
         label: 'Aave · 上线公告',
         url: 'https://aave.com/blog/aave-v4-live-avalanche',
       },
-      reviewedAt: '2026-10-05',
+      reviewedAt: '2026-11-09',
     },
     {
       id: 'v4-ethereum',

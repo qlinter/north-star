@@ -13,16 +13,16 @@
     {
       "url": "https://aave.com/docs/aave-v3/markets/data",
       "access": "public",
-      "checked_at": "2026-10-05",
+      "checked_at": "2026-11-09",
       "method": "anonymous-page-content",
-      "evidence": "匿名读取官方 V3 Market / Reserve 字段说明，包含可用流动性、利用率、借入 / 存入利率及上限；仅作为口径文档，不当作实际数值报表。"
+      "evidence": "官方文档正文列出资产池 supply / borrow APY、可用流动性、利用率及上限等字段；只证明字段口径，不作为实时单池报表。"
     },
     {
       "url": "https://aave.com/help/supplying/supply-tokens",
       "access": "public",
-      "checked_at": "2026-10-05",
+      "checked_at": "2026-11-09",
       "method": "anonymous-page-content",
-      "evidence": "匿名读取官方说明：存入利率由资产池借款利用率、治理参数和链上输入共同影响。只用作利率机制解释，不把当前年化率承诺为未来收益。"
+      "evidence": "官方正文说明供应利率取决于借款利用率、治理参数和链上输入；当前年化率不作为未来收益承诺。"
     },
     {
       "url": "https://defillama.com/protocol/aave",
@@ -55,9 +55,9 @@
     {
       "url": "https://blobscan.com/",
       "access": "public",
-      "checked_at": "2026-09-24",
+      "checked_at": "2026-10-28",
       "method": "anonymous-browser-render",
-      "evidence": "匿名浏览器呈现 blob gas 价格、使用统计、最近区块和交易费用。"
+      "evidence": "独立匿名 Chrome 实际呈现 Blob Gas Price、最近区块的 B. Gas Used、blob 数量与使用量，以及交易的 B. Base Fee、数量与大小；未登录。两次检查的平均价格 / Total Blobs 汇总图均为 No Chart Data，不验收区间汇总，不以最近几块代替日总量。首页 IPFS 迁移公告只作存储方式提示。"
     },
     {
       "url": "https://bnbburn.info/",
@@ -201,9 +201,9 @@
     {
       "url": "https://hypurrscan.io/address/0xfefefefefefefefefefefefefefefefefefefefe",
       "access": "public",
-      "checked_at": "2026-09-24",
+      "checked_at": "2026-10-28",
       "method": "anonymous-browser-render",
-      "evidence": "匿名浏览器显示 AF 地址余额与已执行 Buy 成交的数量、价格、时间；无需连接钱包，不声称提供完整日汇总。"
+      "evidence": "独立匿名 Chrome 呈现完整地址、Assistance Fund 标记、余额类别及 Transactions 表的 Method、Age、Amount、Token、Price 与美元估值；实际存在 Buy / HYPE 行，也有 Transfer / 其他币种。未连接钱包，指引改为 Transactions 中核对 Buy 与 HYPE，不使用余额变化估计买入，不把最近分页当完整日汇总。"
     },
     {
       "url": "https://l2beat.com/layer2s/summary",
@@ -215,16 +215,16 @@
     {
       "url": "https://mempool.space/",
       "access": "public",
-      "checked_at": "2026-10-05",
+      "checked_at": "2026-11-09",
       "method": "anonymous-browser-render",
-      "evidence": "匿名浏览器实际呈现 Mainnet、手续费优先级档位、未确认交易数、内存使用、估算块位、最近区块与相对时间。核对页面费率单位与 BTC 总费用的区别，估算等待时间不保证成交；主页统计不是完整历史图。本次实际动态内容可读，正文通道为空与原扫描限制另行保留。"
+      "evidence": "收尾回看原匿名页签时，首页按语言跳转 /zh/，实际呈现 Mainnet、手续费优先级及聪/字节、未确认交易数、内存使用、最近区块与相对时间。初次超时单独保留；不将估算等待当确认承诺，也不以首页替代 Mining 的独立验收。"
     },
     {
       "url": "https://mempool.space/mining",
       "access": "public",
-      "checked_at": "2026-09-24",
+      "checked_at": "2026-11-09",
       "method": "anonymous-browser-render",
-      "evidence": "匿名浏览器呈现近 144 区块奖励、矿池出块分布、算力、难度与历史调整。"
+      "evidence": "收尾回看独立匿名 Chrome 原页签时，已实际呈现 Mainnet、近一周哈希率与难度、矿池份额饼图及图例、矿池数量与区块窗口，以及近 144 区块奖励、平均区块费和交易费字段。算力单位 EH/s、难度 T、奖励 BTC 与 USD 分开；份额是所选窗口出块归属，不作为矿工实体完整集中度。初次空白与较早超时记录保留，未登录或以搜索摘要代替实际字段。"
     },
     {
       "url": "https://status.solana.com/",
@@ -236,9 +236,9 @@
     {
       "url": "https://ultrasound.money/",
       "access": "public",
-      "checked_at": "2026-09-24",
+      "checked_at": "2026-10-28",
       "method": "anonymous-browser-render",
-      "evidence": "匿名浏览器实际呈现 ETH supply change、issued、burned、当前供给与 blob 相关费用。"
+      "evidence": "独立匿名 Chrome 实际呈现 7d / ETH 下的 Supply Change、ETH burned、ETH issued、Current Supply 与更新时间，SIMULATE PoW 为关闭；供给曲线及 Blob Fees、Blob Fee Burn 专区有实际字段。区分净变化、发行、总销毁与 Blob 专项，不重复相加；未验证所有时间窗、模拟功能或长期投影，不将本次数值写入静态产品。"
     },
     {
       "url": "https://www.coingecko.com/en/coins/hyperliquid",
@@ -257,18 +257,18 @@
     {
       "url": "https://www.lookintobitcoin.com/charts/hodl-waves/",
       "access": "public",
-      "checked_at": "2026-09-24",
+      "checked_at": "2026-10-28",
       "method": "anonymous-browser-render",
-      "evidence": "匿名浏览器实际呈现 100% 堆叠币龄图与各币龄图例，不需要订阅。",
+      "evidence": "独立匿名 Chrome 首次约 10 秒仍 Loading，延长等待后实际呈现 0–100% 堆叠币龄曲线、十二个币龄图例及 BTC Price (USD)；匿名无需登录。沿可见曲线 / 色带边缘悬停，实际读取日期、BTC 美元价格及 24h、1d-1w、1m-3m 等币龄占比。仅验收此基础图，不将 UTXO 年龄当实体调整 LTH，也不认证付费告警或快更新服务。",
       "replaces": "BGeometrics HODL 图",
       "change_reason": "原图区在匿名复核时未正常加载，改用已渲染的公开基础图；币龄图不等同于实体调整 LTH。"
     },
     {
       "url": "https://www.lookintobitcoin.com/charts/mvrv-zscore/",
       "access": "public",
-      "checked_at": "2026-09-24",
+      "checked_at": "2026-10-28",
       "method": "anonymous-browser-render",
-      "evidence": "匿名浏览器实际呈现 Realized Cap、Market Cap、MVRV 图例与 Z-Score 图线。基础图不需要账户；告警、快更新和 API 为另外的产品。",
+      "evidence": "独立匿名 Chrome 实际呈现 Realized Cap、Market Cap、MVRV、Z-Score 图例及金额 / Z 分数曲线；沿可见曲线悬停读到日期、Market Cap / Realized Cap (USD) 与 Z-Score。实际点击 MVRV 并关闭 Z-Score 后显示比率曲线；纵轴标题仍沿用 MVRV Z-Score，不能仅凭轴标题判定所看口径。基础图无需登录，不验收付费告警或更快更新。",
       "replaces": "BGeometrics capitalization / MVRV 图",
       "change_reason": "原图区在匿名复核时未正常加载，改用已渲染的公开基础图；沿用已核对的指标口径。"
     },
@@ -282,37 +282,37 @@
     {
       "url": "https://www.bnbchain.org/en/bnb-staking",
       "access": "public",
-      "checked_at": "2026-10-04",
-      "method": "anonymous-page-content",
-      "evidence": "匿名页面读取 MAINNET、Total BNB Staked 的非零 BNB 数量及 Validators 计数；总览不以连接钱包为前提。验证者列表在该读取通道显示空占位，未核验完整列表或集中度，故卡片仅以主网总量与参与计数为数据范围。独立验证者详情可读到委托、自委托与佣金，但不作为完整分布证据。"
+      "checked_at": "2026-11-09",
+      "method": "anonymous-browser-render",
+      "evidence": "独立匿名浏览器实际呈现 MAINNET、Total BNB Staked 的非零 BNB 数量、Validators 计数及验证者列表的委托 / 佣金字段；未连接钱包或操作委托，不作为完整集中度证据。"
     },
     {
       "url": "https://docs.bnbchain.org/bnb-smart-chain/staking/overview/",
       "access": "public",
-      "checked_at": "2026-10-04",
+      "checked_at": "2026-11-09",
       "method": "anonymous-page-content",
-      "evidence": "匿名读取官方 BSC 质押说明，包含委托、按质押选举验证者集合及交易费奖励。页面为机制说明，非实时数量报表；当前卡片未固定协议的验证者席位数字。"
+      "evidence": "官方正文可读 PoSA、验证者选举、委托与系统合约职责；这是质押机制说明，不作为当前质押总量。"
     },
     {
       "url": "https://www.stakingrewards.com/asset/hyperliquid",
       "access": "public",
-      "checked_at": "2026-10-04",
-      "method": "anonymous-page-content",
-      "evidence": "匿名页面实际读取 Total Staked 437.06m、Active Validators 27 以及各字段更新时间；Inflation 明示 LIMITED DATA。只核验总览字段，不采用页面说明段落的固定验证者数量，不从 Staking Ratio 推断未核定分母；数值仅为复核样本，不是本地实时观测。"
+      "checked_at": "2026-11-09",
+      "method": "anonymous-browser-render",
+      "evidence": "独立匿名浏览器实际读取 Total Staked、Active Validators 与字段相对更新时间，Inflation 标为 LIMITED DATA；说明段落的固定验证者数量与动态字段不同，不混用分母或当作本地实时观测。"
     },
     {
       "url": "https://www.stakingrewards.com/asset/hyperliquid/providers",
       "access": "public",
-      "checked_at": "2026-10-04",
-      "method": "anonymous-page-content",
-      "evidence": "匿名页面可读取服务商名称、Staked Tokens、Fee、地址及实际数值；Hyper Foundation 条目明确标为 5 validators。该供应商按服务商合并展示，不作为完整共识投票权或独立运营者分布，未将服务商排名视为质押推荐。"
+      "checked_at": "2026-11-09",
+      "method": "anonymous-browser-render",
+      "evidence": "独立匿名浏览器实际呈现服务商名称、地址、Staked Tokens、Fee 与实际数值；按服务商合并的列表不当作独立验证者全量分布或推荐。"
     },
     {
       "url": "https://hyperliquid.gitbook.io/hyperliquid-docs/hypercore/staking",
       "access": "public",
-      "checked_at": "2026-10-04",
+      "checked_at": "2026-11-09",
       "method": "anonymous-page-content",
-      "evidence": "匿名读取官方 HyperCore 委托、解除委托、转回现货队列及预留发行奖励规则。该入口仅提供机制解释，不冒充实时质押看板。"
+      "evidence": "官方正文可读 HyperCore 委托质押、自委托要求、锁定与退出等待；机制文档不作为当前全网质押统计。"
     },
     {
       "url": "https://www.validators.app/validators?locale=en&network=mainnet",

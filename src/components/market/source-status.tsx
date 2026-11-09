@@ -5,6 +5,7 @@ import type { DataDiagnostics } from '../../shared/data-diagnostics';
 import { useDataDiagnostics } from './use-data-diagnostics';
 import { dateLabel } from './format';
 import { ExternalLink } from '../external-link';
+import { useData } from './data-provider';
 
 const stateNames: Record<string, string> = {
   queued: '待更新',
@@ -30,6 +31,7 @@ const storageActions: Record<string, string> = {
 };
 
 export function SourceStatus({ initial }: { initial: DataDiagnostics }) {
+  const { starting } = useData();
   const { report, updateFailed, exporting, exportError, download } = useDataDiagnostics(initial);
   const { history } = report;
   const coverage = report.overview_coverage ?? report.coverage;
@@ -48,7 +50,11 @@ export function SourceStatus({ initial }: { initial: DataDiagnostics }) {
           <span className="badge">{workerNames[report.worker.state]}</span>
           {coverage && (
             <span className="badge">
-              {coverage.fresh === coverage.total ? '行情完整' : '行情待更新'}
+              {starting
+                ? '启动更新中'
+                : coverage.fresh === coverage.total
+                  ? '行情完整'
+                  : '行情待更新'}
             </span>
           )}
         </div>
@@ -69,7 +75,7 @@ export function SourceStatus({ initial }: { initial: DataDiagnostics }) {
               : '后台尚未就绪；持续离线时请重启应用。'}
           </p>
         )}
-        {coverage && (coverage.stale > 0 || coverage.missing > 0) && (
+        {!starting && coverage && (coverage.stale > 0 || coverage.missing > 0) && (
           <p className="source-error">
             {coverage.stale} 项过期，{coverage.missing} 项缺失，等待自动更新。
           </p>

@@ -1,8 +1,10 @@
 # 技术架构
 
-更新日期：2026-10-15
+更新日期：2026-11-09
 
-适用版本：**v0.1.4**，应用版本与 SQLite schema v4 独立管理。版本增量见[版本说明](releases/v0.1.4.md)，旧版本保留历史证据。
+总览刷新提示由已接受的行情快照派生，避免轮询更新数据后留下旧提示；忙碌 / 启动阶段仍单独显示进行状态。新闻将最新响应与当前阅读列表分开，初次有效读取直接展示，后续新内容经点击插入；来源状态始终来自最新响应。`northstar.news-reading.v1` 使用当前标签页的 sessionStorage 保存筛选与最近 300 条已打开 URL，读取限 128 KB、单 URL 限 2048 字符，损坏或不可写时回退会话内存；没有新增服务端存储或迁移。
+
+适用版本：**v0.1.5**，应用版本与 SQLite schema v4 独立管理。当前增量见[版本说明](releases/v0.1.5.md)，[v0.1.4](releases/v0.1.4.md) 保留历史证据。
 
 ## 运行结构
 
@@ -26,6 +28,20 @@
 根地址和四个旧设置地址的 307 跳转统一在 [next.config.mjs](../next.config.mjs) 配置，无需保留空页面。路径不因路由组名称改变。
 
 标的排序由 [use-order.ts](../src/components/asset-order/use-order.ts) 维护客户端共享状态与排序后的标的列表，通过 `useSyncExternalStore` 订阅；总览与标的列表共用 `localStorage` 的 `northstar.asset-order.v1`，同源标签页通过 storage 事件同步。服务端先输出默认顺序，客户端恢复保存的偏好；非法、重复和已删除的标的被过滤，新增标的补至末尾。写入失败时保留会话内顺序并显示提示。此偏好不写 SQLite、不调用 API，不影响静态详情或行情订阅边界。
+
+[use-visit-comparison.ts](../src/components/market/use-visit-comparison.ts) 由总览行情组件调用，每次挂载仅创建一个 [visit-store.ts](../src/components/market/visit-store.ts) store，`useSyncExternalStore` 保证服务端初始占位及重复订阅不推进基线。[market-changes.tsx](../src/components/market/market-changes.tsx) 共用同一比较结果，提供行情表行内变化、基线时间及卡片内部“变化明细”，比较行跟随标的排序。存储键为 `northstar.market-visit.v1`；仅在总览可见、启动检查结束且有有效观测时写入。schema 拒绝损坏、超大、未来及重复记录，保存失败退回会话内存；更新的其他标签页记录不会被旧查看时间覆盖。
+
+[visit-summary.ts](../src/shared/visit-summary.ts) 复用总览主备选择策略，截取价格 / 市值 / 流通量的实际显示字段及来源口径；仅同源、同绑定 / 范围 / 单位且源时间严格推进才比较。差值和百分比采用 BigInt 十进制对齐与舍入，不经浮点数转换。它不写数据库、调度任务或保存原始响应，不累计行情历史序列。
+
+内容维护规则集中在 [source-maintenance.mjs](../scripts/lib/source-maintenance.mjs)，CLI 继续通过 `guide-source-audit.mjs` 调用并导出原有规则；类型由同目录声明维护。[content-maintenance.ts](../src/server/content-maintenance.ts) 在每次设置请求时只读三份当前来源 / 跟进 JSON，以同一规则生成不含传输扫描提示的内容清单，通过 shared DTO 交给服务端组件。文件损坏或校验失败返回固定不可用状态，不泄露路径。`outputFileTracingIncludes` 保留运行时记录及引用文档；启动器构建指纹包含共享维护脚本。清单没有写入接口、外站请求或独立采集任务。
+
+[recent-observations.ts](../src/shared/recent-observations.ts) 从事件与新闻配置生成请求当日的观察窗口，按北京时间日历计算，不改配置状态。服务器组件 [recent-observations.tsx](../src/components/market/recent-observations.tsx) 在总览行情下方输出常显的事件与新闻栏目，全部入选事件保留简短内容；人工研究精选仍在新闻内部折叠。按原文 URL 去重、按来源日期排序，空态不补造数据。事件行与精选项使用稳定片段 id 和 `tabIndex=-1`，原生链接打开目标内部折叠区并交接焦点；事件观察不新增浏览器状态、外站抓取或后台任务。
+
+新闻目录 [research-news.ts](../src/config/research-news.ts) 保存关联标的、类型、原文发布日期、核对日期、短摘要和来源。来源维护引擎新增 news 用途，逐 URL 日期不得早于新闻核对日；设置仍合并同源多用途。人工精选仍保留编辑复核边界。行业流独立于该目录，不将媒体发布时间当编辑核对日期。
+
+[industry-news.tsx](../src/components/market/industry-news.tsx) 挂载到总览后自动读取 [news API](../src/app/api/news/route.ts)，可见时轮询，隐藏或离开时取消等待与定时器；主题与来源筛选仅作用于当前新闻，首批及每次增加均为 8 条。服务端 [industry-news.ts](../src/server/industry-news.ts) 共享并发更新、逐源 30 分钟间隔、条件请求、429 等待及失败缓存，原子保存到当前数据目录的 news-cache.v1.json。RSS 缓存运行时读取不纳入构建文件追踪，不读写行情 SQLite。API 只接受本机读取，拒绝外来来源，不接受任意外站地址。
+
+[news-parser.ts](../src/server/news-parser.ts) 使用 sax 解析 RSS 2.0，只输出白名单字段；限制正文 / 深度 / 条数，拒绝 DTD、危险或跨来源链接、未明确时区与未来日期。共享 [industry-news.ts](../src/shared/industry-news.ts) 校验缓存 / DTO、粗分主题、按时间排序并去重。代理与原子文件工具由现有脚本复用，启动器指纹同步包含这些运行时代码。没有文章全文、自动翻译、额外 worker 或 SQLite schema。
 
 ## 目录与职责
 
@@ -54,6 +70,10 @@
 
 ## 行情数据路径
 
+[launcher-market.mjs](../scripts/launcher-market.mjs) 在启动器打开浏览器前，复用 `updateMarketData` 的令牌与受保护刷新流程，只接受本机回环 Origin，总等待上限 45 秒。启动模式在 36 项可见字段新鲜后可提前结束；异常只影响启动检查结果，不停止已可用的本地服务。调度、间隔、退避与数据库契约不变。
+
+`DataProvider` 根据 `startupUpdateNeeded` 判断首次页面是否需要检查：覆盖不完整且 worker 未就绪或任务待执行时执行一次，后台在线等待重试时避免重复启动器检查。初始渲染即有 `starting` 状态，`MarketBoard` 用更新占位替代过期 / 缺失字段，只汇总实际可见的新鲜来源；`SourceStatus` 同步显示启动更新中。等待结束后恢复正常的旧值 / 过期展示，数据本身及源时间始终不改写。常规轮询、可见性事件和 SPA 导航不重复登记，静态详情不新增订阅。
+
 [feed-value.tsx](../src/components/market/feed-value.tsx) 的临时精确值提示由鼠标 / 焦点触发，固定在视口内，不扩展表格列宽或行高；支持 Escape、失焦、resize 收起及鼠标进入提示。焦点数字随滚动重新定位，移出视口时关闭。精确值格式化保留十进制字符串，比例只移动小数点，避免 Number 舍入。缺失不加入数字焦点，现有缺口入口保持。指标复制由独立客户端 [copy-metric-link.tsx](../src/components/guide/copy-metric-link.tsx) 处理 Clipboard API 与只读输入回退；静态正文仍 SSG，不新增行情订阅、服务端接口、依赖或存储。
 
 [use-data-diagnostics.ts](../src/components/market/use-data-diagnostics.ts) 管理诊断读取、取消请求、错误状态与导出；`source-status.tsx` 负责展示。
@@ -72,7 +92,7 @@ worker 每 2 秒检查到期任务，启动时立即记录心跳，之后心跳�
 
 [market-policy.ts](../src/shared/market-policy.ts) 负责行情主备选择，不生成混合来源统计序列。主源观测带最近异常时触发备用判断，即使旧值仍新鲜；覆盖与新鲜度相同的行优先无异常来源，正常主源仍优先。任务租约、请求间隔、来源退避和请求预算持久化；429 的完整有效等待同时写入任务与来源级 `source_after`，不受程序指数退避上限截短。刷新只唤醒旧版普通网络长退避，429 任务还按原计划执行，兼容旧库较短的来源等待记录。重启不重置失败数或等待，正常取得数据后恢复普通间隔。具体规则见[运行手册](operations.md#数据稳定性与故障诊断)。失败不清空缓存，旧值保持原时间及陈旧提示。Windows worker 启动时继承当前用户系统 HTTP/HTTPS 代理，显式环境配置优先。刷新前重新取得本机令牌，登记后短间隔读缓存最多 45 秒并显示结果；旧响应不能覆盖较新的缓存快照。
 
-指标逐项复核记录在 [public-guide-links.json](validation/public-guide-links.json)，其他产品外链在 [public-content-links.json](validation/public-content-links.json)，保留日期、证据方法与适用边界。[guide-source-audit.mjs](../scripts/guide-source-audit.mjs) 与六类当前配置精确比对，发现缺项、重复、未使用 URL 或事件日期超出证据时拒绝通过。同 URL 合并传输请求，保留各用途与独立证据，采用最早核对日期提醒维护。编辑日期按 Asia/Shanghai 校验，机器时间为 ISO UTC；文档引用与实际匿名内容 / 渲染证据分开。
+指标逐项复核记录在 [public-guide-links.json](validation/public-guide-links.json)，其他产品外链在 [public-content-links.json](validation/public-content-links.json)，保留日期、证据方法与适用边界。[guide-source-audit.mjs](../scripts/guide-source-audit.mjs) 与七类当前配置（含新闻）精确比对，发现缺项、重复、未使用 URL 或事件日期超出证据时拒绝通过。同 URL 合并传输请求，保留各用途与独立证据，采用最早核对日期提醒维护。编辑日期按 Asia/Shanghai 校验，机器时间为 ISO UTC；文档引用与实际匿名内容 / 渲染证据分开。
 
 巡检最多三个并发，只输出本地传输提示、异常 / 恢复差异、30 天到期清单及待定事件；不改配置、日期或常驻采集任务。全部为网络错误的扫描不形成恢复比较基线，避免把受限网络恢复误算为所有站点内容恢复。待定 / 延期事件即使最近复核仍单独跟进。
 

@@ -20,3 +20,11 @@ export function readStorageConfig(environment: NodeJS.ProcessEnv = process.env) 
   if (!result.success) throw new Error('Invalid local configuration');
   return { dataDirectory: path.resolve(result.data.NORTHSTAR_DATA_DIR) };
 }
+
+export function readNewsConfig(environment: NodeJS.ProcessEnv = process.env) {
+  return {
+    ...readStorageConfig(environment),
+    enabled:
+      environment.NORTHSTAR_DISABLE_WORKER !== '1' && environment.NORTHSTAR_DISABLE_NEWS !== '1',
+  };
+}

@@ -1,40 +1,10 @@
 {
   "sources": [
     {
-      "url": "https://blobscan.com/",
-      "attempted_at": "2026-10-15",
+      "url": "https://app.aave.com/reserve-overview/?underlyingAsset=0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48&marketName=proto_mainnet_v3",
+      "attempted_at": "2026-11-09",
       "reason": "dynamic_content_unverified",
-      "notes": "提前复核的正文通道无有效动态字段；浏览器补查未取得内容，后续桌面工具因不能可靠识别地址而停止。保留 09-24 原证据日期，10-24 前补验；未据此判定来源失效。"
-    },
-    {
-      "url": "https://hypurrscan.io/address/0xfefefefefefefefefefefefefefefefefefefefe",
-      "attempted_at": "2026-10-15",
-      "reason": "dynamic_content_unverified",
-      "notes": "提前复核的正文通道无有效动态字段；浏览器补查未取得内容，后续桌面工具因不能可靠识别地址而停止。保留 09-24 原证据日期，10-24 前补验；未据此判定来源失效。"
-    },
-    {
-      "url": "https://mempool.space/mining",
-      "attempted_at": "2026-10-15",
-      "reason": "dynamic_content_unverified",
-      "notes": "提前复核的正文通道无有效动态字段；浏览器补查未取得内容，后续桌面工具因不能可靠识别地址而停止。保留 09-24 原证据日期，10-24 前补验；未据此判定来源失效。"
-    },
-    {
-      "url": "https://ultrasound.money/",
-      "attempted_at": "2026-10-15",
-      "reason": "dynamic_content_unverified",
-      "notes": "提前复核可读供给组成及机制正文，但供给变化区仍出现 loading / 空时间，本轮未完成动态字段验收。保留 09-24 日期，10-24 前补验所用时间窗、发行和销毁。"
-    },
-    {
-      "url": "https://www.lookintobitcoin.com/charts/hodl-waves/",
-      "attempted_at": "2026-10-15",
-      "reason": "dynamic_content_unverified",
-      "notes": "提前复核时可读指标定义和操作说明，但未取得动态曲线、图例及悬停值的本轮浏览器证据。保留 09-24 原证据日期；10-24 前补验对应图表，不将正文可读当动态图验收。"
-    },
-    {
-      "url": "https://www.lookintobitcoin.com/charts/mvrv-zscore/",
-      "attempted_at": "2026-10-15",
-      "reason": "dynamic_content_unverified",
-      "notes": "提前复核时可读指标定义和操作说明，但未取得动态曲线、图例及悬停值的本轮浏览器证据。保留 09-24 原证据日期；10-24 前补验对应图表，不将正文可读当动态图验收。"
+      "notes": "11-09 匿名正文无可读字段，独立 Chrome 首次加载与一次重试均连接超时；未重新取得 Ethereum V3 Core USDC 的流动性、利用率、APY / APR 与模型字段。保留 10-05 证据，机制文档可读不代替实时单池验收。"
     }
   ]
 }

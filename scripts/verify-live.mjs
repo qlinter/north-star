@@ -9,12 +9,20 @@ import Database from 'better-sqlite3';
 import { assets } from '../src/config/assets.ts';
 import { metricGuides } from '../src/config/metric-guide.ts';
 import { assetEvents } from '../src/config/asset-events.ts';
+import { recentObservations } from '../src/shared/recent-observations.ts';
 import { assetEcosystem } from '../src/config/asset-ecosystem.ts';
 import { assetDevelopment } from '../src/config/asset-development.ts';
 import { assetInfo } from '../src/config/asset-info.ts';
 import { feedBindings } from '../src/config/feeds.ts';
 import { readingGuides } from '../src/config/reading-guide.ts';
 import { guideGlossary } from '../src/config/guide-glossary.ts';
+import {
+  inventory,
+  contentInventory,
+  contentUses,
+  combinedInventory,
+  sourceMaintenanceReport,
+} from './lib/source-maintenance.mjs';
 import { marketColumns, overviewColumns } from '../src/shared/market-policy.ts';
 import { resolveUiBrowser } from './lib/ui-browser.mjs';
 import { beginValidationRun } from './lib/validation-run.mjs';
@@ -268,6 +276,41 @@ try {
     )
     .run(stamp, stamp, new Date(Date.now() + 3600000).toISOString());
   supplyFixture.close();
+  const newsStamp = new Date().toISOString();
+  await writeFile(
+    path.join(dataDir, 'news-cache.v1.json'),
+    JSON.stringify({
+      format_version: 1,
+      sources: ['cointelegraph', 'coindesk'].map((id) => ({
+        id,
+        attempted_at: newsStamp,
+        succeeded_at: newsStamp,
+        next_attempt_at: new Date(Date.now() + 3600000).toISOString(),
+        error: null,
+        etag: null,
+        modified: null,
+        items: Array.from({ length: 12 }, (_, index) => ({
+          source: index % 2 ? 'coindesk' : 'cointelegraph',
+          title:
+            [
+              'Security exploit report',
+              'Regulatory policy update',
+              'Protocol mainnet upgrade',
+              'Market liquidity report',
+              'Industry company news',
+            ][index % 5] +
+            ' ' +
+            index,
+          url:
+            (index % 2
+              ? 'https://www.coindesk.com/markets/ui-fixture-'
+              : 'https://cointelegraph.com/news/ui-fixture-') + index,
+          published_at: new Date(Date.now() - (index + 1) * 60000).toISOString(),
+          topic: ['security', 'regulation', 'technology', 'market', 'industry'][index % 5],
+        })).filter((item) => item.source === id),
+      })),
+    }),
+  );
   const checks = [
     'static guide first visit: no database creation and no API requests over 31 seconds',
   ];
@@ -281,7 +324,130 @@ try {
       route,
     );
   }
+  // First launch with stale cache: register an update without showing expired values.
+  const staleStartup = new Database(path.join(dataDir, 'northstar.sqlite'));
+  const oldStartupTime = new Date(Date.now() - 86400000).toISOString();
+  staleStartup
+    .prepare(
+      'UPDATE feed_observations SET observed_at=?,source_published_at=?,fetched_at=?,available_at=?',
+    )
+    .run(oldStartupTime, oldStartupTime, oldStartupTime, oldStartupTime);
+  staleStartup.close();
+  await cdp('Fetch.enable', {
+    patterns: [{ urlPattern: `${base}/api/data/refresh`, requestStage: 'Request' }],
+  });
   await navigate('/overview', '.feed-panel');
+  await until(() => pausedRequests.length === 1, 'automatic startup registration');
+  assert.equal(
+    await evaluate("document.querySelector('tbody tr [data-metric=price]').innerText"),
+    '更新中…',
+  );
+  assert.equal(await evaluate("document.querySelectorAll('.feed-warning').length"), 0);
+  assert.equal(await evaluate("document.querySelector('.refresh-button').disabled"), true);
+  assert.equal(
+    await evaluate("document.querySelector('.market-provenance').innerText"),
+    '正在更新行情…',
+  );
+  assert.equal(
+    await evaluate("localStorage.getItem('northstar.market-visit.v1')"),
+    null,
+    'startup placeholders are not viewed observations',
+  );
+  await screenshot('overview-startup.png', false);
+  const recoveredStartup = new Database(path.join(dataDir, 'northstar.sqlite'));
+  const startupTime = new Date().toISOString();
+  recoveredStartup
+    .prepare(
+      'UPDATE feed_observations SET observed_at=?,source_published_at=?,fetched_at=?,available_at=?',
+    )
+    .run(startupTime, startupTime, startupTime, startupTime);
+  recoveredStartup.close();
+  await cdp('Fetch.continueRequest', { requestId: pausedRequests[0].requestId });
+  await cdp('Fetch.disable');
+  pausedRequests.length = 0;
+  await until(
+    () => evaluate("!document.querySelector('.refresh-button').disabled"),
+    'startup check complete',
+  );
+  const startupWrites = requests.filter(
+    (r) => r.method === 'POST' && new URL(r.url).pathname === '/api/data/refresh',
+  ).length;
+  assert.equal(startupWrites, 1, 'one initial registration per market visit');
+  await evaluate("for(let i=0;i<5;i++) document.dispatchEvent(new Event('visibilitychange'))");
+  await delay(200);
+  assert.equal(
+    requests.filter((r) => r.method === 'POST' && new URL(r.url).pathname === '/api/data/refresh')
+      .length,
+    startupWrites,
+  );
+  checks.push(
+    'stale startup cache is held behind updating placeholders, automatic same-origin registration runs once, recovered values replace the placeholders without a click',
+  );
+  // A successful cache poll must also replace the status of the previous snapshot.
+  const pollFrame = await (await fetch(base + '/api/dashboard')).json();
+  async function deliverDashboard(dashboard) {
+    await cdp('Fetch.enable', {
+      patterns: [{ urlPattern: `${base}/api/dashboard`, requestStage: 'Request' }],
+    });
+    await evaluate("document.dispatchEvent(new Event('visibilitychange'))");
+    await until(() => pausedRequests.length === 1, 'dashboard status fixture');
+    await cdp('Fetch.fulfillRequest', {
+      requestId: pausedRequests[0].requestId,
+      responseCode: 200,
+      responseHeaders: [{ name: 'Content-Type', value: 'application/json' }],
+      body: Buffer.from(JSON.stringify({ ...pollFrame, dashboard })).toString('base64'),
+    });
+    pausedRequests.length = 0;
+    await cdp('Fetch.disable');
+  }
+  const completePoll = {
+    ...pollFrame.dashboard,
+    as_of: new Date().toISOString(),
+    values: pollFrame.dashboard.values.map((value) =>
+      value.source === 'coinmarketcap' && overviewColumns.includes(value.metric)
+        ? {
+            ...value,
+            value: '0',
+            stale: false,
+            issue: null,
+            source_published_at: new Date().toISOString(),
+          }
+        : value,
+    ),
+  };
+  await deliverDashboard(completePoll);
+  await until(
+    () => evaluate("document.querySelector('.refresh-control [role=status]').textContent === ''"),
+    'recovery clears old refresh warning',
+  );
+  assert.equal(await evaluate("document.querySelectorAll('.market-gap').length"), 0);
+  await deliverDashboard({
+    ...completePoll,
+    as_of: new Date().toISOString(),
+    values: completePoll.values.map((value) => ({ ...value, stale: true })),
+  });
+  await until(
+    () =>
+      evaluate(
+        "document.querySelector('.refresh-feedback')?.innerText.includes('部分数据暂未更新')",
+      ),
+    'later stale cache creates a new warning',
+  );
+  assert.equal(
+    await evaluate(
+      "document.querySelectorAll('.market-quotes-table td:not(:first-child) .market-gap').length",
+    ),
+    0,
+  );
+  assert.equal(await evaluate("document.querySelectorAll('.market-gap').length"), 6);
+  assert.equal(
+    await evaluate("getComputedStyle(document.querySelector('.refresh-feedback')).position"),
+    'static',
+  );
+  await deliverDashboard({ ...pollFrame.dashboard, as_of: new Date().toISOString() });
+  checks.push(
+    'background cache recovery clears refresh notices, later stale data restores them, gaps are consolidated once per asset and refresh feedback does not overlay the table',
+  );
   await until(
     () => evaluate("document.body.innerText.includes('12,345.68')"),
     'cached price fixture',
@@ -290,9 +456,15 @@ try {
     () => requests.some((request) => new URL(request.url).pathname === '/api/dashboard'),
     'overview client mounted',
   );
-  assert.equal(await evaluate("document.querySelectorAll('tbody tr').length"), assets.length);
+  assert.equal(
+    await evaluate("document.querySelectorAll('.market-quotes-table tbody tr').length"),
+    assets.length,
+  );
   assert.equal(await evaluate("document.querySelectorAll('.market-provenance').length"), 1);
-  assert.equal(await evaluate("document.querySelectorAll('thead th').length"), 7);
+  assert.equal(
+    await evaluate("document.querySelectorAll('.market-quotes-table thead th').length"),
+    7,
+  );
   assert.equal(await evaluate("document.querySelectorAll('.market-source').length"), 0);
   assert.equal(await evaluate("document.querySelectorAll('.primary-nav a').length"), 2);
   assert.equal(await evaluate("document.querySelectorAll('.header-actions a').length"), 1);
@@ -316,7 +488,7 @@ try {
     1,
   );
   assert.equal(
-    await evaluate("document.querySelector('thead th:last-child').innerText"),
+    await evaluate("document.querySelector('.market-quotes-table thead th:last-child').innerText"),
     '24h 成交额',
   );
   assert.equal(
@@ -329,13 +501,15 @@ try {
   );
   assert.equal(await evaluate("document.querySelectorAll('.source-card').length"), 0);
   assert.equal(
-    await evaluate("document.querySelector('tbody tr td:last-child').innerText.includes('备用')"),
+    await evaluate(
+      "document.querySelector('.market-quotes-table tbody tr td:last-child').innerText.includes('备用')",
+    ),
     false,
   );
   await until(
     () =>
       evaluate(
-        "[...document.querySelectorAll('tbody .coin-image')].every(img => img.complete && img.naturalWidth > 0)",
+        "[...document.querySelectorAll('.market-quotes-table tbody .coin-image')].every(img => img.complete && img.naturalWidth > 0)",
       ),
     'quote asset icons',
   );
@@ -353,6 +527,12 @@ try {
   );
   await evaluate("document.querySelector('.market-asset-order').focus()");
   await keyPress('Tab');
+  if (await evaluate("document.activeElement.matches('.market-gap > summary')")) {
+    await keyPress('Enter');
+    assert.equal(await evaluate("document.querySelector('.market-gap').open"), true);
+    await keyPress('Enter');
+    await keyPress('Tab');
+  }
   assert.equal(
     await evaluate("document.activeElement.matches('.feed-value > [tabindex]')"),
     true,
@@ -382,8 +562,363 @@ try {
   checks.push(
     'seven-column quotes including circulating supply, toolbar refresh, keyboard exact decimal tooltip with Escape and centralized source time',
   );
+  await until(
+    () => evaluate("!!localStorage.getItem('northstar.market-visit.v1')"),
+    'record first valid overview',
+  );
+  assert.equal(await evaluate("document.querySelector('.market-changes').open"), false);
+  assert.equal(
+    await evaluate(
+      "document.querySelector('.market-visit-baseline').innerText.includes('首次查看')",
+    ),
+    true,
+  );
+  await navigate('/assets', '.asset-grid');
+  const previousView = await evaluate(
+    "JSON.parse(localStorage.getItem('northstar.market-visit.v1'))",
+  );
+  previousView.viewed_at = new Date(Date.parse(previousView.viewed_at) - 60000).toISOString();
+  for (const observation of previousView.observations) {
+    observation.published_at = new Date(Date.parse(observation.published_at) - 60000).toISOString();
+    if (observation.asset === 'btc' && observation.metric === 'price')
+      observation.value = '12335.6789';
+    if (observation.asset === 'btc' && observation.metric === 'circulating')
+      observation.value = '0';
+  }
+  await evaluate(
+    'localStorage.setItem("northstar.market-visit.v1",' +
+      JSON.stringify(JSON.stringify(previousView)) +
+      ')',
+  );
+  await navigate('/overview', '.market-changes');
+  await until(
+    () => evaluate("!document.querySelector('.refresh-button').disabled"),
+    'comparison startup settled',
+  );
+  await evaluate("document.querySelector('.market-changes > summary').focus()");
+  await keyPress('Enter');
+  assert.equal(await evaluate("document.querySelector('.market-changes').open"), true);
+  assert.equal(await evaluate("!!document.querySelector('.feed-panel > .market-changes')"), true);
+  await until(
+    () =>
+      evaluate(
+        "document.querySelector('.market-quotes-table [data-inline-change=price]')?.innerText.includes('+0.08%')",
+      ),
+    'inline last-visit price change',
+  );
+  assert.equal(
+    await evaluate(
+      "document.querySelector('.market-quotes-table [data-inline-change=price]').title.includes('+10 USD')",
+    ),
+    true,
+  );
+  assert.equal(
+    await evaluate(
+      "document.querySelector('.changes-content').innerText.includes('按各字段的同源行情时点比较')",
+    ),
+    false,
+  );
+  await until(
+    () =>
+      evaluate(
+        "document.querySelector('.changes-table [data-change-metric=price]').innerText.includes('+10 USD')",
+      ),
+    'same-source viewed difference',
+  );
+  assert.equal(
+    await evaluate(
+      "document.querySelector('.changes-table [data-change-metric=circulating]').innerText.includes('基准为 0')",
+    ),
+    true,
+  );
+  assert.equal(
+    await evaluate("document.querySelectorAll('.changes-table tbody tr').length"),
+    assets.length,
+  );
+  const fixedComparison = await evaluate(
+    "document.querySelector('.market-visit-baseline').innerText",
+  );
+  await evaluate("document.dispatchEvent(new Event('visibilitychange'))");
+  await delay(250);
+  assert.equal(
+    await evaluate("document.querySelector('.market-visit-baseline').innerText"),
+    fixedComparison,
+  );
+  assert.equal(
+    await evaluate(
+      "document.querySelector('.changes-table [data-change-metric=price]').innerText.includes('+10 USD')",
+    ),
+    true,
+    'polling cannot advance this visit baseline',
+  );
+  await evaluate("document.querySelector('.market-changes').scrollIntoView({block:'start'})");
+  await screenshot('overview-changes-desktop.png', false);
+  await evaluate("document.querySelector('.change-evidence > summary').focus()");
+  await keyPress('Enter');
+  assert.equal(
+    await evaluate("document.querySelector('.change-evidence').innerText.includes('12335.6789')"),
+    true,
+  );
+  await screenshot('overview-changes-evidence-desktop.png', false);
+  await keyPress('Enter');
+  await evaluate("document.querySelector('.market-changes > summary').focus()");
+  await keyPress('Enter');
+  await navigate('/assets', '.asset-grid');
+  previousView.observations.find((row) => row.asset === 'btc' && row.metric === 'price').source =
+    'coingecko';
+  previousView.observations.find((row) => row.asset === 'btc' && row.metric === 'price').binding =
+    'coingecko:btc:price:v1';
+  await evaluate(
+    'localStorage.setItem("northstar.market-visit.v1",' +
+      JSON.stringify(JSON.stringify(previousView)) +
+      ')',
+  );
+  await navigate('/overview', '.market-changes');
+  await until(
+    () => evaluate("!document.querySelector('.refresh-button').disabled"),
+    'switched comparison startup',
+  );
+  await evaluate("document.querySelector('.market-changes > summary').click()");
+  await until(
+    () =>
+      evaluate(
+        "document.querySelector('.changes-table [data-change-metric=price]').innerText.includes('来源已切换')",
+      ),
+    'source changes are not price changes',
+  );
+  await navigate('/assets', '.asset-grid');
+  await evaluate('localStorage.setItem("northstar.market-visit.v1","{")');
+  await navigate('/overview', '.market-changes');
+  await evaluate("document.querySelector('.market-changes > summary').click()");
+  await until(
+    () =>
+      evaluate("document.querySelector('.market-changes').innerText.includes('原查看记录不可用')"),
+    'invalid history fallback',
+  );
+  await until(
+    () => evaluate("!document.querySelector('.refresh-button').disabled"),
+    'recovered comparison startup',
+  );
+  await evaluate("document.querySelector('.market-changes > summary').click()");
+  checks.push(
+    'view history is local, frozen within a visit and saved for the next; exact delta and zero baseline, keyboard disclosure, source/time evidence, source switch and corrupt history fallback',
+  );
+  const observationDay = await evaluate(
+    "document.querySelector('.overview-observations').dataset.observationDate",
+  );
+  const observed = recentObservations(new Date(observationDay + 'T04:00:00Z'));
+  assert.equal(await evaluate("document.querySelectorAll('.overview-disclosure').length"), 0);
+  assert.equal(
+    await evaluate("document.querySelectorAll('.recent-events .observation-summary').length"),
+    observed.events.length,
+  );
+  assert.equal(await evaluate("document.querySelectorAll('.observation-window').length"), 0);
+  assert.ok(
+    requests.some((request) => new URL(request.url).pathname === '/api/news'),
+    'overview automatically reads news',
+  );
+  for (const name of ['recent-events', 'research-news']) {
+    assert.equal(await evaluate(`document.querySelector('.${name}').tagName`), 'SECTION');
+    assert.equal(
+      await evaluate(`document.querySelector('.${name} .module-heading').checkVisibility()`),
+      true,
+    );
+  }
+  assert.equal(
+    await evaluate("document.querySelectorAll('[data-observed-event]').length"),
+    observed.events.length,
+  );
+  if (observed.pending)
+    assert.ok(
+      await evaluate("document.querySelector('.observation-group h3').innerText === '待关注'"),
+    );
+  assert.equal(
+    await evaluate("document.querySelectorAll('.research-news .observation-list > li').length"),
+    observed.news.length,
+  );
+  await until(
+    () => evaluate("!document.querySelector('.refresh-button').disabled"),
+    'observation startup settled',
+  );
+  await until(
+    () => evaluate("document.querySelectorAll('.industry-list > li').length === 8"),
+    'cached industry news loads automatically',
+  );
+  assert.equal(
+    await evaluate("document.querySelector('.research-news .module-meta').innerText"),
+    '8 / 12 条',
+  );
+  await evaluate("document.querySelector('.news-more').click()");
+  assert.equal(await evaluate("document.querySelectorAll('.industry-list > li').length"), 12);
+  await evaluate(
+    "document.querySelector('select[aria-label=新闻主题]').value='security';document.querySelector('select[aria-label=新闻主题]').dispatchEvent(new Event('change',{bubbles:true}))",
+  );
+  assert.equal(await evaluate("document.querySelectorAll('.industry-list > li').length"), 3);
+  assert.equal(
+    await evaluate("document.querySelector('.research-news .module-meta').innerText"),
+    '3 条',
+  );
+  await evaluate(
+    "document.querySelector('select[aria-label=新闻来源]').value='coindesk';document.querySelector('select[aria-label=新闻来源]').dispatchEvent(new Event('change',{bubbles:true}))",
+  );
+  assert.equal(await evaluate("document.querySelectorAll('.industry-list > li').length"), 1);
+  assert.equal(
+    await evaluate("document.querySelector('.research-news .module-meta').innerText"),
+    '1 条',
+  );
+  await evaluate(
+    "{ const a=document.querySelector('.industry-list .observation-title a'); a.addEventListener('click', e=>e.preventDefault(), {once:true}); a.click(); }",
+  );
+  await until(
+    () => evaluate("document.querySelectorAll('.industry-list .news-read').length === 1"),
+    'opened headline marked read',
+  );
+  await navigate('/assets', '.asset-grid');
+  await navigate('/overview', '.research-news');
+  await until(
+    () => evaluate("document.querySelectorAll('.industry-list .news-read').length === 1"),
+    'session filter and read state restored',
+  );
+  assert.equal(
+    await evaluate("document.querySelector('select[aria-label=新闻主题]').value"),
+    'security',
+  );
+  assert.equal(
+    await evaluate("document.querySelector('select[aria-label=新闻来源]').value"),
+    'coindesk',
+  );
+  await evaluate(
+    "for(const select of document.querySelectorAll('.news-filters select')) {select.value='all';select.dispatchEvent(new Event('change',{bubbles:true}));}",
+  );
+  await until(
+    () => evaluate("document.querySelectorAll('.industry-list > li').length === 8"),
+    'news filters reset',
+  );
+  await cdp('Fetch.enable', {
+    patterns: [{ urlPattern: `${base}/api/news`, requestStage: 'Request' }],
+  });
+  await evaluate("document.dispatchEvent(new Event('visibilitychange'))");
+  await until(() => pausedRequests.length === 1, 'news failure fixture');
+  await cdp('Fetch.fulfillRequest', {
+    requestId: pausedRequests[0].requestId,
+    responseCode: 200,
+    responseHeaders: [{ name: 'Content-Type', value: 'application/json' }],
+    body: Buffer.from('{"unexpected":true}').toString('base64'),
+  });
+  pausedRequests.length = 0;
+  await cdp('Fetch.disable');
+  await until(
+    () =>
+      evaluate(
+        "document.querySelector('.research-news [role=status]').innerText.includes('新闻读取失败')",
+      ),
+    'news failure retains visible stories',
+  );
+  assert.equal(await evaluate("document.querySelectorAll('.industry-list > li').length"), 8);
+  // New stories should wait for an explicit insertion, preserving the current reading position.
+  const updatedNews = await (await fetch(base + '/api/news')).json();
+  updatedNews.items.unshift({
+    ...updatedNews.items[0],
+    title: 'New security fixture',
+    url: 'https://cointelegraph.com/news/new-reading-fixture',
+    published_at: new Date().toISOString(),
+    source: 'cointelegraph',
+    topic: 'security',
+  });
+  const firstHeadline = await evaluate(
+    "document.querySelector('.industry-list .observation-title').innerText",
+  );
+  await cdp('Fetch.enable', {
+    patterns: [{ urlPattern: `${base}/api/news`, requestStage: 'Request' }],
+  });
+  await evaluate("document.dispatchEvent(new Event('visibilitychange'))");
+  await until(() => pausedRequests.length === 1, 'incoming story fixture');
+  await cdp('Fetch.fulfillRequest', {
+    requestId: pausedRequests[0].requestId,
+    responseCode: 200,
+    responseHeaders: [{ name: 'Content-Type', value: 'application/json' }],
+    body: Buffer.from(JSON.stringify(updatedNews)).toString('base64'),
+  });
+  pausedRequests.length = 0;
+  await cdp('Fetch.disable');
+  await until(
+    () => evaluate("document.querySelector('.news-incoming')?.innerText.includes('1 条新内容')"),
+    'new story awaits insertion',
+  );
+  assert.equal(
+    await evaluate("document.querySelector('.industry-list .observation-title').innerText"),
+    firstHeadline,
+  );
+  await evaluate("document.querySelector('.news-incoming').click()");
+  await until(
+    () =>
+      evaluate(
+        "document.querySelector('.industry-list .observation-title').innerText.includes('New security fixture')",
+      ),
+    'insert new story on request',
+  );
+  checks.push(
+    'news counts follow filters and pagination, session filters and read headlines survive navigation, new stories are inserted only on request',
+  );
+  await until(
+    () => evaluate("!document.querySelector('.refresh-button').disabled"),
+    'news navigation startup settled',
+  );
+  const beforeObservations = requests.filter((r) => r.method === 'POST').length;
+  assert.equal(
+    await evaluate(
+      "[...document.querySelectorAll('.overview-observations a[target=_blank]')].every(a=>a.rel.includes('noopener') && a.href.startsWith('https://'))",
+    ),
+    true,
+  );
+  await evaluate(
+    "document.querySelector('.overview-observations').scrollIntoView({block:'start'})",
+  );
+  await screenshot('overview-observations-desktop.png', false);
+  if (observed.events.length) {
+    const eventTarget = await evaluate(
+      "document.querySelector('.recent-events .observation-title').getAttribute('href')",
+    );
+    await evaluate("document.querySelector('.recent-events .observation-title').click()");
+    await until(
+      () => evaluate('location.pathname+location.hash === ' + JSON.stringify(eventTarget)),
+      'observation event link',
+    );
+    await until(
+      () =>
+        evaluate(
+          "document.querySelector('.asset-events').open && document.activeElement.id === location.hash.slice(1)",
+        ),
+      'native event fragment opens and focuses its record',
+    );
+    assert.equal(
+      requests.filter((r) => r.method === 'POST').length,
+      beforeObservations,
+      'reading an event never registers refresh',
+    );
+    await screenshot('event-observation-target.png', false);
+  }
+  if (observed.news.length) {
+    await navigate('/overview#news-' + observed.news[0].id, '.research-news');
+    await until(
+      () =>
+        evaluate(
+          "document.querySelector('.curated-news').open && document.activeElement.id === location.hash.slice(1)",
+        ),
+      'direct news fragment opens research picks and focuses its record',
+    );
+  } else await navigate('/overview', '.overview-observations');
+  await until(
+    () => evaluate("!document.querySelector('.refresh-button').disabled"),
+    'startup settled after observation navigation',
+  );
+  await evaluate("document.querySelector('.market-changes').scrollIntoView({block:'start'})");
+  await screenshot('overview-dashboard.png');
+  checks.push(
+    'recent events and industry news are always visible, automatically read cached RSS, filter topics and publishers, paginate eight stories, retain cache on invalid API responses and support native event and curated-news deep links',
+  );
   const marketOrder =
-    "[...document.querySelectorAll('tbody tr td:first-child a')].map(a => a.getAttribute('href').split('/').pop())";
+    "[...document.querySelectorAll('.market-quotes-table .market-asset-order')].map(a => a.getAttribute('href').split('/').pop())";
   const directoryOrder =
     "[...document.querySelectorAll('.asset-card-link')].map(a => a.getAttribute('href').split('/').pop())";
   const defaultOrder = assets.map((asset) => asset.slug);
@@ -931,7 +1466,7 @@ try {
         await evaluate(
           "document.querySelector('[data-event-id=alpenglow] .event-status').innerText",
         ),
-        '计划中',
+        '已确认',
       );
       assert.equal(
         await evaluate(
@@ -1018,7 +1553,7 @@ try {
     'six supply allocation descriptions and collapsed development lists: scoped official links, keyboard access and no development API requests',
   );
   checks.push(
-    'six collapsed event tables with eleven records: dated official sources, keyboard expansion, uncertain dates stay pending, announcement dates stay distinct, no API requests',
+    `six collapsed event tables with ${Object.values(assetEvents).flat().length} records: dated official sources, keyboard expansion, uncertain dates stay pending, announcement dates stay distinct, no API requests`,
   );
   checks.push(
     `six collapsed ecosystem lists with ${Object.values(assetEcosystem).flat().length} official entries: identity, purpose, category, no repeated basic links, keyboard expansion and link access, no API requests`,
@@ -1322,6 +1857,71 @@ try {
     await evaluate("document.querySelector('.source-panel').innerText.includes('SECRET_FIXTURE')"),
     false,
   );
+  assert.equal(await evaluate("document.querySelector('.content-maintenance').open"), false);
+  const maintenanceDate = await evaluate(
+    "document.querySelector('.maintenance-content time').dateTime",
+  );
+  const readEvidence = async (name) =>
+    JSON.parse(await readFile(path.join(root, 'docs', 'validation', name), 'utf8'));
+  const contentSources = combinedInventory(
+    inventory(await readEvidence('public-guide-links.json')),
+    contentInventory(
+      await readEvidence('public-content-links.json'),
+      contentUses(),
+      maintenanceDate,
+      root,
+    ),
+  );
+  const expectedMaintenance = sourceMaintenanceReport(
+    contentSources,
+    null,
+    (await readEvidence('source-followups.json')).sources,
+    new Date(maintenanceDate + 'T04:00:00Z'),
+  );
+  const expectedItems = expectedMaintenance.tasks.filter((task) =>
+    task.reasons.some((reason) =>
+      ['manual_followup', 'event_followup', 'review_due'].includes(reason),
+    ),
+  );
+  assert.equal(
+    await evaluate("document.querySelectorAll('.maintenance-list > li').length"),
+    expectedItems.length,
+  );
+  const beforeContent = requests.filter((r) => r.method === 'POST').length;
+  await evaluate("document.querySelector('.content-maintenance > summary').focus()");
+  await keyPress('Enter');
+  assert.equal(await evaluate("document.querySelector('.content-maintenance').open"), true);
+  assert.equal(
+    await evaluate(
+      "document.querySelector('.maintenance-content').innerText.includes('待核对不代表链接失效')",
+    ),
+    true,
+  );
+  assert.equal(
+    await evaluate(
+      "[...document.querySelectorAll('.maintenance-list a[target=_blank]')].every(a=>a.rel.includes('noopener') && a.href.startsWith('https://'))",
+    ),
+    true,
+  );
+  const jump = await evaluate(
+    "document.querySelector('.maintenance-context a[href*=metric-]').getAttribute('href')",
+  );
+  await evaluate("document.querySelector('.content-maintenance').scrollIntoView({block:'start'})");
+  await screenshot('settings-maintenance-desktop.png', false);
+  await evaluate("document.querySelector('.maintenance-context a[href*=metric-]').click()");
+  await until(
+    () => evaluate('location.pathname+location.hash === ' + JSON.stringify(jump)),
+    'maintenance context jump',
+  );
+  assert.equal(
+    requests.filter((r) => r.method === 'POST').length,
+    beforeContent,
+    'content reading and navigation must not register writes',
+  );
+  await navigate('/settings', '.source-panel');
+  checks.push(
+    'settings content queue agrees with current source records, merges URL reasons, stays collapsed by default, opens by keyboard and jumps to its metric without maintenance writes',
+  );
   assert.equal(await evaluate("document.querySelector('.diagnostic-details').open"), false);
   assert.equal(
     await evaluate(
@@ -1566,12 +2166,85 @@ try {
   assert.equal(
     requests
       .filter((r) => r.method === 'POST' && new URL(r.url).pathname === '/api/data/refresh')
-      .every((r) => new URL(r.documentURL).pathname.startsWith('/assets/')),
+      .every((r) => {
+        const route = new URL(r.documentURL).pathname;
+        return route.startsWith('/assets/') || route === '/overview' || route === '/settings';
+      }),
     true,
-    'only explicit supply expansion may automatically register an update',
+    'automatic registration is limited to market startup and explicit supply expansion',
   );
   checks.push(
-    'single settings entry, no legacy sections, nine pages including focused exact values and manual-copy fallbacks at five widths; no refresh writes from navigation alone',
+    'single settings entry, no legacy sections, nine pages including focused exact values and manual-copy fallbacks at five widths; static guides never register updates',
+  );
+  for (const width of [320, 390, 768, 1024, 1440]) {
+    await cdp('Emulation.setDeviceMetricsOverride', {
+      width,
+      height: 1100,
+      deviceScaleFactor: 1,
+      mobile: false,
+    });
+    await navigate('/overview', '.market-changes');
+    await until(
+      () => evaluate("!document.querySelector('.refresh-button').disabled"),
+      'responsive comparison startup',
+    );
+    if (width < 1080) {
+      const sticky = await evaluate(`(() => {
+        const scroller=document.querySelector('.feed-panel .table-scroll');
+        const cell=scroller.querySelector('tbody tr td');
+        const before=cell.getBoundingClientRect().left;
+        scroller.scrollLeft=300;
+        return {before, after:cell.getBoundingClientRect().left, offset:scroller.scrollLeft};
+      })()`);
+      assert.ok(
+        sticky.offset > 0 && Math.abs(sticky.after - sticky.before) < 2,
+        'asset identity stays visible at ' + width,
+      );
+      await evaluate("document.querySelector('.feed-panel .table-scroll').scrollLeft=0");
+    }
+    await evaluate("document.querySelector('.market-changes > summary').click()");
+    assert.equal(
+      await evaluate('document.documentElement.scrollWidth <= innerWidth+1'),
+      true,
+      'expanded viewed comparison at ' + width,
+    );
+    if (width === 390) {
+      await evaluate("document.querySelector('.market-changes').scrollIntoView({block:'start'})");
+      await screenshot('overview-changes-390.png', false);
+    }
+    await until(
+      () => evaluate("document.querySelectorAll('.industry-list > li').length === 8"),
+      'responsive news content',
+    );
+    assert.equal(
+      await evaluate('document.documentElement.scrollWidth <= innerWidth+1'),
+      true,
+      'expanded event and news panels at ' + width,
+    );
+    if (width === 390) {
+      await evaluate(
+        "document.querySelector('.overview-observations').scrollIntoView({block:'start'})",
+      );
+      await screenshot('overview-observations-390.png', false);
+      await evaluate("document.querySelector('.research-news').scrollIntoView({block:'start'})");
+      await screenshot('overview-news-390.png', false);
+    }
+    await navigate('/settings', '.content-maintenance');
+    await evaluate("document.querySelector('.content-maintenance > summary').click()");
+    assert.equal(
+      await evaluate('document.documentElement.scrollWidth <= innerWidth+1'),
+      true,
+      'expanded content queue at ' + width,
+    );
+    if (width === 390) {
+      await evaluate(
+        "document.querySelector('.content-maintenance').scrollIntoView({block:'start'})",
+      );
+      await screenshot('settings-maintenance-390.png', false);
+    }
+  }
+  checks.push(
+    'expanded visit comparison and content queue have no page overflow at 320, 390, 768, 1024 and 1440px',
   );
   const healthFixture = new Database(path.join(dataDir, 'northstar.sqlite'));
   const healthStamp = new Date().toISOString();
@@ -1599,6 +2272,11 @@ try {
   }
   healthFixture.close();
   await navigate('/settings', '.source-panel');
+  await until(
+    () =>
+      evaluate("!document.querySelector('.diagnostic-health').innerText.includes('启动更新中')"),
+    'settings startup settled',
+  );
   assert.equal(
     await evaluate("document.querySelector('.diagnostic-health').innerText.includes('行情待更新')"),
     true,
@@ -1619,6 +2297,10 @@ try {
     'fresh core quotes with missing circulating supply: settings and exported overview coverage stay incomplete',
   );
   await navigate('/overview', '.refresh-button');
+  await until(
+    () => evaluate("!document.querySelector('.refresh-button').disabled"),
+    'overview startup settled',
+  );
   const beforeManual = requests.filter(
     (r) => r.method === 'POST' && new URL(r.url).pathname === '/api/data/refresh',
   ).length;

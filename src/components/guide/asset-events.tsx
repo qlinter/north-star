@@ -1,19 +1,7 @@
 import type { AssetConfig } from '../../config/assets';
-import { assetEvents, type AssetEvent } from '../../config/asset-events';
+import { assetEvents } from '../../config/asset-events';
 import { ExternalLink } from '../external-link';
-
-const statusLabels: Record<AssetEvent['status'], string> = {
-  confirmed: '已确认',
-  announced: '已公告',
-  planned: '计划中',
-  postponed: '已延期',
-  cancelled: '已取消',
-};
-const dateLabels: Record<AssetEvent['dateKind'], string> = {
-  occurred: '发生日期',
-  announcement: '公告日期',
-  expected: '计划日期',
-};
+import { eventStatusLabels, eventDateLabels } from '../../shared/recent-observations';
 
 export function AssetEvents({ asset }: { asset: AssetConfig }) {
   const events = assetEvents[asset.slug];
@@ -34,14 +22,14 @@ export function AssetEvents({ asset }: { asset: AssetConfig }) {
           </thead>
           <tbody>
             {events.map((event) => (
-              <tr key={event.id} data-event-id={event.id}>
+              <tr key={event.id} id={`event-${event.id}`} tabIndex={-1} data-event-id={event.id}>
                 <td className="event-date">
                   {event.date ? <time dateTime={event.date}>{event.date}</time> : '日期待定'}
-                  <small>{dateLabels[event.dateKind]}</small>
+                  <small>{eventDateLabels[event.dateKind]}</small>
                 </td>
                 <td>
                   <span className="event-status" data-status={event.status}>
-                    {statusLabels[event.status]}
+                    {eventStatusLabels[event.status]}
                   </span>
                 </td>
                 <td>

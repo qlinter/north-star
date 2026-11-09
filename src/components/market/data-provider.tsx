@@ -1,12 +1,13 @@
 'use client';
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import type { Dashboard } from '../../shared/dashboard';
-import { refreshStatus } from '../../shared/refresh-status';
+import { refreshStatus, startupUpdateNeeded } from '../../shared/refresh-status';
 import { readMarketData, updateMarketData } from './market-request';
 type DataContext = {
   data: Dashboard | null;
   error: string | null;
   checking: boolean;
+  starting: boolean;
   notice: string | null;
   refresh: () => Promise<void>;
 };
@@ -14,6 +15,7 @@ const Context = createContext<DataContext>({
   data: null,
   error: null,
   checking: false,
+  starting: false,
   notice: null,
   refresh: async () => {},
 });
@@ -25,9 +27,18 @@ export function DataProvider({
   initial: Dashboard | null;
 }) {
   const [data, setData] = useState(initial);
-  const [error, setError] = useState<string | null>(initial ? null : '本地缓存暂不可用');
-  const [checking, setChecking] = useState(false);
-  const [notice, setNotice] = useState<string | null>(null);
+  const startupRequired = startupUpdateNeeded(initial);
+  const startup = useRef(startupRequired);
+  const [starting, setStarting] = useState(startupRequired);
+  const [error, setError] = useState<string | null>(null);
+  const [checking, setChecking] = useState(startupRequired);
+  const notice = checking
+    ? starting
+      ? '正在更新启动行情…'
+      : '正在检查行情更新…'
+    : data
+      ? refreshStatus(data)
+      : null;
   const busy = useRef(false),
     mounted = useRef(true);
   const activeRefresh = useRef<AbortController | null>(null);
@@ -36,40 +47,46 @@ export function DataProvider({
     setData((previous) => (!previous || next.as_of >= previous.as_of ? next : previous));
     setError(null);
   }, []);
-  const refresh = useCallback(async () => {
-    if (busy.current) return;
-    busy.current = true;
-    const controller = new AbortController();
-    activeRefresh.current = controller;
-    if (mounted.current) {
-      setChecking(true);
-      setNotice('正在检查行情更新…');
-    }
-    try {
-      const result = await updateMarketData(controller.signal, accept);
-      if (mounted.current)
-        setNotice(
-          result.pending
-            ? '后台仍在更新，完成后会自动显示；现有数据已保留。'
-            : refreshStatus(result.data),
-        );
-    } catch {
+  const refresh = useCallback(
+    async (onStartup = false) => {
+      if (busy.current) return;
+      busy.current = true;
+      const controller = new AbortController();
+      activeRefresh.current = controller;
       if (mounted.current) {
-        setNotice(null);
-        setError('暂时无法连接本机服务，保留上次显示的数据。');
+        setChecking(true);
+        setError(null);
       }
-    } finally {
-      busy.current = false;
-      activeRefresh.current = null;
-      if (mounted.current) setChecking(false);
-    }
-  }, [accept]);
+      try {
+        const signal = onStartup
+          ? AbortSignal.any([controller.signal, AbortSignal.timeout(45000)])
+          : controller.signal;
+        await updateMarketData(signal, accept, fetch, { startup: onStartup });
+      } catch {
+        if (mounted.current) {
+          setError(
+            onStartup
+              ? '启动更新暂未完成，保留已有数据与原始时间，后台会继续检查。'
+              : '暂时无法连接本机服务，保留上次显示的数据。',
+          );
+        }
+      } finally {
+        busy.current = false;
+        activeRefresh.current = null;
+        if (mounted.current) {
+          setChecking(false);
+          setStarting(false);
+        }
+      }
+    },
+    [accept],
+  );
   useEffect(() => {
     mounted.current = true;
     const controller = new AbortController();
     let reading = false;
     const check = async () => {
-      if (document.hidden || reading || controller.signal.aborted) return;
+      if (document.hidden || reading || busy.current || controller.signal.aborted) return;
       reading = true;
       try {
         const result = await readMarketData(controller.signal);
@@ -80,7 +97,12 @@ export function DataProvider({
         reading = false;
       }
     };
-    const initialCheck = setTimeout(check, 0);
+    const initialCheck = setTimeout(() => {
+      if (startup.current) {
+        startup.current = false;
+        void refresh(true);
+      } else void check();
+    }, 0);
     const poll = setInterval(check, 30000);
     document.addEventListener('visibilitychange', check);
     return () => {
@@ -91,9 +113,9 @@ export function DataProvider({
       clearInterval(poll);
       document.removeEventListener('visibilitychange', check);
     };
-  }, [accept]);
+  }, [accept, refresh]);
   return (
-    <Context.Provider value={{ data, error, checking, notice, refresh }}>
+    <Context.Provider value={{ data, error, checking, starting, notice, refresh: () => refresh() }}>
       {children}
     </Context.Provider>
   );
