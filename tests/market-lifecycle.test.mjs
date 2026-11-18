@@ -5,7 +5,8 @@ import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 import Database from 'better-sqlite3';
 import { withTestDatabase } from './helpers/database.mjs';
-import { migrate, prepareMarketDatabase, guideDashboard } from '../src/server/db/feeds.ts';
+import { migrate, prepareMarketDatabase } from '../src/server/db/feed-database.ts';
+import { guideDashboard } from '../src/server/db/feeds.ts';
 import { feedAssets } from '../src/config/market-catalog.ts';
 
 const root = fileURLToPath(new URL('..', import.meta.url));

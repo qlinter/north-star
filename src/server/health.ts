@@ -1,7 +1,8 @@
 import 'server-only';
 import { Health } from '../shared/contracts/health.ts';
 import { probeSqlite } from './db/probe.ts';
-import { guideDashboard, withMarketDatabase } from './db/feeds.ts';
+import { withMarketDatabase } from './db/feed-database.ts';
+import { guideDashboard } from './db/feeds.ts';
 import { reportLocalFailure, type LocalIssue } from './diagnostics.ts';
 import type { Dashboard } from '../shared/dashboard.ts';
 

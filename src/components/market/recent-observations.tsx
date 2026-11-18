@@ -28,6 +28,9 @@ export function RecentObservations() {
   ];
   const eventRow = (event: (typeof data.events)[number]) => (
     <li key={`${event.asset}/${event.id}`} data-observed-event={`${event.asset}/${event.id}`}>
+      <a className="observation-title" href={`/assets/${event.asset}#event-${event.id}`}>
+        {event.title}
+      </a>
       <div className="observation-meta">
         <span className="observation-asset">{event.asset.toUpperCase()}</span>
         <span className="event-status" data-status={event.status}>
@@ -39,9 +42,6 @@ export function RecentObservations() {
         </span>
         {event.overdue && <span className="observation-pending">计划日已过，待确认</span>}
       </div>
-      <a className="observation-title" href={`/assets/${event.asset}#event-${event.id}`}>
-        {event.title}
-      </a>
       <p className="observation-summary">{event.summary}</p>
       <div className="observation-source">
         <ExternalLink href={event.source.url}>官方出处</ExternalLink>
@@ -78,9 +78,14 @@ export function RecentObservations() {
   );
   return (
     <div className="overview-observations" data-observation-date={data.asOf}>
+      <nav className="observation-jump" aria-label="观察区导航">
+        <a href="#recent-events">事件</a>
+        <a href="#research-news">新闻</a>
+      </nav>
       <section
         className="panel observation-panel recent-events"
         id="recent-events"
+        tabIndex={-1}
         aria-labelledby="recent-events-title"
       >
         <header className="module-heading">

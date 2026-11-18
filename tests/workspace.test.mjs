@@ -5,7 +5,7 @@ import { randomUUID, createHash } from 'node:crypto';
 import { readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { withTestDatabase } from './helpers/database.mjs';
-import { migrate } from '../src/server/db/feeds.ts';
+import { migrate } from '../src/server/db/feed-database.ts';
 import { readWorkspace, saveLayout } from '../src/server/db/workspace.ts';
 import { captureSnapshot, readSnapshot } from '../src/server/research/journal.ts';
 import { assetProfiles, getAssetProfile } from '../src/config/asset-workspace.ts';

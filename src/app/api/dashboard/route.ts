@@ -1,4 +1,5 @@
-import { csrfToken, guideDashboard, withMarketDatabase } from '../../../server/db/feeds';
+import { csrfToken, withMarketDatabase } from '../../../server/db/feed-database';
+import { guideDashboard } from '../../../server/db/feeds';
 import { errorResponse } from '../../../server/http';
 import { startDataWorker } from '../../../server/data/worker-host';
 import { reportLocalFailure } from '../../../server/diagnostics';

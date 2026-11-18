@@ -1,4 +1,5 @@
-import { csrfToken, requestRefresh, withMarketDatabase } from '../../../../server/db/feeds.ts';
+import { csrfToken, withMarketDatabase } from '../../../../server/db/feed-database.ts';
+import { requestRefresh } from '../../../../server/db/feed-jobs.ts';
 import { validLocalWrite } from '../../../../server/data/request-guard.ts';
 import { errorResponse, readJsonBody } from '../../../../server/http.ts';
 import { WriteRequest } from '../../../../shared/contracts/primitives.ts';

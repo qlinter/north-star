@@ -1,4 +1,4 @@
-import { csrfToken, withFeedDatabase } from '../../../../../server/db/feeds';
+import { csrfToken, withFeedDatabase } from '../../../../../server/db/feed-database';
 import { readWorkspace, saveLayout } from '../../../../../server/db/workspace';
 import { journalBody, journalFailure, journalResponse } from '../../../../../server/research/http';
 export const runtime = 'nodejs';

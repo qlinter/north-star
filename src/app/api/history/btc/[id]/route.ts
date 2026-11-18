@@ -1,4 +1,4 @@
-import { withFeedDatabase } from '../../../../../server/db/feeds';
+import { withFeedDatabase } from '../../../../../server/db/feed-database';
 import { readHistory } from '../../../../../server/db/history';
 import { historyCsv } from '../../../../../shared/history';
 import { journalFailure, journalResponse } from '../../../../../server/research/http';

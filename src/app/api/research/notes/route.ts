@@ -1,4 +1,4 @@
-import { withFeedDatabase } from '../../../../server/db/feeds';
+import { withFeedDatabase } from '../../../../server/db/feed-database';
 import { listNotes, writeNote } from '../../../../server/research/journal';
 import { journalBody, journalFailure, journalResponse } from '../../../../server/research/http';
 import { Id } from '../../../../shared/contracts/primitives';

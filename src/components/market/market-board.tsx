@@ -4,9 +4,11 @@ import { sourceById } from '../../config/market-catalog';
 import type { FeedJob } from '../../shared/dashboard';
 import {
   freshMarketValue,
+  hasFreshMarketCell,
   overviewColumns,
   selectMarketRow,
   summarizeMarketSources,
+  type MarketCell,
 } from '../../shared/market-policy';
 import { useData } from './data-provider';
 import { AssetIdentity, PageHeading } from '../ui';
@@ -18,11 +20,18 @@ import { useAssetDrag } from '../asset-order/use-drag';
 import { AssetOrderFeedback } from '../asset-order/feedback';
 import { MarketChanges, VisitBaseline, VisitChangeValue } from './market-changes';
 import { useVisitComparison, type VisitChangeCell } from './use-visit-comparison';
-type MarketCells = ReturnType<typeof selectMarketRow>['cells'];
-function MarketGaps({ cells, jobs }: { cells: MarketCells; jobs: FeedJob[] }) {
-  const missing = cells.filter(
-    (cell) => !freshMarketValue(cell.reading) && !freshMarketValue(cell.supplement),
-  );
+import { visitMetricLabels } from '../../shared/visit-summary';
+
+function MarketGaps({
+  cells,
+  jobs,
+  online,
+}: {
+  cells: MarketCell[];
+  jobs: FeedJob[];
+  online: boolean;
+}) {
+  const missing = cells.filter((cell) => !hasFreshMarketCell(cell));
   if (!missing.length) return null;
   const candidates = missing.flatMap((cell) =>
     cell.candidates.filter((candidate) => candidate !== undefined),
@@ -55,12 +64,14 @@ function MarketGaps({ cells, jobs }: { cells: MarketCells; jobs: FeedJob[] }) {
               <strong>{sourceById.get(candidate.source)?.name}</strong>
               <p>
                 {pending
-                  ? '等待到期采集或重试，尚未确认本轮可用性。'
+                  ? online
+                    ? '尚未取得本轮采集结果。'
+                    : '自动采集尚未运行。'
                   : (job.error ?? '最近检查未取得该项有效期内的数值。')}
               </p>
               <p>
-                最近尝试：{dateLabel(job?.last_attempt ?? null)} · 下次检查：
-                {dateLabel(job?.next_run ?? null)}
+                最近尝试：{dateLabel(job?.last_attempt ?? null)}
+                {online && job?.next_run && ` · 下次检查：${dateLabel(job.next_run)}`}
               </p>
               <a href={candidate.url} target="_blank" rel="noopener noreferrer">
                 前往来源查看 ↗
@@ -72,17 +83,16 @@ function MarketGaps({ cells, jobs }: { cells: MarketCells; jobs: FeedJob[] }) {
     </details>
   );
 }
-function MarketCell({
+function MarketQuote({
   cell,
   starting,
   comparison,
 }: {
-  cell: ReturnType<typeof selectMarketRow>['cells'][number];
+  cell: MarketCell;
   starting: boolean;
   comparison?: VisitChangeCell;
 }) {
-  const missing = !freshMarketValue(cell.reading) && !freshMarketValue(cell.supplement);
-  if (starting && missing) return <span className="missing-value">更新中…</span>;
+  if (starting && !hasFreshMarketCell(cell)) return <span className="missing-value">更新中…</span>;
   return (
     <>
       {(!starting || freshMarketValue(cell.reading)) && <Value reading={cell.reading} />}
@@ -107,7 +117,11 @@ export function MarketBoard() {
   const rows = orderedAssets.map((asset) => ({
     asset,
     row: selectMarketRow(data?.values ?? [], asset.slug, overviewColumns),
+    changes: comparison.rows.find((item) => item.asset === asset.slug)?.cells ?? [],
   }));
+  const assetsWithPrice = rows.filter(({ row }) =>
+    row.cells.some((cell) => cell.metric === 'price' && hasFreshMarketCell(cell)),
+  ).length;
   const sources = summarizeMarketSources(
     rows.map(({ row }) => ({
       ...row,
@@ -130,7 +144,14 @@ export function MarketBoard() {
       </div>
       <section className="panel feed-panel" aria-label="行情数据">
         <div className="market-panel-heading">
-          <h2>标的行情</h2>
+          <div className="market-panel-title">
+            <h2>标的行情</h2>
+            <span className="market-coverage" aria-live="polite">
+              {data
+                ? `${assetsWithPrice} / ${rows.length} 个标的有有效价格`
+                : '暂无可读取的行情数据'}
+            </span>
+          </div>
           <VisitBaseline comparison={comparison} />
         </div>
         <div className="table-scroll" tabIndex={0} role="region" aria-label="标的行情表格">
@@ -152,7 +173,10 @@ export function MarketBoard() {
               </tr>
             </thead>
             <tbody data-asset-sort>
-              {rows.map(({ asset, row }) => {
+              {rows.map(({ asset, row, changes }) => {
+                const sameQuote = changes
+                  .filter((cell) => cell.reason === '数据时点未推进')
+                  .map((cell) => visitMetricLabels[cell.metric]);
                 return (
                   <tr key={asset.id} {...sorting.itemProps(asset.slug)}>
                     <td>
@@ -163,16 +187,23 @@ export function MarketBoard() {
                       >
                         <AssetIdentity asset={asset} />
                       </Link>
-                      {!starting && <MarketGaps cells={row.cells} jobs={data?.jobs ?? []} />}
+                      {!starting && (
+                        <MarketGaps
+                          cells={row.cells}
+                          jobs={data?.jobs ?? []}
+                          online={data?.worker_online === true}
+                        />
+                      )}
+                      {!starting && sameQuote.length > 0 && (
+                        <small className="market-row-note">{sameQuote.join('、')}暂无新报价</small>
+                      )}
                     </td>
                     {row.cells.map((cell) => (
                       <td key={cell.metric} data-metric={cell.metric}>
-                        <MarketCell
+                        <MarketQuote
                           cell={cell}
                           starting={starting}
-                          comparison={comparison.rows
-                            .find((item) => item.asset === asset.slug)
-                            ?.cells.find((item) => item.metric === cell.metric)}
+                          comparison={changes.find((item) => item.metric === cell.metric)}
                         />
                       </td>
                     ))}
@@ -213,7 +244,7 @@ export function MarketBoard() {
               ))}
             </ul>
           ) : (
-            <span>{starting ? '正在更新行情…' : '等待行情数据'}</span>
+            <span>{starting ? '正在更新行情…' : '暂无行情来源记录'}</span>
           )}
         </div>
       </section>

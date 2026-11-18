@@ -421,6 +421,11 @@ try {
     'recovery clears old refresh warning',
   );
   assert.equal(await evaluate("document.querySelectorAll('.market-gap').length"), 0);
+  assert.equal(
+    await evaluate("document.querySelector('.market-coverage').innerText"),
+    '6 / 6 个标的有有效价格',
+    'real zero is counted as a fresh price',
+  );
   await deliverDashboard({
     ...completePoll,
     as_of: new Date().toISOString(),
@@ -440,6 +445,11 @@ try {
     0,
   );
   assert.equal(await evaluate("document.querySelectorAll('.market-gap').length"), 6);
+  assert.equal(
+    await evaluate("document.querySelector('.market-coverage').innerText"),
+    '0 / 6 个标的有有效价格',
+    'stale quotes do not count toward price coverage',
+  );
   assert.equal(
     await evaluate("getComputedStyle(document.querySelector('.refresh-feedback')).position"),
     'static',
@@ -1238,11 +1248,19 @@ try {
       true,
     );
     assert.equal(await evaluate("document.querySelectorAll('.guide-group').length"), 3);
-    assert.equal(await evaluate("document.querySelectorAll('.asset-basics > div').length"), 4);
     assert.equal(
       await evaluate(
-        "document.querySelectorAll('.asset-information > .asset-info-links a').length",
+        "document.querySelector('.guide-heading').nextElementSibling.classList.contains('guide-reading')",
       ),
+      true,
+    );
+    assert.equal(await evaluate("document.querySelector('.asset-profile').open"), false);
+    await evaluate("document.querySelector('.asset-profile > summary').focus()");
+    await keyPress('Enter');
+    assert.equal(await evaluate("document.querySelector('.asset-profile').open"), true);
+    assert.equal(await evaluate("document.querySelectorAll('.asset-basics > div').length"), 4);
+    assert.equal(
+      await evaluate("document.querySelectorAll('.asset-profile .asset-info-links a').length"),
       3,
     );
     assert.equal(await evaluate("document.querySelector('.asset-supply').open"), false);
@@ -1315,7 +1333,7 @@ try {
         const link = document.querySelector('.asset-back-link');
         return {text:link.textContent.trim(),href:link.getAttribute('href'),title:link.title};
       })()`),
-      { text: '', href: '/assets', title: '返回全部标的' },
+      { text: '返回全部标的', href: '/assets', title: '返回全部标的' },
     );
     assert.equal(
       await evaluate(
@@ -1846,7 +1864,7 @@ try {
     true,
   );
   assert.equal(
-    await evaluate("document.querySelector('.source-panel').innerText.includes('最近更新')"),
+    await evaluate("document.querySelector('.source-panel').innerText.includes('最近成功')"),
     true,
   );
   assert.equal(
@@ -2226,7 +2244,12 @@ try {
         "document.querySelector('.overview-observations').scrollIntoView({block:'start'})",
       );
       await screenshot('overview-observations-390.png', false);
-      await evaluate("document.querySelector('.research-news').scrollIntoView({block:'start'})");
+      await evaluate(
+        'document.querySelector(\'.observation-jump a[href="#research-news"]\').focus()',
+      );
+      await keyPress('Enter');
+      assert.equal(await evaluate('location.hash'), '#research-news');
+      assert.equal(await evaluate('document.activeElement.id'), 'research-news');
       await screenshot('overview-news-390.png', false);
     }
     await navigate('/settings', '.content-maintenance');
@@ -2278,7 +2301,7 @@ try {
     'settings startup settled',
   );
   assert.equal(
-    await evaluate("document.querySelector('.diagnostic-health').innerText.includes('行情待更新')"),
+    await evaluate("document.querySelector('.diagnostic-health').innerText.includes('行情不完整')"),
     true,
   );
   assert.equal(
@@ -2288,6 +2311,18 @@ try {
   assert.equal(
     await evaluate("document.querySelector('.source-panel').innerText.includes('6 项缺失')"),
     true,
+  );
+  assert.equal(
+    await evaluate(
+      "document.querySelector('.diagnostic-summary').innerText.includes('自动更新已暂停')",
+    ),
+    true,
+  );
+  assert.equal(
+    await evaluate(
+      "/等待自动更新|计划于.+重试/.test(document.querySelector('.source-panel').innerText)",
+    ),
+    false,
   );
   const missingSupplyReport = await (await fetch(base + '/api/diagnostics')).json();
   assert.equal(missingSupplyReport.coverage.fresh, assets.length * marketColumns.length);

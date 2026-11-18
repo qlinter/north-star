@@ -5,7 +5,7 @@ import path from 'node:path';
 import Database from 'better-sqlite3';
 import { feedBindings } from '../src/config/feeds.ts';
 import { selectAssetSupply, supplyNumber, SupplySnapshot } from '../src/shared/asset-supply.ts';
-import { migrate } from '../src/server/db/feeds.ts';
+import { migrate } from '../src/server/db/feed-database.ts';
 import { GET } from '../src/app/api/assets/[id]/supply/route.ts';
 import { withTestDatabase } from './helpers/database.mjs';
 

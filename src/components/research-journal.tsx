@@ -236,14 +236,15 @@ export function ResearchJournal({
       </p>
       {initialSnapshot && (
         <section className="panel journal-panel">
-          <h2>来自历史图表的固定观测</h2>
-          <p>创建笔记后可从证据区重开原图。已有草稿时，请先保存或取消草稿。</p>
+          <h2>历史快照中的固定观测</h2>
+          <p>创建笔记后，可在证据区查看固定观测并下载对应的历史数据 CSV。</p>
+          {draft && <p>开始新笔记前，请先保存或取消当前草稿。</p>}
           <button
             className="button"
             disabled={busy || !!draft || !restored}
             onClick={() => void run(importChartPoint)}
           >
-            以图表观测新建笔记
+            以历史快照新建笔记
           </button>
         </section>
       )}

@@ -1,5 +1,6 @@
 import 'server-only';
-import { guideDashboard, withReadonlyMarketDatabase } from './db/feeds.ts';
+import { withReadonlyMarketDatabase } from './db/feed-database.ts';
+import { guideDashboard } from './db/feeds.ts';
 import { selectAssetSupply } from '../shared/asset-supply.ts';
 
 export function getAssetSupply(asset: string) {

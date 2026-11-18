@@ -27,7 +27,7 @@ export function AssetList() {
             </div>
             <h2>{asset.question}</h2>
             <span className="asset-card-action">
-              查看研究指引 <Icon name="arrow" size={16} />
+              研究指引 <Icon name="arrow" size={16} />
             </span>
           </Link>
         ))}

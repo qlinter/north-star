@@ -9,7 +9,9 @@ import {
   summarizeMarketSources,
 } from '../src/shared/market-policy.ts';
 import { withTestDatabase } from './helpers/database.mjs';
-import { migrate, claim, finish, dashboard, requestRefresh } from '../src/server/db/feeds.ts';
+import { migrate } from '../src/server/db/feed-database.ts';
+import { claim, finish, requestRefresh } from '../src/server/db/feed-jobs.ts';
+import { dashboard } from '../src/server/db/feeds.ts';
 import { workOnce } from '../src/server/data/worker.ts';
 
 function values(source, metrics = marketMetrics, asset = 'btc', at = new Date().toISOString()) {

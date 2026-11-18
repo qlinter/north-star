@@ -97,6 +97,7 @@ export function IndustryNews({
     <section
       className="panel observation-panel research-news"
       id="research-news"
+      tabIndex={-1}
       aria-labelledby="research-news-title"
     >
       <header className="module-heading">
@@ -123,7 +124,7 @@ export function IndustryNews({
             >
               {Object.entries(newsTopics).map(([id, label]) => (
                 <option key={id} value={id}>
-                  {label}
+                  {id === 'all' ? '全部主题' : label}
                 </option>
               ))}
             </select>

@@ -8,11 +8,11 @@ import { assetProfiles, getAssetProfile } from '../src/config/asset-workspace.ts
 import { feedAssets, feedBindings } from '../src/config/feeds.ts';
 import {
   migrate,
-  guideDashboard,
-  heartbeat,
   prepareMarketDatabase,
   validateMarketSchema,
-} from '../src/server/db/feeds.ts';
+} from '../src/server/db/feed-database.ts';
+import { heartbeat } from '../src/server/db/feed-jobs.ts';
+import { guideDashboard } from '../src/server/db/feeds.ts';
 import { readWorkspace, saveLayout } from '../src/server/db/workspace.ts';
 import { defaultBlocks } from '../src/shared/contracts/workspace.ts';
 import { workOnce } from '../src/server/data/worker.ts';

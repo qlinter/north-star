@@ -5,7 +5,9 @@ import { overviewColumns } from '../src/shared/market-policy.ts';
 import { startupUpdateNeeded } from '../src/shared/refresh-status.ts';
 import { prepareMarketStartup } from '../scripts/launcher-market.mjs';
 import { validLocalWrite } from '../src/server/data/request-guard.ts';
-import { migrate, guideDashboard, requestRefresh } from '../src/server/db/feeds.ts';
+import { migrate } from '../src/server/db/feed-database.ts';
+import { requestRefresh } from '../src/server/db/feed-jobs.ts';
+import { guideDashboard } from '../src/server/db/feeds.ts';
 import { withTestDatabase } from './helpers/database.mjs';
 
 const now = '2026-10-28T05:00:00.000Z';

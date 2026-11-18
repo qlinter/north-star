@@ -32,18 +32,9 @@ export function VisitChangeValue({
   cell: VisitChangeCell | undefined;
   starting: boolean;
 }) {
-  if (!cell?.before || starting) return null;
-  const labels: Record<string, string> = {
-    无上次有效记录: '暂无记录',
-    当前无有效数据: '暂无新值',
-    来源已切换: '来源切换',
-    统计口径已变化: '口径变化',
-    数据时点未推进: '暂无新报价',
-  };
+  if (!cell?.before || !cell.change || starting) return null;
   const unit = cell.current?.unit === 'USD' ? 'USD' : cell.before.asset.toUpperCase();
-  const title = cell.change
-    ? `距上次查看：${changeNumber(cell.change.delta)} ${unit} · ${cell.change.percent ?? '基准为 0，不计算百分比'}`
-    : (cell.reason ?? '');
+  const title = `距上次查看：${changeNumber(cell.change.delta)} ${unit} · ${cell.change.percent ?? '基准为 0，不计算百分比'}`;
   return (
     <span
       className="market-visit-delta"
@@ -52,9 +43,7 @@ export function VisitChangeValue({
       aria-label={title}
     >
       <span>较上次</span>
-      <strong>
-        {cell.change ? (cell.change.percent ?? '基准为 0') : (labels[cell.reason!] ?? cell.reason)}
-      </strong>
+      <strong>{cell.change.percent ?? '基准为 0'}</strong>
     </span>
   );
 }

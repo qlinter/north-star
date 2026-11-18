@@ -1,15 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { withTestDatabase } from './helpers/database.mjs';
-import {
-  migrate,
-  claim,
-  finish,
-  dashboard,
-  saveSnapshot,
-  requestRefresh,
-  heartbeat,
-} from '../src/server/db/feeds.ts';
+import { migrate } from '../src/server/db/feed-database.ts';
+import { claim, finish, requestRefresh, heartbeat } from '../src/server/db/feed-jobs.ts';
+import { dashboard, saveSnapshot } from '../src/server/db/feeds.ts';
 import { decimal, parseExactJson, multiply, shift } from '../src/server/data/decimal.ts';
 import { parseFeed, sourceRequest, fetchFeed } from '../src/server/data/adapters.ts';
 import { validLocalWrite } from '../src/server/data/request-guard.ts';
@@ -33,6 +27,23 @@ test('idle worker heartbeats avoid repeated WAL writes and renew within the onli
     assert.equal(changes(), before + 2);
   });
 });
+
+test('a worker heartbeat must fall within the dashboard snapshot window', async () => {
+  await withTestDatabase((db) => {
+    migrate(db);
+    const now = Date.now() + 60000;
+    const time = (offset) => new Date(now + offset).toISOString();
+    for (const [offset, online] of [
+      [-45000, false],
+      [0, true],
+      [1, false],
+    ]) {
+      heartbeat(db, time(offset));
+      assert.equal(dashboard(db, time(0)).worker_online, online);
+    }
+  });
+});
+
 const reading = (value = '123.456') => ({
   binding_id: 'coinmarketcap:btc:price:v1',
   value,

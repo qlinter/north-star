@@ -35,7 +35,20 @@ export function SourceStatus({ initial }: { initial: DataDiagnostics }) {
   const { report, updateFailed, exporting, exportError, download } = useDataDiagnostics(initial);
   const { history } = report;
   const coverage = report.overview_coverage ?? report.coverage;
-  const online = report.worker.state === 'online';
+  const worker = report.worker.state;
+  const hasGaps = coverage && coverage.fresh < coverage.total;
+  const status =
+    worker === 'disabled'
+      ? '自动更新已暂停'
+      : starting
+        ? '启动更新中'
+        : worker === 'offline'
+          ? '采集后台离线'
+          : worker === 'unknown'
+            ? '暂无法确认采集状态'
+            : hasGaps
+              ? '采集后台在线，部分行情待更新'
+              : '采集后台在线';
   const recent = history?.recent.slice(0, 5) ?? [];
   return (
     <section className="panel source-panel">
@@ -45,16 +58,18 @@ export function SourceStatus({ initial }: { initial: DataDiagnostics }) {
       <div className="diagnostic-summary">
         <div className="diagnostic-health">
           <span className="badge">
-            {report.storage.state === 'ready' ? '缓存正常' : '缓存不可读'}
+            {report.storage.state === 'ready' ? '缓存可读取' : '缓存不可读'}
           </span>
           <span className="badge">{workerNames[report.worker.state]}</span>
           {coverage && (
             <span className="badge">
-              {starting
+              {starting && worker !== 'disabled'
                 ? '启动更新中'
-                : coverage.fresh === coverage.total
-                  ? '行情完整'
-                  : '行情待更新'}
+                : hasGaps
+                  ? worker === 'online'
+                    ? '行情待更新'
+                    : '行情不完整'
+                  : '行情完整'}
             </span>
           )}
         </div>
@@ -68,16 +83,16 @@ export function SourceStatus({ initial }: { initial: DataDiagnostics }) {
             {storageActions[report.storage.issue ?? 'DATABASE_ERROR']}
           </p>
         )}
-        {report.storage.state === 'ready' && !online && (
-          <p className="source-error">
-            {report.worker.state === 'disabled'
-              ? '当前已暂停自动更新。'
-              : '后台尚未就绪；持续离线时请重启应用。'}
-          </p>
-        )}
-        {!starting && coverage && (coverage.stale > 0 || coverage.missing > 0) && (
-          <p className="source-error">
-            {coverage.stale} 项过期，{coverage.missing} 项缺失，等待自动更新。
+        {report.storage.state === 'ready' && (
+          <p className={hasGaps ? 'source-error' : undefined}>
+            {status}。
+            {coverage && (
+              <>
+                {coverage.total} 项行情字段中有 {coverage.fresh} 项在有效期内
+                {hasGaps && `，${coverage.stale} 项过期、${coverage.missing} 项缺失`}。
+              </>
+            )}
+            {!starting && worker === 'offline' && '持续离线时请重启应用。'}
           </p>
         )}
         {exportError && (
@@ -89,6 +104,11 @@ export function SourceStatus({ initial }: { initial: DataDiagnostics }) {
       <div className="source-grid">
         {report.sources.map((source) => {
           const definition = sourceById.get(source.id)!;
+          const scheduledRetry =
+            worker === 'online' &&
+            !updateFailed &&
+            (source.schedule === 'scheduled' || source.schedule === 'rate_limited') &&
+            source.next_run > report.checked_at;
           return (
             <article className="source-card" key={source.id}>
               <div className="section-heading">
@@ -96,18 +116,14 @@ export function SourceStatus({ initial }: { initial: DataDiagnostics }) {
                   <strong>{definition.name}</strong>
                 </ExternalLink>
                 <span className="badge">
-                  {source.issue?.code === 'RATE_LIMITED' ? '限流等待' : stateNames[source.state]}
+                  {source.issue?.code === 'RATE_LIMITED' ? '来源限流' : stateNames[source.state]}
                 </span>
               </div>
-              <p>最近更新：{source.last_success ? dateLabel(source.last_success) : '尚无数据'}</p>
+              <p>最近成功：{source.last_success ? dateLabel(source.last_success) : '暂无记录'}</p>
               {source.issue && (
                 <p className="source-error">
-                  {source.issue.title} ·{' '}
-                  {!online
-                    ? '等待后台恢复'
-                    : source.next_run > report.checked_at
-                      ? `${dateLabel(source.next_run)} 重试`
-                      : '等待自动重试'}
+                  {source.issue.title}
+                  {scheduledRetry && ` · 计划于 ${dateLabel(source.next_run)} 重试`}
                 </p>
               )}
             </article>

@@ -1,6 +1,7 @@
 import 'server-only';
 import { DataProvider } from '../components/market/data-provider';
-import { guideDashboard, withMarketDatabase } from './db/feeds';
+import { withMarketDatabase } from './db/feed-database';
+import { guideDashboard } from './db/feeds';
 import type { Dashboard } from '../shared/dashboard';
 import { startDataWorker } from './data/worker-host';
 import { reportLocalFailure } from './diagnostics';

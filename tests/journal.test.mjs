@@ -5,7 +5,8 @@ import { copyFile, readdir, readFile } from 'node:fs/promises';
 import path from 'node:path';
 import Database from 'better-sqlite3';
 import { withTestDatabase } from './helpers/database.mjs';
-import { migrate, claim, finish } from '../src/server/db/feeds.ts';
+import { migrate } from '../src/server/db/feed-database.ts';
+import { claim, finish } from '../src/server/db/feed-jobs.ts';
 import { backupDatabase } from '../src/server/db/research-schema.ts';
 import {
   captureSnapshot,

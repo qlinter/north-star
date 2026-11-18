@@ -1,6 +1,6 @@
 # NorthStar
 
-NorthStar 是本机运行、桌面优先的加密资产数据指引中心。查看 BTC、ETH、BNB、SOL、HYPE、AAVE 行情与基础资料，按核心问题阅读 55 项指标，再前往公开来源核对。当前版本 **v0.1.5**，变更与已知限制见[版本说明](docs/releases/v0.1.5.md)，交付验证见[定版记录](docs/validation/project-audit.md#定版验收)。
+NorthStar 是本机运行、桌面优先的加密资产数据指引中心。查看 BTC、ETH、BNB、SOL、HYPE、AAVE 行情与基础资料，按核心问题阅读 55 项指标，再前往公开来源核对。当前版本 **v0.1.5**，变更见[版本说明](docs/releases/v0.1.5.md)，最近验收与依赖状态见[项目审核](docs/validation/project-audit.md)。
 
 ## 启动
 
@@ -25,7 +25,7 @@ npm run dev
 
 ## 后续开发
 
-2026-11-09 按用户要求**暂时冻结开发，停留在 v0.1.5**。冻结不是放弃项目；单标的 AI 研究、数据扩展与后续版本设计保留在[开发计划](docs/roadmap.md)，等待用户明确恢复后再安排。AI 功能尚未实现。
+当前版本为 **v0.1.5**。本轮调整行情与数据状态展示、标的阅读顺序和窄屏导航。单标的 AI 研究、数据扩展及后续版本设计见[开发计划](docs/roadmap.md)，待另行确认后安排。
 
 ## 文档
 

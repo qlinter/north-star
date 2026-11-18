@@ -1,4 +1,4 @@
-import { withFeedDatabase } from '../../../../server/db/feeds';
+import { withFeedDatabase } from '../../../../server/db/feed-database';
 import { readSnapshot } from '../../../../server/research/journal';
 import { journalFailure, journalResponse } from '../../../../server/research/http';
 export const runtime = 'nodejs';

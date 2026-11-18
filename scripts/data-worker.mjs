@@ -1,7 +1,9 @@
 import { randomUUID } from 'node:crypto';
 import path from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
-import { openMarketDatabase, guideDashboard, heartbeat } from '../src/server/db/feeds.ts';
+import { openMarketDatabase } from '../src/server/db/feed-database.ts';
+import { heartbeat } from '../src/server/db/feed-jobs.ts';
+import { guideDashboard } from '../src/server/db/feeds.ts';
 import { workOnce } from '../src/server/data/worker.ts';
 import { localIssue } from '../src/server/diagnostics.ts';
 import { configureNetworkProxy } from './network-proxy.mjs';

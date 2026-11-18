@@ -4,7 +4,7 @@ import { validLocalRead, validLocalWrite } from '../src/server/data/request-guar
 import path from 'node:path';
 import Database from 'better-sqlite3';
 import { readJsonBody } from '../src/server/http.ts';
-import { csrfToken, migrate } from '../src/server/db/feeds.ts';
+import { csrfToken, migrate } from '../src/server/db/feed-database.ts';
 import { POST } from '../src/app/api/data/refresh/route.ts';
 import { withTestDatabase } from './helpers/database.mjs';
 

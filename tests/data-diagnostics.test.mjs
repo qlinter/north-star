@@ -5,14 +5,9 @@ import path from 'node:path';
 import Database from 'better-sqlite3';
 import { randomUUID } from 'node:crypto';
 import { withTestDatabase } from './helpers/database.mjs';
-import {
-  migrate,
-  claim,
-  finish,
-  heartbeat,
-  requestRefresh,
-  guideDashboard,
-} from '../src/server/db/feeds.ts';
+import { migrate } from '../src/server/db/feed-database.ts';
+import { claim, finish, heartbeat, requestRefresh } from '../src/server/db/feed-jobs.ts';
+import { guideDashboard } from '../src/server/db/feeds.ts';
 import { feedBindings, feedAssets } from '../src/config/feeds.ts';
 import { marketColumns, overviewColumns } from '../src/shared/market-policy.ts';
 import { refreshStatus } from '../src/shared/refresh-status.ts';

@@ -1,6 +1,6 @@
 import 'server-only';
 import { ZodError } from 'zod';
-import { csrfToken, withFeedDatabase } from '../db/feeds.ts';
+import { csrfToken, withFeedDatabase } from '../db/feed-database.ts';
 import { validLocalWrite } from '../data/request-guard.ts';
 import { errorResponse, readJsonBody } from '../http.ts';
 import { JournalError } from './journal.ts';

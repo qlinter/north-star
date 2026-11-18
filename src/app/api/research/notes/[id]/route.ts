@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { withFeedDatabase } from '../../../../../server/db/feeds';
+import { withFeedDatabase } from '../../../../../server/db/feed-database';
 import { readNote } from '../../../../../server/research/journal';
 import { journalFailure, journalResponse } from '../../../../../server/research/http';
 export const runtime = 'nodejs';

@@ -89,15 +89,19 @@ export function selectMarketRow(
   };
 }
 
+export type MarketCell = ReturnType<typeof selectMarketRow>['cells'][number];
+
+export function hasFreshMarketCell(cell: MarketCell) {
+  return freshMarketValue(cell.reading) || freshMarketValue(cell.supplement);
+}
+
 // Coverage follows the displayed cells, including explicitly labelled fallback values.
 export function marketCoverage(
   values: FeedValue[],
   columns: readonly (typeof marketMetrics)[number][] = overviewColumns,
 ) {
   const cells = feedAssets.flatMap((asset) => selectMarketRow(values, asset.slug, columns).cells);
-  const fresh = cells.filter(
-    (cell) => freshMarketValue(cell.reading) || freshMarketValue(cell.supplement),
-  ).length;
+  const fresh = cells.filter(hasFreshMarketCell).length;
   const cached = cells.filter(
     (cell) => cell.reading?.value != null || cell.supplement?.value != null,
   ).length;

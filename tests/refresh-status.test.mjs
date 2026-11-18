@@ -7,6 +7,7 @@ import { sourceFailureMessage } from '../src/server/data/adapters.ts';
 test('refresh distinguishes fresh quotes, cached outage, initial outage and pending work', () => {
   const data = {
     as_of: '2026-09-25T10:00:00.000Z',
+    worker_online: true,
     values: feedBindings
       .filter((v) => v.job === 'cmc-quotes')
       .map((v) => ({ ...v, value: '1', stale: false })),
@@ -18,6 +19,9 @@ test('refresh distinguishes fresh quotes, cached outage, initial outage and pend
   data.jobs[0].error = '行情连接失败';
   assert.match(refreshStatus(data), /已保留上次行情及原始时间/);
   assert.match(refreshStatus(data), /18:05:00/);
+  const stopped = refreshStatus({ ...data, worker_online: false });
+  assert.match(stopped, /自动更新未运行/);
+  assert.doesNotMatch(stopped, /重试|18:05:00/);
   data.values = [];
   assert.match(refreshStatus(data), /暂未取得行情数据/);
   data.jobs[0].state = 'running';

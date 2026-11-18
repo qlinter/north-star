@@ -1,6 +1,6 @@
 # 技术架构
 
-更新日期：2026-11-09，适用 **v0.1.5**。本页维护代码职责、数据路径与兼容约束；产品行为见[产品说明](product.md)，命令、配置和排障见[运行手册](operations.md)，验收见[定版记录](validation/project-audit.md#定版验收)。
+更新日期：2026-11-18，适用 **v0.1.5**。本页维护代码职责、数据路径与兼容约束。产品行为见[产品说明](product.md)，命令、配置和排障见[运行手册](operations.md)，验收见[项目审核](validation/project-audit.md)。
 
 ## 运行结构
 
@@ -36,7 +36,9 @@
 
 [market-context.tsx](../src/server/market-context.tsx) 为市场路由组提供初始 Dashboard，[data-provider.tsx](../src/components/market/data-provider.tsx) 接受较新快照、共享读取和更新状态。普通读取不重叠，离页取消在途请求；启动检查、人工刷新和缓存轮询有独立职责，旧响应不能覆盖新快照。状态从已接受的数据派生，恢复或再次过期时同步变化。
 
-[market-policy.ts](../src/shared/market-policy.ts) 集中选源与覆盖规则，主源异常可触发备用判断，补充值保留来源。可见覆盖为 36 项，旧核心覆盖仍为 30 项；不把混合来源拼成同源统计序列。调度持久保存任务租约、失败次数、预算与来源等待，重启和刷新不清除有效 Retry-After。时间及重试参数见[运行手册](operations.md#数据稳定性与故障诊断)。
+[market-policy.ts](../src/shared/market-policy.ts) 集中选源与覆盖规则。总览的价格覆盖、行内缺口与设置的字段覆盖共用有效性判断，接受有效补充值和零值。展示字段覆盖为 36 项，旧核心覆盖为 30 项。备用数值保留独立来源，历史统计按同源序列计算。
+
+SQLite 行情层分为三个模块。连接、schema v4 校验和旧库迁移由 [feed-database.ts](../src/server/db/feed-database.ts) 负责。[feed-jobs.ts](../src/server/db/feed-jobs.ts) 负责刷新登记、心跳、任务租约、失败次数和观测写入，重启及刷新保留有效的来源限流等待。[feeds.ts](../src/server/db/feeds.ts) 查询一致的 Dashboard，并保存旧接口使用的固定快照。时间及重试参数见[运行手册](operations.md#数据稳定性与故障诊断)。
 
 [use-visit-comparison.ts](../src/components/market/use-visit-comparison.ts) 每次总览挂载创建一个 store，固定当前基线，隐藏页、启动占位和无效观测不写入；[visit-summary.ts](../src/shared/visit-summary.ts) 校验同源、口径、单位及源时点，使用 BigInt 对齐十进制计算差值。保存失败回退会话内存，较旧记录不覆盖其他标签页的新记录。排序偏好与查看历史有不同契约，不合并存储。
 
@@ -61,7 +63,7 @@
 ## 存储与写入约束
 
 - schema v4 的行情快速路径校验结构和绑定语义，配置未变不重复写注册事务。新库初始化；v1–v3 先生成并核验一致备份，再事务化迁移；未来版本和不完整结构拒绝打开。
-- 供给、诊断和容量报告使用已有库的只读连接，不创建目录或迁移。健康按缓存可读性判定，worker 心跳另报；在线要求心跳同时在 45 秒窗口内且不早于当前服务进程启动时间。
+- 供给、诊断和容量报告使用已有库的只读连接，不创建目录或迁移。健康按缓存可读性判定，worker 心跳另报。在线要求心跳发生于当前服务进程启动之后，且在快照时间及之前的 45 秒内。
 - 观测保留精确十进制、绑定、源时间、获取 / 首次可用时间、修订及响应哈希；修订追加写，重复响应不造新版本。固定证据按 available_at 和固定引用读取，不以后补数据改写旧时点。
 - 快照与笔记不可覆盖，编辑追加版本，expected_revision 防覆盖，相同 request_id 幂等；CSV 引用固定输入。归档必须保留旧快照及研究记录的引用闭包。
 - 本机请求共用回环地址 / Host 校验，非法 Host 安全拒绝；写入仍需精确同源、token 与资源归属。流式 JSON 按实际字节限制，不能靠缺失或伪小 Content-Length 绕过；超限取消并返回 413。

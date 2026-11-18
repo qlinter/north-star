@@ -39,13 +39,14 @@ export function Shell({ children }: { children: React.ReactNode }) {
         </nav>
         <div className="header-actions">
           <Link
-            className="icon-button"
+            className="icon-button settings-link"
             href="/settings"
             prefetch={false}
             aria-label="设置"
             aria-current={pathname.startsWith('/settings') ? 'page' : undefined}
           >
             <Icon name="sliders" />
+            <span>设置</span>
           </Link>
         </div>
       </header>

@@ -2,13 +2,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { withTestDatabase } from './helpers/database.mjs';
-import {
-  migrate,
-  claim,
-  dashboard,
-  guideDashboard,
-  requestRefresh,
-} from '../src/server/db/feeds.ts';
+import { migrate } from '../src/server/db/feed-database.ts';
+import { claim, requestRefresh } from '../src/server/db/feed-jobs.ts';
+import { dashboard, guideDashboard } from '../src/server/db/feeds.ts';
 import { workOnce } from '../src/server/data/worker.ts';
 import { metricGuides, guideReviewedAt } from '../src/config/metric-guide.ts';
 import { assets } from '../src/config/assets.ts';

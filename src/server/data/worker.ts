@@ -1,7 +1,8 @@
 import 'server-only';
 import { randomUUID } from 'node:crypto';
 import type Database from 'better-sqlite3';
-import { claim, guideDashboard, finish, heartbeat } from '../db/feeds.ts';
+import { claim, finish, heartbeat } from '../db/feed-jobs.ts';
+import { guideDashboard } from '../db/feeds.ts';
 import { readDataKeys } from '../config.ts';
 import { fetchFeed, SourceError, sourceFailureMessage } from './adapters.ts';
 import { needsMarketFallback } from '../../shared/market-policy.ts';

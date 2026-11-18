@@ -1,12 +1,18 @@
 # 项目审核
 
-更新日期：2026-11-09，版本 **v0.1.5**，比较基线 v0.1.4（a6bfcaa）。本页统一维护当前验收与依赖例外；功能、升级和范围见[版本说明](../releases/v0.1.5.md)，原定版标签与旧版验收见[历史记录](../archive/history.md)。
+更新日期：2026-11-18，适用 **v0.1.5**。本页记录维护分支验收、原定版结果与当前依赖事项。功能和升级见[版本说明](../releases/v0.1.5.md)，旧版验收见[历史记录](../archive/history.md)。
 
 ## 范围与结论
 
-六资产、55 指标的数据指引主路径，以及启动更新、查看变化、内容维护、近期事件和行业新闻均已交付。收尾取消测试对编辑日期及旧清单数量的耦合；代码整理集中来源规则 / 类型、日历、事件标签、新闻 URL 校验、公共外链与时间格式，删除重复样式和未使用元数据。异常 Host 的写校验由抛错改为安全拒绝，保留同源与 token 要求。详细实现职责见[架构](../architecture.md)。
+本轮检查了页面与 API 入口、行情和新闻读取、采集调度、SQLite 迁移与恢复、历史兼容接口、脚本、依赖和文档索引。行情库的连接与迁移、任务调度与写入、快照读取分别有独立入口。总览、设置与刷新采用共用的覆盖规则，心跳必须落在快照时间范围内。页面可用性变更见[产品说明](../product.md)，模块职责见[架构](../architecture.md)。
 
-既有 schema v4、旧库、固定快照、笔记、CSV 和冻结配置继续保留并由兼容回归覆盖。已知外部来源与开发依赖例外不构成阻止本地定版的应用回归；本页不认证双源持续可用或长期稳定性。
+兼容回归涵盖 schema v4、旧库、固定快照、笔记、CSV 和冻结配置。外部行情和 RSS 的验收范围见[定版验收](#定版验收)。
+
+## 维护验收
+
+2026-11-18，生产构建 `0HXHsyccQDoqvH0kpXgF8`。`npm run check`、186 项 Node 测试、格式检查和生产构建通过。来源校验覆盖 126 个 URL 和 152 处引用，继续沿用既有证据日期。
+
+Chrome 和 Edge 隔离验收均通过。每轮检查 32 个路由，包含六标的 55 张指标卡和 320–1440 px 五档宽度，浏览器错误均为 0。行情和 RSS 使用隔离库与测试夹具。原始报告保存于本机 `.local/validation/guide-ui/runs/`，批次分别为 `2026-11-18T08-26-05-635Z-0HXHsyccQDoqvH0kpXgF8-0c0ba31d` 与 `2026-11-18T08-28-13-744Z-0HXHsyccQDoqvH0kpXgF8-84ef4469`。
 
 ## 定版验收
 
@@ -25,11 +31,11 @@ Chrome 14:16:11 完成，批次 2026-11-09T06-14-24-335Z-Asf_m92n5vNIQN2zWMous-c
 
 ## 依赖安全
 
-11-09 13:16:55 北京时间联网 deps:report 完成：生产 **0**，完整审计 **8 个 moderate 包级条目 / 1 项独立公告**，安装树有效，Next 与配置均为 16.4.1，锁文件 SHA-256 为 77d4f358899817d7580a744dcaf3cfec82f6168c4172cbb90c8ca118c719f112。报告 attention_required、退出码 1 表示存在已知告警；网络 / 解析未完成另返回 2。10-28 的零告警不再作为当前结论。
+2026-11-18 联网运行 `npm run deps:report`，生产依赖 **0** 项，完整审计 **15 个包级条目**（6 个 moderate、9 个 high），关联 **2 项独立公告**。安装树有效，Next.js 与 ESLint 配置均升级到 16.4.5。锁文件 SHA-256 为 `0abb07fdf09a60687740117768d04f7ec7a7a37cee84199cdfc752877851fb1d`。报告状态为 `attention_required`，详见本机 `.local/validation/dependency-report.json`。[Next.js 16.4.5 安全修复](https://github.com/vercel/next.js/releases/tag/v16.4.5)
 
-公告为 [minimatch globparts amplification](https://github.com/advisories/GHSA-g3hv-75wg-m249)：影响 >=7.0.0、<11.0.1，修复从 11.0.1 起；通过 typescript-eslint / typescript-estree 开发链关联当前 10.2.6。触发涉及攻击者控制的 glob 及 optimizationLevel >=2；项目 Lint 使用固定仓库路径，生产不依赖该开发链。核查时 8.70.0 及 registry 最新 8.72.1 的 typescript-estree 仍声明 ^10.2.2，因此不强制覆盖到 11.x、降级或移除规则消除报告。不由审计条目推断已被利用。
-
-同次核查 React 插件 7.37.5 的 ESLint peer 仍止于 ^9.7，registry ESLint 为 10.14.0；迁移等待声明支持。报告、依赖链与 dry-run 在 .local/validation/v0.1.5-closeout-* 和 dependency-report.json；未安装试探升级或修改锁文件。本轮文档归并沿用上述时间，未重新联网审计。
+- **minimatch** 10.2.6 由 typescript-eslint 开发链引入，修复版 11.0.1 超出当前 typescript-estree 的依赖范围。[minimatch 公告](https://github.com/advisories/GHSA-g3hv-75wg-m249)
+- **picomatch** 2.3.2 与 4.0.7 由 Next.js 的 Lint 插件和导入解析器引入，公告当前未列出修复版本。项目的 Lint 使用仓库配置中的模式，生产安装不包含这些开发依赖。[picomatch 公告](https://github.com/advisories/GHSA-fc5q-39xc-vjpf)
+- eslint-plugin-react 7.37.5 的 peer 声明仍止于 ESLint 9。待上游发布兼容组合后，再评估完整升级。
 
 ## 来源与内容
 
@@ -38,7 +44,7 @@ Chrome 14:16:11 完成，批次 2026-11-09T06-14-24-335Z-Asf_m92n5vNIQN2zWMous-c
 ## 后续维护
 
 - 来源恢复可读后优先补验 Aave 示例池与到期入口；取得字段和口径证据后才推进日期或关闭任务。事件只按官方后续更新。
-- 上游提供声明兼容的 minimatch / ESLint 修复组合后升级，重做检查、构建、界面回归与依赖审计。
+- 上游提供兼容的 glob 依赖补丁及 ESLint 支持后，再运行检查、构建、界面回归与依赖审计。
 - 日常积累运行样本，按实际容量备份 / 归档；不创建代理每日任务，不以连续运行天数阻塞新开发。原生缩放、读屏、真实系统剪贴板和实际使用者专项按此前决定未执行。
 
 候选功能见[开发计划](../roadmap.md)。文档归属与归档方式见 [README](../../README.md#文档维护规则)；私人数据和本机证据保持忽略。

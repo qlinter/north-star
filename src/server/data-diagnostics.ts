@@ -1,6 +1,7 @@
 import 'server-only';
 import type Database from 'better-sqlite3';
-import { guideDashboard, validateMarketSchema, withReadonlyMarketDatabase } from './db/feeds.ts';
+import { validateMarketSchema, withReadonlyMarketDatabase } from './db/feed-database.ts';
+import { guideDashboard } from './db/feeds.ts';
 import { localIssue } from './diagnostics.ts';
 import { appVersion } from '../shared/version.ts';
 import { guideJobIds } from '../config/guide-policy.ts';
@@ -42,7 +43,7 @@ export function readDataDiagnostics(
     const rows = db
       .prepare(
         `SELECT job_id, started_at, finished_at, state, error, count FROM feed_runs
-      WHERE job_id IN (?, ?) AND finished_at >= ? AND finished_at <= ?
+      WHERE job_id IN (${guideJobIds.map(() => '?').join(',')}) AND finished_at >= ? AND finished_at <= ?
       ORDER BY finished_at DESC, rowid DESC LIMIT ?`,
       )
       .all(...guideJobIds, since, now, sampleLimit + 1) as {

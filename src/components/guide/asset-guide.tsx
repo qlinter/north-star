@@ -24,6 +24,7 @@ export function AssetGuide({ asset }: { asset: AssetConfig }) {
             title="返回全部标的"
           >
             <Icon name="back-list" size={20} />
+            <span>返回全部标的</span>
           </Link>
         </div>
         <h1>
@@ -34,14 +35,15 @@ export function AssetGuide({ asset }: { asset: AssetConfig }) {
           ))}
         </h1>
       </div>
-      <AssetInformation asset={asset} />
       <ReadingOrder asset={asset.slug} metrics={metrics} />
-      <nav className="guide-jump" aria-label="核心指标分组">
+      <AssetInformation asset={asset} />
+      <nav className="guide-jump" aria-labelledby="guide-jump-label">
+        <span id="guide-jump-label">按主题浏览</span>
         {asset.groups.map(
           (group, i) =>
             metrics.some((metric) => metric.group === i + 1) && (
               <a key={group} href={`#group-${i + 1}`}>
-                {String(i + 1).padStart(2, '0')} · {group}
+                {group}
               </a>
             ),
         )}
