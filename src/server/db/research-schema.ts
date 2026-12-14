@@ -1,46 +1,5 @@
 import 'server-only';
-import Database from 'better-sqlite3';
-import { mkdirSync, writeFileSync } from 'node:fs';
-import path from 'node:path';
-import { randomUUID, createHash } from 'node:crypto';
-
-export function backupDatabase(db: Database.Database) {
-  if (db.name === ':memory:') return null;
-  const directory = path.join(path.dirname(path.resolve(db.name)), 'backups');
-  mkdirSync(directory, { recursive: true });
-  const target = path.join(
-    directory,
-    `schema-${db.pragma('user_version', { simple: true })}-${randomUUID()}.sqlite`,
-  );
-  // SQLite creates a consistent copy including committed WAL data, without copying a live file.
-  db.prepare('VACUUM INTO ?').run(target);
-  const copy = new Database(target, { readonly: true, fileMustExist: true });
-  try {
-    if (
-      copy.pragma('integrity_check', { simple: true }) !== 'ok' ||
-      (copy.pragma('foreign_key_check') as unknown[]).length
-    )
-      throw new Error('Backup validation failed');
-    const bytes = copy.serialize();
-    writeFileSync(
-      `${target}.json`,
-      JSON.stringify(
-        {
-          schema: copy.pragma('user_version', { simple: true }),
-          created_at: new Date().toISOString(),
-          // Hash of SQLite's logical serialized image, verified after opening a restored copy.
-          serialized_sha256: createHash('sha256').update(bytes).digest('hex'),
-        },
-        null,
-        2,
-      ),
-      { flag: 'wx' },
-    );
-  } finally {
-    copy.close();
-  }
-  return target;
-}
+import type Database from 'better-sqlite3';
 
 export function migrateResearch(db: Database.Database) {
   db.exec(`

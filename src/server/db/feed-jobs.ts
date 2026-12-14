@@ -67,6 +67,7 @@ export function finish(
         owner: string;
         lease_until: string;
         failures: number;
+        error: string | null;
       };
       if (job.owner !== owner || job.lease_until <= finished) return false;
       const checked = result.readings.map((value) => Reading.parse(value));
@@ -143,8 +144,15 @@ export function finish(
       const failures = result.state === 'failed' ? job.failures + 1 : 0;
       const spec = jobById.get(jobId)!;
       const interval = spec.seconds;
-      const wait =
-        jobId === BTC_CORE_JOB
+      const coolingDown =
+        jobId === 'cmc-quotes' &&
+        result.state === 'succeeded' &&
+        job.failures >= 2 &&
+        job.error?.includes('HTTP 429');
+      // A successful probe after sustained throttling waits one extra interval, within the quote TTL.
+      const wait = coolingDown
+        ? 2 * interval
+        : jobId === BTC_CORE_JOB
           ? interval
           : result.state === 'blocked'
             ? 3600

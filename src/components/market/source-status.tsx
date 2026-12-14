@@ -1,10 +1,12 @@
 'use client';
 
 import { sourceById } from '../../config/market-catalog';
+import type { LocalIssue } from '../../shared/storage';
 import type { DataDiagnostics } from '../../shared/data-diagnostics';
 import { useDataDiagnostics } from './use-data-diagnostics';
 import { dateLabel } from './format';
 import { ExternalLink } from '../external-link';
+import { marketCoverage } from '../../shared/market-policy';
 import { useData } from './data-provider';
 
 const stateNames: Record<string, string> = {
@@ -19,11 +21,12 @@ const stateNames: Record<string, string> = {
 const workerNames = {
   online: '后台在线',
   offline: '后台离线',
-  disabled: '更新已暂停',
+  disabled: '自动更新已暂停',
   unknown: '更新状态未知',
 };
-const storageActions: Record<string, string> = {
+const storageActions: Record<LocalIssue, string> = {
   CONFIG_INVALID: '请检查本地数据目录配置是否为空或无效。',
+  SCHEMA_UPGRADE_REQUIRED: '请用启动器升级旧库，升级前将自动创建备份。',
   SCHEMA_UNSUPPORTED: '数据库版本高于当前应用，请使用匹配版本，勿覆盖或降级数据库。',
   SCHEMA_INCOMPLETE: '数据库结构不完整或需要升级，请检查启动日志，勿删除原始数据。',
   DATABASE_UNAVAILABLE: '检查数据目录是否可访问、是否被其他程序占用，以及磁盘权限。',
@@ -31,24 +34,15 @@ const storageActions: Record<string, string> = {
 };
 
 export function SourceStatus({ initial }: { initial: DataDiagnostics }) {
-  const { starting } = useData();
+  const { starting, data } = useData();
   const { report, updateFailed, exporting, exportError, download } = useDataDiagnostics(initial);
   const { history } = report;
-  const coverage = report.overview_coverage ?? report.coverage;
+  const coverage =
+    updateFailed && data
+      ? marketCoverage(data.values)
+      : (report.overview_coverage ?? report.coverage);
   const worker = report.worker.state;
   const hasGaps = coverage && coverage.fresh < coverage.total;
-  const status =
-    worker === 'disabled'
-      ? '自动更新已暂停'
-      : starting
-        ? '启动更新中'
-        : worker === 'offline'
-          ? '采集后台离线'
-          : worker === 'unknown'
-            ? '暂无法确认采集状态'
-            : hasGaps
-              ? '采集后台在线，部分行情待更新'
-              : '采集后台在线';
   const recent = history?.recent.slice(0, 5) ?? [];
   return (
     <section className="panel source-panel">
@@ -58,9 +52,15 @@ export function SourceStatus({ initial }: { initial: DataDiagnostics }) {
       <div className="diagnostic-summary">
         <div className="diagnostic-health">
           <span className="badge">
-            {report.storage.state === 'ready' ? '缓存可读取' : '缓存不可读'}
+            {updateFailed
+              ? '上次缓存状态'
+              : report.storage.state === 'ready'
+                ? '缓存可读取'
+                : '缓存不可读'}
           </span>
-          <span className="badge">{workerNames[report.worker.state]}</span>
+          <span className="badge">
+            {updateFailed ? '后台状态待核对' : workerNames[report.worker.state]}
+          </span>
           {coverage && (
             <span className="badge">
               {starting && worker !== 'disabled'
@@ -85,14 +85,14 @@ export function SourceStatus({ initial }: { initial: DataDiagnostics }) {
         )}
         {report.storage.state === 'ready' && (
           <p className={hasGaps ? 'source-error' : undefined}>
-            {status}。
+            {updateFailed && '按上次缓存计算 · '}
             {coverage && (
               <>
-                {coverage.total} 项行情字段中有 {coverage.fresh} 项在有效期内
-                {hasGaps && `，${coverage.stale} 项过期、${coverage.missing} 项缺失`}。
+                有效行情 {coverage.fresh} / {coverage.total}
+                {hasGaps && ' · ' + coverage.stale + ' 项过期 · ' + coverage.missing + ' 项缺失'}
               </>
             )}
-            {!starting && worker === 'offline' && '持续离线时请重启应用。'}
+            {!starting && worker === 'offline' && ' · 持续离线时请重启应用。'}
           </p>
         )}
         {exportError && (
@@ -119,11 +119,51 @@ export function SourceStatus({ initial }: { initial: DataDiagnostics }) {
                   {source.issue?.code === 'RATE_LIMITED' ? '来源限流' : stateNames[source.state]}
                 </span>
               </div>
-              <p>最近成功：{source.last_success ? dateLabel(source.last_success) : '暂无记录'}</p>
+              <dl className="source-facts">
+                <div>
+                  <dt>最近成功</dt>
+                  <dd>{source.last_success ? dateLabel(source.last_success) : '暂无记录'}</dd>
+                </div>
+                <div>
+                  <dt>{updateFailed ? '上次有效报价' : '有效报价'}</dt>
+                  <dd>
+                    {source.quotes} 项
+                    {source.failures > 0 && ' · 连续失败 ' + source.failures + ' 次'}
+                  </dd>
+                </div>
+                <div>
+                  <dt>近 7 天{history?.truncated ? '（样本）' : ''}</dt>
+                  <dd>
+                    {source.attempts
+                      ? '完整成功 ' +
+                        source.succeeded +
+                        '/' +
+                        source.attempts +
+                        '（' +
+                        Math.round((source.succeeded * 100) / source.attempts) +
+                        '%）'
+                      : '暂无请求'}
+                    {source.limited > 0 && ' · 限流 ' + source.limited + ' 次'}
+                  </dd>
+                </div>
+              </dl>
               {source.issue && (
                 <p className="source-error">
-                  {source.issue.title}
-                  {scheduledRetry && ` · 计划于 ${dateLabel(source.next_run)} 重试`}
+                  {source.issue.code === 'RATE_LIMITED'
+                    ? source.limited_until
+                      ? '限流等待至 ' +
+                        dateLabel(source.limited_until) +
+                        '（检查时剩余 ' +
+                        Math.ceil(
+                          (Date.parse(source.limited_until) - Date.parse(report.checked_at)) /
+                            60000,
+                        ) +
+                        ' 分钟）'
+                      : '上次请求受限'
+                    : source.issue.title}
+                  {scheduledRetry &&
+                    !source.limited_until &&
+                    ` · 计划于 ${dateLabel(source.next_run)} 重试`}
                 </p>
               )}
             </article>

@@ -2,7 +2,7 @@ import { z } from 'zod';
 import { feedAssets } from '../config/market-catalog.ts';
 import { Decimal, Timestamp } from './contracts/primitives.ts';
 import type { Dashboard } from './dashboard.ts';
-import { freshMarketValue, marketSources, selectMarketRow } from './market-policy.ts';
+import { freshReading, marketSources, selectMarketRows, type MarketRows } from './market-policy.ts';
 
 export const visitMetrics = ['price', 'marketCap', 'circulating'] as const;
 export const visitMetricLabels = { price: '价格', marketCap: '市值', circulating: '流通量' };
@@ -51,13 +51,18 @@ export function parseVisitSnapshot(raw: string | null, now = new Date()): VisitS
 }
 
 // Save only eligible, displayed fields. Never substitute a fetch timestamp for source time.
-export function captureVisit(data: Dashboard, viewedAt = new Date()): VisitSnapshot | null {
+export function captureVisit(
+  data: Dashboard,
+  viewedAt = new Date(),
+  rows: MarketRows = selectMarketRows(data.values, visitMetrics),
+): VisitSnapshot | null {
   const observations: ViewedObservation[] = [];
   for (const asset of feedAssets) {
-    const row = selectMarketRow(data.values, asset.slug, visitMetrics);
+    const row = rows.get(asset.slug)!;
     for (const cell of row.cells) {
-      const value = freshMarketValue(cell.reading) ? cell.reading : cell.supplement;
-      if (!freshMarketValue(value) || !value?.source_published_at) continue;
+      if (!visitMetrics.some((metric) => metric === cell.metric)) continue;
+      const value = freshReading(cell);
+      if (!value?.source_published_at) continue;
       const candidate = observation.safeParse({
         asset: asset.slug,
         metric: cell.metric,

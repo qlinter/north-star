@@ -107,6 +107,10 @@ export function ResearchJournal({
     const fixed = await readJson<ResearchSnapshot>(
       `/api/datasets/${encodeURIComponent(initialSnapshot!)}`,
     );
+    startDraft(fixed, 'BTC 历史观测研究');
+  }
+
+  function startDraft(fixed: ResearchSnapshot, title: string) {
     setSnapshot(fixed);
     setCandidates(null);
     setDraft({
@@ -114,7 +118,7 @@ export function ResearchJournal({
       expected_revision: 0,
       snapshot_id: fixed.snapshot_id,
       asset_ids: fixed.asset_ids,
-      title: 'BTC 历史观测研究',
+      title,
       long_term_facts: '',
       short_term_facts: '',
       synthesis: '',
@@ -325,33 +329,7 @@ export function ResearchJournal({
                         revision: value.revision,
                       })),
                   });
-                  setSnapshot(fixed);
-                  setCandidates(null);
-                  setDraft({
-                    note_id: crypto.randomUUID(),
-                    expected_revision: 0,
-                    snapshot_id: fixed.snapshot_id,
-                    asset_ids: fixed.asset_ids,
-                    title: `${asset.toUpperCase()} 研究记录`,
-                    long_term_facts: '',
-                    short_term_facts: '',
-                    synthesis: '',
-                    counter_evidence: '',
-                    evidence_gaps: '',
-                    review_questions: '',
-                    next_review_at: null,
-                    evidence_refs: fixed.entries.flatMap((entry) =>
-                      entry.observation
-                        ? [
-                            {
-                              kind: 'observation' as const,
-                              observation_id: entry.observation.id,
-                              revision: entry.observation.revision,
-                            },
-                          ]
-                        : [],
-                    ),
-                  });
+                  startDraft(fixed, `${asset.toUpperCase()} 研究记录`);
                 })
               }
             >

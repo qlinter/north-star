@@ -1,5 +1,5 @@
 import { feedAssets } from '../config/market-catalog.ts';
-import type { FeedValue } from './dashboard.ts';
+import type { Dashboard, FeedValue } from './dashboard.ts';
 
 export const marketColumns = ['price', 'change24h', 'change7d', 'marketCap', 'volume24h'] as const;
 // Core quote coverage uses five fields; supply is collected alongside them for display.
@@ -20,14 +20,15 @@ export function freshMarketValue(value: FeedValue | undefined): boolean {
 }
 
 export function needsMarketFallback(values: FeedValue[]) {
-  return feedAssets.some((asset) =>
+  const primary = new Map(
+    values
+      .filter((value) => value.source === 'coinmarketcap')
+      .map((value) => [value.asset + '/' + value.metric, value]),
+  );
+  return feedAssets.some(({ slug }) =>
     marketMetrics.some((metric) => {
-      const primary = values.find(
-        (value) =>
-          value.asset === asset.slug && value.source === 'coinmarketcap' && value.metric === metric,
-      );
-      // A retained fresh cache is not evidence that the latest request succeeded.
-      return !freshMarketValue(primary) || Boolean(primary?.issue);
+      const reading = primary.get(slug + '/' + metric);
+      return !freshMarketValue(reading) || Boolean(reading?.issue);
     }),
   );
 }
@@ -38,10 +39,13 @@ export function selectMarketRow(
   asset: string,
   displayColumns: readonly (typeof marketMetrics)[number][] = marketColumns,
 ) {
-  const find = (source: MarketSource, metric: string) =>
-    values.find(
-      (value) => value.asset === asset && value.source === source && value.metric === metric,
-    );
+  const indexed = new Map<string, FeedValue>();
+  for (const value of values) {
+    if (value.asset !== asset) continue;
+    const key = value.source + '/' + value.metric;
+    if (!indexed.has(key)) indexed.set(key, value);
+  }
+  const find = (source: MarketSource, metric: string) => indexed.get(source + '/' + metric);
   const score = (source: MarketSource) => {
     const price = find(source, 'price');
     const columns = marketColumns.map((metric) => find(source, metric));
@@ -91,8 +95,47 @@ export function selectMarketRow(
 
 export type MarketCell = ReturnType<typeof selectMarketRow>['cells'][number];
 
+// A cached dashboard can outlive the server connection, including while a tab sleeps.
+export function expireDashboard(data: Dashboard, now: number): Dashboard {
+  let changed = false;
+  const values = data.values.map((value) => {
+    const time = value.period_end ?? value.source_published_at ?? value.observed_at;
+    if (
+      value.stale ||
+      value.value === null ||
+      !time ||
+      now - Date.parse(time) <= value.maxAgeSeconds * 1000
+    )
+      return value;
+    changed = true;
+    return { ...value, stale: true };
+  });
+  return changed ? { ...data, values } : data;
+}
+
+export function selectMarketRows(
+  values: FeedValue[],
+  columns: readonly (typeof marketMetrics)[number][] = overviewColumns,
+) {
+  const grouped = new Map<string, FeedValue[]>();
+  for (const value of values) {
+    const group = grouped.get(value.asset);
+    if (group) group.push(value);
+    else grouped.set(value.asset, [value]);
+  }
+  return new Map(
+    feedAssets.map(({ slug }) => [slug, selectMarketRow(grouped.get(slug) ?? [], slug, columns)]),
+  );
+}
+export type MarketRows = ReturnType<typeof selectMarketRows>;
+
+export function freshReading(cell: MarketCell) {
+  if (freshMarketValue(cell.reading)) return cell.reading;
+  return freshMarketValue(cell.supplement) ? cell.supplement : undefined;
+}
+
 export function hasFreshMarketCell(cell: MarketCell) {
-  return freshMarketValue(cell.reading) || freshMarketValue(cell.supplement);
+  return Boolean(freshReading(cell));
 }
 
 // Coverage follows the displayed cells, including explicitly labelled fallback values.
@@ -100,7 +143,13 @@ export function marketCoverage(
   values: FeedValue[],
   columns: readonly (typeof marketMetrics)[number][] = overviewColumns,
 ) {
-  const cells = feedAssets.flatMap((asset) => selectMarketRow(values, asset.slug, columns).cells);
+  return rowCoverage(selectMarketRows(values, columns));
+}
+
+export function rowCoverage(rows: MarketRows, columns?: readonly string[]) {
+  const cells = [...rows.values()].flatMap((row) =>
+    columns ? row.cells.filter((cell) => columns.includes(cell.metric)) : row.cells,
+  );
   const fresh = cells.filter(hasFreshMarketCell).length;
   const cached = cells.filter(
     (cell) => cell.reading?.value != null || cell.supplement?.value != null,
@@ -132,4 +181,19 @@ export function summarizeMarketSources(rows: ReturnType<typeof selectMarketRow>[
       },
     ];
   });
+}
+
+/** Compare canonical decimals without rounding large token counts. Empty values always sort last. */
+export function compareMarketNumbers(
+  a: string | null | undefined,
+  b: string | null | undefined,
+  ascending: boolean,
+) {
+  if (a == null || b == null) return Number(a == null) - Number(b == null);
+  const [left, lf = ''] = a.split('.');
+  const [right, rf = ''] = b.split('.');
+  const scale = Math.max(lf.length, rf.length);
+  const x = BigInt(left + lf.padEnd(scale, '0'));
+  const y = BigInt(right + rf.padEnd(scale, '0'));
+  return (ascending ? 1 : -1) * (x < y ? -1 : x > y ? 1 : 0);
 }

@@ -66,7 +66,7 @@ test('429 accepts long Retry-After seconds and dates, and safely defaults invali
   }
 });
 
-test('429 backoff persists across reopen, refresh cannot shorten it, and success resets cadence', async () => {
+test('429 backoff persists across reopen, and two successful probes restore normal cadence', async () => {
   await withTestDatabase((db) => {
     migrate(db);
     assert.equal(claim(db, 'owner', at, ['cmc-quotes']).id, 'cmc-quotes');
@@ -94,7 +94,19 @@ test('429 backoff persists across reopen, refresh cannot shorten it, and success
         after(87000),
       );
       assert.equal(job(reopened).failures, 0);
-      assert.equal(job(reopened).next_run, after(87300));
+      assert.equal(job(reopened).next_run, after(87600));
+      requestRefresh(reopened, 'early-recovery-refresh', after(87300));
+      assert.equal(claim(reopened, 'early', after(87300), ['cmc-quotes']), null);
+      assert.equal(claim(reopened, 'normal', after(87600), ['cmc-quotes']).id, 'cmc-quotes');
+      finish(
+        reopened,
+        'cmc-quotes',
+        'normal',
+        complete('cmc-quotes', after(87600)),
+        after(87600),
+        after(87600),
+      );
+      assert.equal(job(reopened).next_run, after(87900));
     } finally {
       reopened.close();
     }
@@ -215,5 +227,16 @@ test('fresh cached primary failure uses fallback, recovery restores primary, and
       })),
       before,
     );
+  });
+});
+
+test('isolated rate limit still returns to five minutes on the first successful quote', async () => {
+  await withTestDatabase((db) => {
+    migrate(db);
+    assert.equal(claim(db, 'owner', at, ['cmc-quotes']).id, 'cmc-quotes');
+    finish(db, 'cmc-quotes', 'owner', fail(300), at, at);
+    assert.equal(claim(db, 'owner', after(600), ['cmc-quotes']).id, 'cmc-quotes');
+    finish(db, 'cmc-quotes', 'owner', complete('cmc-quotes', after(600)), after(600), after(600));
+    assert.equal(job(db).next_run, after(900));
   });
 });

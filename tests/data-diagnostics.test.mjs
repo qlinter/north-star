@@ -106,6 +106,12 @@ test('diagnostics distinguish cold gaps, outage with cached values, expiry and r
     assert.equal(healthy.sources[0].issue, null);
     assert.equal(healthy.coverage.fresh, coverageTotal);
     assert.equal(healthy.worker.state, 'online');
+    assert.equal(healthy.sources[0].succeeded, 2);
+    assert.equal(healthy.sources[0].attempts, 3);
+    assert.equal(
+      healthy.sources.reduce((n, row) => n + row.quotes, 0),
+      healthy.overview_coverage.fresh,
+    );
     assert.deepEqual(healthy.history.counts, {
       succeeded: 2,
       partial: 0,
@@ -126,6 +132,10 @@ test('diagnostics respect rate limits and distinguish standby, active lease and 
     const before = readDataDiagnostics(db);
     const source = before.sources[0];
     assert.equal(source.schedule, 'rate_limited');
+    assert.equal(source.limited, 1);
+    assert.equal(source.attempts, 1);
+    assert.equal(source.succeeded, 0);
+    assert.equal(before.sources[1].attempts, 0);
     assert.equal(source.next_run, new Date(Date.parse(ended) + 1800000).toISOString());
     requestRefresh(db, randomUUID(), at());
     assert.equal(readDataDiagnostics(db).sources[0].next_run, source.next_run);
@@ -259,7 +269,7 @@ test('export stays available on storage failure and never creates or migrates a 
         assert.equal(json.includes(directory), false);
         assert.equal(json.includes('csrf'), false);
         db.pragma('user_version = 3');
-        assert.equal(getDataDiagnostics().storage.issue, 'SCHEMA_INCOMPLETE');
+        assert.equal(getDataDiagnostics().storage.issue, 'SCHEMA_UPGRADE_REQUIRED');
         assert.equal(db.pragma('user_version', { simple: true }), 3);
         db.pragma('user_version = 99');
         assert.equal(getDataDiagnostics().storage.issue, 'SCHEMA_UNSUPPORTED');

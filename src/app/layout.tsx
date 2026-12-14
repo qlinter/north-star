@@ -1,6 +1,11 @@
 import type { Metadata } from 'next';
 import { Shell } from '../components/shell';
 import './globals.css';
+import './market.css';
+import './workspace.css';
+import './guide.css';
+import { researchIndex } from '../config/research-index';
+import { LibraryProvider } from '../components/guide/library';
 
 export const metadata: Metadata = {
   title: { default: 'NorthStar · Personal Crypto Research OS', template: '%s · NorthStar' },
@@ -9,9 +14,19 @@ export const metadata: Metadata = {
 export const runtime = 'nodejs';
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="zh-CN">
+    <html lang="zh-CN" suppressHydrationWarning>
+      <head>
+        <script
+          dangerouslySetInnerHTML={{
+            __html:
+              "try{for(const key of ['theme','rail']){const value=localStorage.getItem('northstar.'+key);if(value)document.documentElement.dataset[key]=value}}catch{}",
+          }}
+        />
+      </head>
       <body>
-        <Shell>{children}</Shell>
+        <LibraryProvider items={researchIndex}>
+          <Shell>{children}</Shell>
+        </LibraryProvider>
       </body>
     </html>
   );

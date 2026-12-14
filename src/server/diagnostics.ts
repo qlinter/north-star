@@ -1,15 +1,11 @@
 // Only stable categories reach logs or the health response. Native errors can
 // contain local paths and configuration, so never print their raw messages.
-export type LocalIssue =
-  | 'CONFIG_INVALID'
-  | 'SCHEMA_UNSUPPORTED'
-  | 'SCHEMA_INCOMPLETE'
-  | 'DATABASE_UNAVAILABLE'
-  | 'DATABASE_ERROR';
+import type { LocalIssue } from '../shared/storage.ts';
 
 export function localIssue(error: unknown): LocalIssue {
   const message = error instanceof Error ? error.message : '';
   if (message === 'Invalid local configuration') return 'CONFIG_INVALID';
+  if (message === 'Market upgrade required') return 'SCHEMA_UPGRADE_REQUIRED';
   if (message === 'Unsupported database version') return 'SCHEMA_UNSUPPORTED';
   if (
     /^(Market (schema|jobs|bindings) incomplete|Asset profile changed|Binding changed)/.test(

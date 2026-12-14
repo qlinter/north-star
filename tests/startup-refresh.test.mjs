@@ -1,3 +1,5 @@
+import { expireDashboard, marketCoverage } from '../src/shared/market-policy.ts';
+import { refreshPending, refreshStatus } from '../src/shared/refresh-status.ts';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { feedBindings } from '../src/config/feeds.ts';
@@ -140,4 +142,30 @@ test('startup refuses remote or credential-bearing destinations before sending a
       /local NorthStar/,
     );
   assert.equal(calls, 0);
+});
+
+test('paused cold or stale startup does one read and never schedules or waits', async () => {
+  const data = { ...frame(true), worker_disabled: true, worker_online: false };
+  data.jobs[0].state = 'running';
+  assert.equal(startupUpdateNeeded(data), false);
+  assert.equal(refreshPending(data), false);
+  assert.match(refreshStatus(data), /已暂停/);
+  const calls = [];
+  const status = await prepareMarketStartup(undefined, async (url) => {
+    calls.push(url.pathname);
+    return json(data);
+  });
+  assert.deepEqual(calls, ['/api/dashboard']);
+  assert.equal(status.state, 'incomplete');
+});
+test('disconnected dashboards age by the original timestamp at the exact TTL and never mutate the saved snapshot', () => {
+  const data = frame();
+  const expiry = Date.parse(now) + data.values[0].maxAgeSeconds * 1000;
+  assert.equal(expireDashboard(data, expiry), data);
+  const expired = expireDashboard(data, expiry + 1);
+  assert.equal(marketCoverage(expired.values).fresh, 0);
+  assert.equal(expired.values[0].value, '0');
+  assert.equal(expired.as_of, now);
+  assert.equal(expireDashboard(expired, expiry + 2), expired);
+  assert.equal(marketCoverage(data.values).fresh, 36);
 });

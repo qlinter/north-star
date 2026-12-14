@@ -1,3 +1,4 @@
+import { ReadingProgress, ReadingActions } from './reading-progress';
 import Link from 'next/link';
 import type { AssetConfig } from '../../config/assets';
 import { metricGuides } from '../../config/metric-guide';
@@ -14,7 +15,6 @@ export function AssetGuide({ asset }: { asset: AssetConfig }) {
   return (
     <>
       <div className="guide-heading">
-        <div className="eyebrow">ASSET RESEARCH / {asset.symbol}</div>
         <div className="guide-heading-row">
           <AssetIdentity asset={asset} />
           <Link
@@ -36,59 +36,62 @@ export function AssetGuide({ asset }: { asset: AssetConfig }) {
         </h1>
       </div>
       <ReadingOrder asset={asset.slug} metrics={metrics} />
-      <AssetInformation asset={asset} />
-      <nav className="guide-jump" aria-labelledby="guide-jump-label">
-        <span id="guide-jump-label">按主题浏览</span>
+
+      <ReadingProgress
+        key={asset.slug}
+        asset={asset}
+        metrics={metrics.map(({ key, title, group }) => ({ key, title, group }))}
+      >
         {asset.groups.map(
           (group, i) =>
             metrics.some((metric) => metric.group === i + 1) && (
-              <a key={group} href={`#group-${i + 1}`}>
-                {group}
-              </a>
+              <section
+                className="guide-group"
+                id={`group-${i + 1}`}
+                key={group}
+                aria-labelledby={`group-title-${i + 1}`}
+              >
+                <div className="section-heading">
+                  <div>
+                    <h2 id={`group-title-${i + 1}`}>{group}</h2>
+                  </div>
+                  <span className="subtle-label">0{i + 1}</span>
+                </div>
+                <div className="guide-grid">
+                  {metrics
+                    .filter((metric) => metric.group === i + 1)
+                    .map((metric) => (
+                      <article
+                        className="panel guide-card"
+                        id={`metric-${metric.key}`}
+                        tabIndex={-1}
+                        aria-labelledby={`metric-${metric.key}-title`}
+                        key={metric.key}
+                      >
+                        <div className="guide-intro">
+                          <div className="guide-title-row">
+                            <h3 id={`metric-${metric.key}-title`}>{metric.title}</h3>
+                            <div className="metric-tools">
+                              <ReadingActions
+                                asset={asset.slug}
+                                metric={metric.key}
+                                title={metric.title}
+                              />
+                              <CopyMetricLink metric={metric.key} title={metric.title} />
+                            </div>
+                          </div>
+                          <p className="guide-purpose">{metric.purpose}</p>
+                        </div>
+                        <SourceLinks links={metric.links} />
+                        <MetricExplanation asset={asset.slug} metric={metric} />
+                      </article>
+                    ))}
+                </div>
+              </section>
             ),
         )}
-      </nav>
-      {asset.groups.map(
-        (group, i) =>
-          metrics.some((metric) => metric.group === i + 1) && (
-            <section
-              className="guide-group"
-              id={`group-${i + 1}`}
-              key={group}
-              aria-labelledby={`group-title-${i + 1}`}
-            >
-              <div className="section-heading">
-                <div>
-                  <h2 id={`group-title-${i + 1}`}>{group}</h2>
-                </div>
-                <span className="subtle-label">0{i + 1}</span>
-              </div>
-              <div className="guide-grid">
-                {metrics
-                  .filter((metric) => metric.group === i + 1)
-                  .map((metric) => (
-                    <article
-                      className="panel guide-card"
-                      id={`metric-${metric.key}`}
-                      tabIndex={-1}
-                      aria-labelledby={`metric-${metric.key}-title`}
-                      key={metric.key}
-                    >
-                      <div className="guide-intro">
-                        <div className="guide-title-row">
-                          <h3 id={`metric-${metric.key}-title`}>{metric.title}</h3>
-                          <CopyMetricLink metric={metric.key} title={metric.title} />
-                        </div>
-                        <p className="guide-purpose">{metric.purpose}</p>
-                      </div>
-                      <SourceLinks links={metric.links} />
-                      <MetricExplanation asset={asset.slug} metric={metric} />
-                    </article>
-                  ))}
-              </div>
-            </section>
-          ),
-      )}
+        <AssetInformation asset={asset} />
+      </ReadingProgress>
     </>
   );
 }

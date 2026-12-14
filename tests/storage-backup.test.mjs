@@ -7,7 +7,7 @@ import path from 'node:path';
 import { migrate } from '../src/server/db/feed-database.ts';
 import { claim, finish } from '../src/server/db/feed-jobs.ts';
 import { dashboard, saveSnapshot } from '../src/server/db/feeds.ts';
-import { backupDatabase } from '../src/server/db/research-schema.ts';
+import { backupDatabase } from '../src/server/db/backup.ts';
 import { captureSnapshot, writeNote, readNote } from '../src/server/research/journal.ts';
 import { captureHistory } from '../src/server/db/history.ts';
 import { readWorkspace, saveLayout } from '../src/server/db/workspace.ts';

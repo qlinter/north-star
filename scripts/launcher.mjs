@@ -127,7 +127,7 @@ async function withLock(run) {
 
 async function runCommand(args, filename) {
   log(
-    `${filename === 'install.log' ? 'Installing locked dependencies' : 'Building the application'}... Details: .local/launcher/${filename}`,
+    `${filename === 'storage.log' ? 'Preparing local storage' : filename === 'install.log' ? 'Installing locked dependencies' : 'Building the application'}... Details: .local/launcher/${filename}`,
   );
   const descriptor = openSync(path.join(local, filename), 'w');
   try {
@@ -179,10 +179,11 @@ async function prepare() {
   const hash = await fingerprint(root, [
     'src',
     'public',
+    'docs/validation/public-guide-links.json',
+    'docs/validation/source-followups.json',
     'package.json',
     'package-lock.json',
     'next.config.mjs',
-    'scripts/lib/source-maintenance.mjs',
     'scripts/lib/json-file.mjs',
     'scripts/network-proxy.mjs',
     'tsconfig.json',
@@ -221,6 +222,14 @@ async function start() {
     );
   if (state) await unlink(stateFile);
   await prepare();
+  await runCommand(
+    [
+      '--conditions=react-server',
+      '--env-file-if-exists=.env.local',
+      'scripts/initialize-storage.mjs',
+    ],
+    'storage.log',
+  );
   // Re-check after the potentially long install/build; never take over another service.
   if (await portIsOpen())
     throw new Error('Port 3000 became occupied during preparation. No server was started.');

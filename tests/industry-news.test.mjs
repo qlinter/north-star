@@ -2,7 +2,13 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createNewsService } from '../src/server/industry-news.ts';
 import { canonicalNewsUrl, parseNewsRss } from '../src/server/news-parser.ts';
-import { NewsItem, mergeNews, newsIntervalMs } from '../src/shared/industry-news.ts';
+import {
+  NewsItem,
+  mergeNews,
+  newsIntervalMs,
+  newsForReading,
+  newsWindowMs,
+} from '../src/shared/industry-news.ts';
 import { validLocalRead } from '../src/server/data/request-guard.ts';
 import { readNewsConfig } from '../src/server/config.ts';
 
@@ -126,6 +132,35 @@ test('combined news deduplicates normalized titles and URLs without moving sourc
   assert.equal(mergeNews(input, now).length, 1);
   assert.equal(mergeNews(input, now)[0].published_at, new Date(at - 3600000).toISOString());
 });
+test('summary and reading list exclude curated links and expired items until updates are inserted', () => {
+  const shown = item('cointelegraph', 'Shown', at - newsWindowMs);
+  const next = item('coindesk', 'New');
+  const expired = {
+    ...shown,
+    url: 'https://cointelegraph.com/news/expired',
+    published_at: new Date(at - newsWindowMs - 1).toISOString(),
+  };
+  const curated = { ...next, url: 'https://www.coindesk.com/news/curated' };
+  const excluded = new Set([curated.url]);
+  const displayed = { items: [shown, expired, curated], sources: states() };
+  const latest = { items: [next, shown, curated, expired], sources: states() };
+  assert.deepEqual(newsForReading(displayed, latest, excluded, at), {
+    items: [shown],
+    urls: [shown.url],
+    pending: [next],
+  });
+  assert.deepEqual(newsForReading(latest, latest, excluded, at), {
+    items: [next, shown],
+    urls: [next.url, shown.url],
+    pending: [],
+  });
+});
+test('a failed first read keeps the prior news baseline while a verified empty feed clears it', () => {
+  const empty = { items: [], sources: [] };
+  assert.equal(newsForReading(empty, empty, new Set(), at).urls, null);
+  assert.deepEqual(newsForReading({ ...empty, sources: states() }, empty, new Set(), at).urls, []);
+});
+
 test('service deduplicates concurrent updates, persists cache and revalidates with ETag after its cadence', async () => {
   let current = at,
     saved = null,

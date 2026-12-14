@@ -75,6 +75,24 @@ export const NewsResponse = z.strictObject({
 export type NewsResponse = z.infer<typeof NewsResponse>;
 export const newsIntervalMs = 30 * 60 * 1000;
 export const newsWindowMs = 7 * 86400000;
+// The summary follows the accepted reading list, not a background update or a filter.
+export function newsForReading(
+  displayed: NewsResponse | null,
+  latest: NewsResponse | null,
+  excluded: ReadonlySet<string>,
+  now: number,
+) {
+  const inWindow = (item: NewsItem) =>
+    Date.parse(item.published_at) >= now - newsWindowMs && !excluded.has(item.url);
+  const items = displayed?.items.filter(inWindow) ?? [];
+  const ready =
+    displayed && (displayed.items.length || displayed.sources.some((s) => s.succeeded_at));
+  const urls = ready ? items.map((item) => item.url) : null;
+  const existing = new Set(urls);
+  const pending = latest?.items.filter((item) => inWindow(item) && !existing.has(item.url)) ?? [];
+  return { items, urls, pending };
+}
+
 export function newsTopic(title: string, categories = ''): NewsTopic {
   const text = `${title} ${categories}`;
   if (/hack|exploit|vulnerab|breach|phish|theft|stolen|security|攻击|漏洞|被盗/i.test(text))

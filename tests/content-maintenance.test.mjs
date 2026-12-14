@@ -6,7 +6,7 @@ import {
   contentMaintenanceList,
   readContentMaintenance,
 } from '../src/server/content-maintenance.ts';
-import { sourceMaintenanceReport } from '../scripts/guide-source-audit.mjs';
+import { sourceMaintenanceReport } from '../src/shared/source-maintenance.ts';
 
 test('content tasks merge URL contexts and reasons, sort overdue events first and share CLI counts', () => {
   const sources = [

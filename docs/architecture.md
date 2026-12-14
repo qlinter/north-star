@@ -1,13 +1,14 @@
 # 技术架构
 
-更新日期：2026-11-18，适用 **v0.1.5**。本页维护代码职责、数据路径与兼容约束。产品行为见[产品说明](product.md)，命令、配置和排障见[运行手册](operations.md)，验收见[项目审核](validation/project-audit.md)。
+更新日期：2026-12-14，适用 **v0.1.5**。本页维护代码职责、数据路径与兼容约束。产品行为见[产品说明](product.md)，命令、配置和排障见[运行手册](operations.md)，验收见[项目审核](validation/project-audit.md)。
 
 ## 运行结构
 
-应用使用 Next.js App Router、React、TypeScript 与本地 SQLite，只监听回环地址。根布局负责外壳，六资产详情在构建时静态生成；总览、设置及隐藏研究页通过市场路由组共享行情 Provider。离开路由组后卸载订阅，已启动 worker 随本机服务运行；构建和隔离 UI 不启动采集。
+应用使用 Next.js App Router、React、TypeScript 与本地 SQLite，只监听回环地址。根布局提供导航、全局搜索与共享阅读记录。六资产详情与研究主题页 /topics 在构建时静态生成。总览、设置及保留的旧版笔记页 /research 通过市场路由组共享行情 Provider。离开路由组后卸载订阅，已启动 worker 随本机服务运行；构建和隔离 UI 不启动采集。
 
 ```text
-静态配置 → 构建期生成详情 → 原生折叠、片段定位与公开来源
+静态配置 → 研究索引与详情 → 主题筛选、全局搜索、片段定位与公开来源
+标的列表 → GET /api/assets/quotes → 只读行情库 → 有效行情与同源价格采样
 总览 / 设置 / 行情 API → worker → SQLite → Dashboard → 共享客户端缓存
 启动 / 刷新 / 首次展开供给 → 受保护登记 → 到期任务 → 更新现有缓存
 新闻 API → 白名单 RSS → 校验、去重和 JSON 缓存 → 总览新闻
@@ -32,11 +33,17 @@
 
 当前展示目录与冻结历史 profile 分开，新增展示信息不改旧绑定语义。Next / React 等版本仅由 package 和锁文件维护；应用版本从 [shared/version.ts](../src/shared/version.ts) 读取，独立于 SQLite schema。
 
+[研究索引](../src/config/research-index.ts) 从指标、术语、阅读配置和来源证据提取展示字段，通过根布局共享给研究页、搜索和阅读进度组件。主题与指标键在[主题配置](../src/config/research-topics.ts)关联，支持同一指标用于多个研究问题，沿用原详情的片段地址。
+
+[根布局](../src/app/layout.tsx)统一加载样式。[globals.css](../src/app/globals.css) 负责主题、排版、导航与共用控件，[market.css](../src/app/market.css) 负责总览和设置，[workspace.css](../src/app/workspace.css) 负责标的列表、研究及旧笔记，[guide.css](../src/app/guide.css) 负责详情阅读。窄屏规则随所属模块维护。
+
 ## 行情数据路径
 
-[market-context.tsx](../src/server/market-context.tsx) 为市场路由组提供初始 Dashboard，[data-provider.tsx](../src/components/market/data-provider.tsx) 接受较新快照、共享读取和更新状态。普通读取不重叠，离页取消在途请求；启动检查、人工刷新和缓存轮询有独立职责，旧响应不能覆盖新快照。状态从已接受的数据派生，恢复或再次过期时同步变化。
+[标的列表快照](../src/server/directory-quotes.ts) 在只读事务中按总览规则选源，按当前价格绑定读取 28 个六小时时段内当时可见的最后一条记录。接口只返回展示字段和稀疏采样，不建库、不登记刷新。总览的[概况计算](../src/shared/overview.ts)复用选源行、访问比较及事件窗口。新闻摘要复用已展示的新闻批次。
 
-[market-policy.ts](../src/shared/market-policy.ts) 集中选源与覆盖规则。总览的价格覆盖、行内缺口与设置的字段覆盖共用有效性判断，接受有效补充值和零值。展示字段覆盖为 36 项，旧核心覆盖为 30 项。备用数值保留独立来源，历史统计按同源序列计算。
+[market-context.tsx](../src/server/market-context.tsx) 为市场路由组提供初始 Dashboard，[data-provider.tsx](../src/components/market/data-provider.tsx) 接受较新快照、共享读取和更新状态。普通读取不重叠，离页取消在途请求；启动检查、人工刷新和缓存轮询有独立职责，旧响应不能覆盖新快照。接受快照时、每 5 秒及标签页重新可见时，客户端按原始时间和字段有效期重算过期标记。刷新失败不重置源时间。暂停标记优先于任务状态，启动器、页面和供给检查只读现有缓存。
+
+[market-policy.ts](../src/shared/market-policy.ts) 按标的索引报价，集中选源、有效期、精确排序与覆盖规则。总览与查看比较复用相同行结果。总览的价格覆盖、行内缺口与设置的字段覆盖共用有效性判断，接受有效补充值和零值。展示字段覆盖为 36 项，旧核心覆盖为 30 项。备用数值保留独立来源，历史统计按同源序列计算。
 
 SQLite 行情层分为三个模块。连接、schema v4 校验和旧库迁移由 [feed-database.ts](../src/server/db/feed-database.ts) 负责。[feed-jobs.ts](../src/server/db/feed-jobs.ts) 负责刷新登记、心跳、任务租约、失败次数和观测写入，重启及刷新保留有效的来源限流等待。[feeds.ts](../src/server/db/feeds.ts) 查询一致的 Dashboard，并保存旧接口使用的固定快照。时间及重试参数见[运行手册](operations.md#数据稳定性与故障诊断)。
 
@@ -46,9 +53,9 @@ SQLite 行情层分为三个模块。连接、schema v4 校验和旧库迁移由
 
 [source-maintenance.ts](../src/shared/source-maintenance.ts) 是类型和运行规则的唯一实现：到期、事件跟进、人工补查、扫描有效性与队列合并。日历日期与事件状态分别复用 [calendar.ts](../src/shared/calendar.ts) 和 [asset-events.ts](../src/shared/asset-events.ts)；类型直接来自规则模块，不再单独维护一份规则声明。
 
-[scripts/lib/source-maintenance.mjs](../scripts/lib/source-maintenance.mjs) 只负责静态目录、URL、证据文件和配置一致性校验，并为 CLI 保留原导出；声明文件仅描述这个 JavaScript 边界。[content-maintenance.ts](../src/server/content-maintenance.ts) 有限量地只读三份来源 JSON，复用同一规则，过滤传输提示后交给 shared DTO 和设置组件。失败显示不可用，不当作零项健康状态；清单没有写接口、外站请求或独立任务。
+[source-inventory.ts](../src/server/source-inventory.ts) 只读加载三份来源记录，校验 URL、证据引用与日期，并合并共用网址的用途。设置、命令行和浏览器验收共用这个入口。[content-maintenance.ts](../src/server/content-maintenance.ts) 为设置页过滤传输提示并排列任务，读取失败时显示不可用。查看清单不会写入文件或访问外站。
 
-运行时记录及 documented-reference 文档由 outputFileTracingIncludes 保留；启动器指纹包含 src 和运行时使用的脚本。来源证据只按真实阅读结果更新，具体方法与维护流程见[来源维护](validation/source-maintenance.md)。
+运行时记录及 documented-reference 文档由 outputFileTracingIncludes 保留；启动器指纹包含 src、运行时脚本及静态详情引用的指标证据和补查记录。来源证据只按真实阅读结果更新，具体方法与维护流程见[来源维护](validation/source-maintenance.md)。
 
 ## 事件与新闻
 
@@ -58,20 +65,25 @@ SQLite 行情层分为三个模块。连接、schema v4 校验和旧库迁移由
 
 只读取 [news-feeds.ts](../src/config/news-feeds.ts) 白名单中的 RSS，不携带外站凭证、不跟随任意跳转；响应限 1 MiB / 8 秒，拒绝 ENTITY、登录 HTML 和未知来源，原文链接限对应媒体 HTTPS 域名并去除跟踪参数。标题按纯文本渲染，排除显式广告、赞助、新闻稿及常见价格预测，不抓全文或图片。每源最多缓存 50 条，汇总最多 60 条，排除未来与七天外记录；抓取 / 304 时间不替换原文发布时间。缓存校验拒绝损坏、超大和未来检查时间，失败保留旧内容；仅内存保存时明确提示。媒体文章不写静态证据目录，RSS 状态与编辑复核日期分开管理。
 
-客户端将最新响应与阅读列表分开，只有首次有效内容或用户明确插入才改变列表；新闻筛选 / 已读使用 sessionStorage，查看基线和排序分别使用 localStorage，均有有界校验与内存回退。外链统一用 [ExternalLink](../src/components/external-link.tsx)，保留安全属性、辅助阅读和已读回调；行情、变化和新闻复用时间格式。频率、存储键及使用方法见[运行手册](operations.md#使用与刷新)。
+[新闻读取](../src/components/market/use-industry-news.ts)区分最新响应和已插入的阅读列表。新闻栏和访问摘要共用同一份经过时间筛选和去重的列表。新闻筛选 / 已读使用 sessionStorage，查看基线和排序分别使用 localStorage，均有有界校验与内存回退。外链统一用 [ExternalLink](../src/components/external-link.tsx)，保留安全属性、辅助阅读和已读回调；行情、变化和新闻复用时间格式。频率、存储键及使用方法见[运行手册](operations.md#使用与刷新)。
 
 ## 存储与写入约束
 
 - schema v4 的行情快速路径校验结构和绑定语义，配置未变不重复写注册事务。新库初始化；v1–v3 先生成并核验一致备份，再事务化迁移；未来版本和不完整结构拒绝打开。
-- 供给、诊断和容量报告使用已有库的只读连接，不创建目录或迁移。健康按缓存可读性判定，worker 心跳另报。在线要求心跳发生于当前服务进程启动之后，且在快照时间及之前的 45 秒内。
+- 启动器在运行服务前通过 [initialize-storage.mjs](../scripts/initialize-storage.mjs) 显式准备数据库。只读健康检查区分冷库、待升级、结构不完整、版本过新和访问故障。观测可用时间及运行完成时间有独立索引，无未来观测时走整表计数，存在未来记录时按可用时间计数。
+- [存储故障分类](../src/shared/storage.ts)由启动器、采集进程、健康接口和设置共用，只传递允许的错误类别。
+- 健康、供给接口、诊断和容量报告使用已有库的只读连接，不创建目录或迁移。健康按缓存可读性判定，worker 心跳另报。在线要求心跳发生于当前服务进程启动之后，且在快照时间及之前的 45 秒内。
+- [备份模块](../src/server/db/backup.ts)统一校验完整性、外键和序列化校验和。[结构定义](../src/server/db/schema.ts)区分行情读取所需表与完整恢复需保留的表。命令行和受保护的本机 POST 共用手动备份入口，设置页只接受固定目标和空请求体，并发创建合并。校验清单仅用于说明创建时状态。恢复校验仍在隔离副本上执行。
 - 观测保留精确十进制、绑定、源时间、获取 / 首次可用时间、修订及响应哈希；修订追加写，重复响应不造新版本。固定证据按 available_at 和固定引用读取，不以后补数据改写旧时点。
-- 快照与笔记不可覆盖，编辑追加版本，expected_revision 防覆盖，相同 request_id 幂等；CSV 引用固定输入。归档必须保留旧快照及研究记录的引用闭包。
+- [笔记引用校验](../src/server/research/journal.ts)由保存和隔离恢复共用，核对快照标的、观测和修订。快照与笔记不可覆盖，编辑追加版本，expected_revision 防覆盖，相同 request_id 幂等；CSV 引用固定输入。归档必须保留旧快照及研究记录的引用闭包。
 - 本机请求共用回环地址 / Host 校验，非法 Host 安全拒绝；写入仍需精确同源、token 与资源归属。流式 JSON 按实际字节限制，不能靠缺失或伪小 Content-Length 绕过；超限取消并返回 413。
 - JSON 报告和 RSS 缓存复用原子替换及有限重试，失败保留旧文件；备份 / 恢复记录独占创建。运行库、凭证、缓存和私人证据不入 Git。
 
 诊断按白名单返回脱敏状态，不透传错误、路径、配置、报价或私人内容；HTTP 503 仍可包含可用的故障报告。长期观察复用 worker 写独立 JSONL，v2 单独统计可见覆盖，旧记录为未观察而非回填成功。备份、阈值、采样间隔与恢复验收统一见[运行手册](operations.md#数据库与恢复)。
 
 ## 历史兼容边界
+
+[冻结研究配置](../src/config/legacy/research-bindings.ts) 单独登记历史任务和绑定，展示资产不会自动获得研究任务。现行采集仍限定在两个行情任务。
 
 | 能力                 | 保留用途                                                                       |
 | -------------------- | ------------------------------------------------------------------------------ |

@@ -22,7 +22,12 @@ export async function workOnce(
   if (!job) return false;
   try {
     const history = isHistoryJob(job.id) ? await import('./history.ts') : null;
-    if (job.id.startsWith('history-cb-btc-') && !history!.needsHistoryFallback(db, started)) {
+    const standby =
+      (history &&
+        job.id.startsWith('history-cb-btc-') &&
+        !history.needsHistoryFallback(db, started)) ||
+      (job.id === 'cg-quotes' && !needsMarketFallback(guideDashboard(db).values));
+    if (standby) {
       finish(
         db,
         job.id,
@@ -32,19 +37,6 @@ export async function workOnce(
         new Date().toISOString(),
       );
       return true;
-    }
-    if (job.id === 'cg-quotes') {
-      if (!needsMarketFallback(guideDashboard(db).values)) {
-        finish(
-          db,
-          job.id,
-          owner,
-          { readings: [], hash: null, state: 'standby', error: null },
-          started,
-          new Date().toISOString(),
-        );
-        return true;
-      }
     }
     const result = await (job.id === BTC_CORE_JOB
       ? (await import('./btc-core.ts')).fetchBtcCost(db, transport)

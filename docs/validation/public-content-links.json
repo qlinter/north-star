@@ -215,7 +215,7 @@
     },
     {
       "url": "https://solana.com/upgrades/alpenglow",
-      "checked_at": "2026-11-09",
+      "checked_at": "2026-12-14",
       "method": "anonymous-page-content",
       "evidence": "官方正文仍确认 Votor 自 epoch 1064、10-21 约 13:36 UTC 启用；Rotor 后续且尚未排期，投票交易移出区块，保留统计口径断点。"
     },
@@ -420,7 +420,7 @@
       "url": "https://app.aave.com/governance/",
       "checked_at": "2026-10-05",
       "method": "documented-reference",
-      "reference": "docs/validation/asset-development-sources.md",
+      "reference": "docs/validation/asset-info-sources.md",
       "evidence": "官方 Aave 治理文档和讨论公告引用的治理入口；公共身份已核对，动态提案列表未完成浏览器复核。"
     },
     {
@@ -496,10 +496,10 @@
       "evidence": "应用为动态外壳；https://aave.com/docs/aave-v3/overview 页脚以 Aave V3 明确链接该域名，官方正文核对资产存入 / 借贷用途，未连接钱包。"
     },
     {
-      "url": "https://blog.ethereum.org/2026/10/22/glamsterdam-hoodi-delay",
-      "checked_at": "2026-11-09",
+      "url": "https://blog.ethereum.org/2026/12/01/glamsterdam-hoodi-reschedule",
+      "checked_at": "2026-12-14",
       "method": "anonymous-page-content",
-      "evidence": "官方延期公告仍撤销 Hoodi 原定 10-26 的升级安排，新日期未定；仅涉及测试网，不推断主网上线。"
+      "evidence": "12 月 1 日基金会公告将 Hoodi 测试网升级重新安排至 12 月 15 日 19:12:24 UTC（北京时间 16 日），epoch 143616，主网日期未定。"
     },
     {
       "url": "https://www.bnbchain.org/en/blog/37th-bnb-burn",

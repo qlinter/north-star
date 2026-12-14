@@ -9,7 +9,7 @@ import {
   type MouseEvent,
 } from 'react';
 import type { FeedValue } from '../../shared/dashboard';
-import { exactValue, formatted } from './format';
+import { changeClass, exactValue, formatted } from './format';
 
 function tooltipPosition(element: HTMLSpanElement): CSSProperties {
   const rect = element.getBoundingClientRect();
@@ -86,13 +86,7 @@ function ReadingValue({ reading }: { reading: FeedValue }) {
         onKeyDown={(event) => {
           if (event.key === 'Escape') setPosition(null);
         }}
-        className={
-          reading.metric.startsWith('change') && reading.value
-            ? Number(reading.value) >= 0
-              ? 'value-up'
-              : 'value-down'
-            : ''
-        }
+        className={reading.metric.startsWith('change') ? changeClass(reading.value) : ''}
       >
         {formatted(reading)}
       </span>

@@ -9,7 +9,12 @@ import { ExternalLink } from '../external-link';
 export function AssetInformation({ asset }: { asset: AssetConfig }) {
   const info = assetInfo[asset.slug];
   return (
-    <section className="asset-information" aria-label={`${asset.symbol} 基础资料`}>
+    <section
+      id="asset-information"
+      tabIndex={-1}
+      className="asset-information"
+      aria-label={`${asset.symbol} 基础资料`}
+    >
       <details className="asset-profile">
         <summary>
           基础资料{' '}

@@ -1,6 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import path from 'node:path';
+import { existsSync } from 'node:fs';
+import { openMarketDatabase } from '../src/server/db/feed-database.ts';
 import Database from 'better-sqlite3';
 import { withTestDatabase } from './helpers/database.mjs';
 import { GET } from '../src/app/api/health/route.ts';
@@ -10,6 +12,11 @@ test('health endpoint distinguishes readable storage from an unusable data direc
     const previous = process.env.NORTHSTAR_DATA_DIR;
     try {
       process.env.NORTHSTAR_DATA_DIR = directory;
+      const cold = GET();
+      assert.equal(cold.status, 503);
+      assert.equal((await cold.json()).storage.state, 'not_initialized');
+      assert.equal(existsSync(path.join(directory, 'northstar.sqlite')), false);
+      openMarketDatabase().close();
       const ready = GET();
       assert.equal(ready.status, 200);
       assert.equal((await ready.json()).storage.state, 'ready');
@@ -47,6 +54,7 @@ test('an invalid inactive model configuration does not take the quote cache offl
     try {
       process.env.NORTHSTAR_DATA_DIR = directory;
       process.env.DEEPSEEK_BASE_URL = 'https://example.com';
+      openMarketDatabase().close();
       const response = GET();
       const health = await response.json();
       assert.equal(response.status, 200);

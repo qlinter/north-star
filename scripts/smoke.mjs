@@ -4,6 +4,8 @@ import { assets } from '../src/config/assets.ts';
 const base = new URL(process.argv[2] || 'http://127.0.0.1:3000');
 if (!['127.0.0.1', 'localhost', '[::1]'].includes(base.hostname))
   throw new Error('Smoke checks are restricted to the local app');
+const feedResponse = await fetch(new URL('/api/dashboard', base));
+assert.equal(feedResponse.status, 200);
 const healthResponse = await fetch(new URL('/api/health', base));
 assert.equal(healthResponse.status, 200);
 const health = await healthResponse.json();
@@ -12,8 +14,6 @@ assert.ok(Number.isSafeInteger(health.observations) && health.observations >= 0)
 assert.equal(health.stage, 'live-data');
 assert.equal(health.storage.state, 'ready');
 assert.equal('model' in health, false);
-const feedResponse = await fetch(new URL('/api/dashboard', base));
-assert.equal(feedResponse.status, 200);
 const feed = await feedResponse.json();
 assert.ok(Array.isArray(feed.dashboard.values));
 assert.deepEqual(feed.dashboard.jobs.map((job) => job.id).sort(), ['cg-quotes', 'cmc-quotes']);
@@ -51,6 +51,7 @@ const pages = [
   '/overview',
   '/assets',
   '/research',
+  '/topics',
   '/tracking',
   '/data-health',
   '/settings',

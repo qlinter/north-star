@@ -1,11 +1,18 @@
+'use client';
+import type { IndustryFeed } from './use-industry-news';
 import Link from 'next/link';
 import { ExternalLink } from '../external-link';
 import { IndustryNews } from './industry-news';
-import { recentObservations } from '../../shared/recent-observations';
+import { recentObservations, eventWindow } from '../../shared/recent-observations';
 import { eventStatusLabels, eventDateLabels, isPendingEvent } from '../../shared/asset-events';
 
-export function RecentObservations() {
-  const data = recentObservations();
+export function RecentObservations({
+  data,
+  feed,
+}: {
+  data: ReturnType<typeof recentObservations>;
+  feed: IndustryFeed;
+}) {
   const groups = [
     {
       label: '待关注',
@@ -40,7 +47,9 @@ export function RecentObservations() {
           {eventDateLabels[event.dateKind]}{' '}
           {event.date ? <time dateTime={event.date}>{event.date}</time> : '待定'}
         </span>
-        {event.overdue && <span className="observation-pending">计划日已过，待确认</span>}
+        {isPendingEvent(event.status) && event.date && (
+          <span className="observation-pending">{eventWindow(event, data.asOf)}</span>
+        )}
       </div>
       <p className="observation-summary">{event.summary}</p>
       <div className="observation-source">
@@ -89,14 +98,14 @@ export function RecentObservations() {
         aria-labelledby="recent-events-title"
       >
         <header className="module-heading">
-          <h2 id="recent-events-title">近期事件观察</h2>
+          <h2 id="recent-events-title">近期事件</h2>
           <span className="module-meta">
             {data.events.length} 项 · {data.pending} 项待确认
           </span>
         </header>
         <div className="observations-content">
           {!data.events.length ? (
-            <p>当前观察窗口内暂无已维护事件。</p>
+            <p>近期暂无事件。</p>
           ) : (
             groups
               .filter((group) => group.events.length)
@@ -109,15 +118,8 @@ export function RecentObservations() {
           )}
         </div>
       </section>
-      <IndustryNews
-        excludedUrls={[
-          ...data.events.map((event) => event.source.url),
-          ...data.news.map((item) => item.source.url),
-        ]}
-      >
-        {!data.news.length ? (
-          <p>暂无研究精选。</p>
-        ) : (
+      <IndustryNews feed={feed}>
+        {!data.news.length ? null : (
           <>
             <ul className="observation-list">{data.news.slice(0, 3).map(newsRow)}</ul>
             {data.news.length > 3 && (

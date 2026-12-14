@@ -3,17 +3,17 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import {
   inventory,
-  probeSource,
-  scanSources,
-  dueReviews,
-  compareScans,
-  reviewDate,
   contentInventory,
   combinedInventory,
   contentUses,
+} from '../src/server/source-inventory.ts';
+import { probeSource, scanSources, compareScans } from '../scripts/guide-source-audit.mjs';
+import {
+  dueReviews,
+  reviewDate,
   validateFollowups,
   sourceMaintenanceReport,
-} from '../scripts/guide-source-audit.mjs';
+} from '../src/shared/source-maintenance.ts';
 
 const manifest = JSON.parse(
   readFileSync(new URL('../docs/validation/public-guide-links.json', import.meta.url), 'utf8'),
@@ -202,7 +202,7 @@ test('all displayed content links have evidence and preserve duplicate use conte
     .sort()
     .at(-1);
   const afterReviewWindow = new Date(`${latestReview}T00:00:00.000Z`);
-  afterReviewWindow.setUTCDate(afterReviewWindow.getUTCDate() + 31);
+  afterReviewWindow.setUTCDate(afterReviewWindow.getUTCDate() + 366);
   const due = dueReviews(sources, afterReviewWindow.toISOString().slice(0, 10));
   assert.equal(due.length, sources.length);
   assert.ok(due.some((source) => source.uses.some((use) => use.category === 'ecosystem')));

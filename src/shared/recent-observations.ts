@@ -8,6 +8,14 @@ export { observationDate };
 const day = (date: string) => Date.parse(`${date}T00:00:00Z`) / dayMs;
 export type ObservedEvent = AssetEvent & { asset: AssetConfig['slug']; overdue: boolean };
 
+export function eventWindow(event: ObservedEvent, asOf: string) {
+  if (!event.date) return '日期待定';
+  const days = day(event.date) - day(asOf);
+  if (days < 0) return '计划日已过，待确认';
+  if (days === 0) return '今日计划，待确认';
+  return days <= 7 ? '未来 7 天' : days <= 30 ? '未来 8–30 天' : '未来 31–60 天';
+}
+
 export function recentObservations(
   now = new Date(),
   events = assetEvents,
@@ -47,8 +55,7 @@ export function recentObservations(
         : day(a.date ?? asOf) - day(b.date ?? asOf)) ||
       `${a.asset}/${a.id}`.localeCompare(`${b.asset}/${b.id}`),
   );
-  const eventUrls = new Set(rows.map((event) => event.source.url));
-  const seen = new Set<string>();
+  const seen = new Set(rows.map((event) => event.source.url));
   const newsItems = [...news]
     .filter(
       (item) =>
@@ -59,7 +66,7 @@ export function recentObservations(
     )
     .sort((a, b) => b.publishedAt.localeCompare(a.publishedAt) || a.id.localeCompare(b.id))
     .filter((item) => {
-      if (eventUrls.has(item.source.url) || seen.has(item.source.url)) return false;
+      if (seen.has(item.source.url)) return false;
       seen.add(item.source.url);
       return true;
     });

@@ -1,3 +1,4 @@
+import type { MarketRows } from '../../shared/market-policy';
 import type { Dashboard } from '../../shared/dashboard';
 import {
   captureVisit,
@@ -70,9 +71,9 @@ export function createVisitStore(
     },
     getSnapshot: () => state,
     getServerSnapshot: () => empty,
-    record(data: Dashboard) {
+    record(data: Dashboard, rows?: MarketRows) {
       if (!state.ready) return;
-      const next = captureVisit(data, clock());
+      const next = captureVisit(data, clock(), rows);
       if (!next) return;
       if (cache.latest && Date.parse(next.viewed_at) < Date.parse(cache.latest.viewed_at)) return;
       cache.latest = next;

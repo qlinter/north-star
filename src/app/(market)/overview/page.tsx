@@ -1,11 +1,5 @@
-import { MarketBoard } from '../../../components/market/market-board';
-import { RecentObservations } from '../../../components/market/recent-observations';
+import { OverviewContent } from '../../../components/market/overview';
 export const metadata = { title: '总览' };
 export default function Overview() {
-  return (
-    <>
-      <MarketBoard />
-      <RecentObservations />
-    </>
-  );
+  return <OverviewContent initial={new Date().getTime()} />;
 }

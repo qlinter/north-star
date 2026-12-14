@@ -1,36 +1,172 @@
 'use client';
-
 import Link from 'next/link';
+import { commonPriceSource } from './market/format';
+import { useState } from 'react';
 import { AssetIdentity } from './ui';
 import { useAssetOrder } from './asset-order/use-order';
 import { useAssetDrag } from './asset-order/use-drag';
 import { AssetOrderFeedback } from './asset-order/feedback';
 import { Icon } from './icon';
+import { useLibrary } from './guide/library';
+import { DirectoryPrices, hasTrend, useQuotes, priceSource } from './directory-prices';
+import { recentObservations } from '../shared/recent-observations';
+import { eventStatusLabels } from '../shared/asset-events';
+import { useClock } from './use-clock';
 
 export function AssetList() {
   const { order, move, saved, message, orderedAssets } = useAssetOrder();
   const sorting = useAssetDrag(order, move);
+  const [list, setList] = useState(false);
+  const [selected, setSelected] = useState<string[]>([]);
+  const { items, progress } = useLibrary();
+  const data = useQuotes();
+  const showTrend = !list && !!data?.quotes.some(hasTrend);
+  const trendHint = !list && !showTrend && data?.quotes.some((q) => q.price);
+  const now = useClock(0);
+  const sharedPrice = commonPriceSource(data?.quotes.map((q) => q.price) ?? []);
+  const { events } = recentObservations(new Date(now));
   return (
     <>
-      <div className="asset-grid" data-asset-sort>
-        {orderedAssets.map((asset) => (
-          <Link
-            className="asset-card asset-card-link asset-drag-surface"
-            href={`/assets/${asset.slug}`}
-            key={asset.id}
-            {...sorting.itemProps(asset.slug)}
-            {...sorting.surfaceProps(asset.slug)}
-          >
-            <div className="asset-card-top">
-              <AssetIdentity asset={asset} />
-              <span className="category">{asset.category}</span>
+      <div className="section-bar">
+        <h1>标的</h1>
+        <div className="directory-actions">
+          <div className="segmented">
+            <button aria-pressed={!list} onClick={() => setList(false)}>
+              <Icon name="grid" size={15} />
+              卡片
+            </button>
+            <button aria-pressed={list} onClick={() => setList(true)}>
+              <Icon name="list" size={15} />
+              列表
+            </button>
+          </div>
+          <div className="compare-bar">
+            {selected.length >= 2 ? (
+              <Link className="compare-link" href={'/topics?assets=' + selected.join(',')}>
+                对比研究 <Icon name="arrow" size={15} />
+              </Link>
+            ) : (
+              <button
+                className="compare-link"
+                disabled
+                title="勾选至少两个标的即可对比"
+                aria-label="对比研究，至少选择两个标的"
+              >
+                对比研究
+              </button>
+            )}
+          </div>
+        </div>
+      </div>
+      {(sharedPrice || trendHint || !data || selected.length > 0) && (
+        <div className="directory-meta">
+          <span>
+            {sharedPrice ??
+              (data === null ? '本地行情暂不可读' : data === undefined ? '读取行情…' : '')}
+          </span>
+          {trendHint && <span>7 日走势记录不足</span>}
+          {!!selected.length && (
+            <div className="selection">
+              <span>
+                {selected.length === 1
+                  ? '再选 1 个标的即可对比'
+                  : selected.map((s) => s.toUpperCase()).join(' · ')}
+              </span>
+              <button className="clear-selection" onClick={() => setSelected([])}>
+                清空
+              </button>
             </div>
-            <h2>{asset.question}</h2>
-            <span className="asset-card-action">
-              研究指引 <Icon name="arrow" size={16} />
+          )}
+        </div>
+      )}
+      <div className={'asset-grid' + (list ? ' directory-list' : '')} data-asset-sort>
+        {list && (
+          <div className="directory-labels" aria-hidden="true">
+            <span>
+              <span>标的</span>
+              <span>行情</span>
             </span>
-          </Link>
-        ))}
+            <span>阅读进度</span>
+            <span>近期事件</span>
+          </div>
+        )}
+        {orderedAssets.map((asset) => {
+          const { slug } = asset;
+          const quote = data?.quotes.find((q) => q.slug === slug);
+          const { read, followed, last } = progress[slug];
+          const metrics = items.filter((item) => item.slug === slug);
+          const resume = metrics.find((m) => m.key === last);
+          const event = events.find((e) => e.asset === slug);
+          const checked = selected.includes(slug);
+          return (
+            <article
+              className="asset-card"
+              data-selected={checked}
+              key={slug}
+              {...sorting.itemProps(slug)}
+            >
+              <Link
+                className="asset-card-link asset-drag-surface"
+                href={'/assets/' + slug}
+                {...sorting.surfaceProps(slug)}
+              >
+                <div className="asset-card-top">
+                  <AssetIdentity asset={asset} />
+                  <span className="category">{asset.category}</span>
+                </div>
+                <div>
+                  <DirectoryPrices quote={quote} showTrend={showTrend} />
+                  {!sharedPrice && data && <small>{priceSource(quote)}</small>}
+                </div>
+                <h2>{asset.question}</h2>
+              </Link>
+              <label className="compare-check">
+                <input
+                  type="checkbox"
+                  checked={checked}
+                  aria-label={'选择 ' + asset.symbol + ' 对比'}
+                  onChange={() =>
+                    setSelected(checked ? selected.filter((s) => s !== slug) : [...selected, slug])
+                  }
+                />
+              </label>
+              <div className="card-groups">
+                {asset.groups.map((group, i) => (
+                  <Link key={group} href={'/assets/' + slug + '#group-' + (i + 1)}>
+                    {group}
+                  </Link>
+                ))}
+              </div>
+              <div className="card-progress">
+                <div>
+                  <span>
+                    已读 {read.length}/{metrics.length}
+                  </span>
+                  <progress
+                    max={metrics.length}
+                    value={read.length}
+                    aria-label={asset.symbol + ' 阅读进度'}
+                  />
+                  <span>关注 {followed.length}</span>
+                </div>
+                {resume && (
+                  <Link href={resume.href} title={resume.title}>
+                    续读 · {resume.title}
+                  </Link>
+                )}
+              </div>
+              <div className="card-event">
+                {event ? (
+                  <a href={'/assets/' + slug + '#event-' + event.id} title={event.title}>
+                    {eventStatusLabels[event.status]} · {event.title}
+                  </a>
+                ) : list ? (
+                  <span aria-label="近期暂无事件">—</span>
+                ) : null}
+              </div>
+            </article>
+          );
+        })}
       </div>
       <AssetOrderFeedback saved={saved} message={message} sorting={sorting} />
     </>

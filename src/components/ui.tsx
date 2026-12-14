@@ -3,19 +3,10 @@ import Image from 'next/image';
 import { Icon } from './icon';
 import type { AssetConfig } from '../config/assets';
 
-export function PageHeading({
-  eyebrow,
-  title,
-  description,
-}: {
-  eyebrow: string;
-  title: string;
-  description?: string;
-}) {
+export function PageHeading({ title, description }: { title: string; description?: string }) {
   return (
     <div className="page-heading">
       <div>
-        <div className="eyebrow">{eyebrow}</div>
         <h1>{title}</h1>
         {description && <p>{description}</p>}
       </div>
@@ -30,7 +21,7 @@ export function AssetIdentity({ asset }: { asset: AssetConfig }) {
       </span>
       <span>
         <strong>{asset.symbol}</strong>
-        <span className="asset-name">{asset.name}</span>
+        {asset.name !== asset.symbol && <span className="asset-name">{asset.name}</span>}
       </span>
     </span>
   );

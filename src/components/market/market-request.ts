@@ -41,6 +41,7 @@ export async function updateMarketData(
   const initial = await readMarketData(signal, transport);
   signal.throwIfAborted();
   onRead(initial.dashboard);
+  if (initial.dashboard.worker_disabled) return { data: initial.dashboard, pending: false };
   signal.throwIfAborted();
   const response = await transport('/api/data/refresh', {
     method: 'POST',

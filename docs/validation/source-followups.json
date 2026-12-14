@@ -2,9 +2,9 @@
   "sources": [
     {
       "url": "https://app.aave.com/reserve-overview/?underlyingAsset=0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48&marketName=proto_mainnet_v3",
-      "attempted_at": "2026-11-09",
+      "attempted_at": "2026-12-14",
       "reason": "dynamic_content_unverified",
-      "notes": "11-09 匿名正文无可读字段，独立 Chrome 首次加载与一次重试均连接超时；未重新取得 Ethereum V3 Core USDC 的流动性、利用率、APY / APR 与模型字段。保留 10-05 证据，机制文档可读不代替实时单池验收。"
+      "notes": "12-14 匿名正文仍无可读字段，浏览器访问超时（ERR_CONNECTION_TIMED_OUT），与 11-09 结果一致；未重新取得 Ethereum V3 Core USDC 的流动性、利用率、APY / APR 与模型字段。保留 10-05 证据，机制文档可读不代替实时单池验收。"
     }
   ]
 }

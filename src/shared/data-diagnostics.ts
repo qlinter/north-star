@@ -1,3 +1,5 @@
+import type { LocalIssue } from './storage.ts';
+
 export const runStates = ['succeeded', 'partial', 'failed', 'blocked', 'standby'] as const;
 export type RunState = (typeof runStates)[number];
 export type DiagnosticIssue = { code: string; title: string; action: string };
@@ -59,6 +61,10 @@ export type DiagnosticRun = {
   issue: DiagnosticIssue | null;
 };
 export type DiagnosticSource = {
+  quotes: number;
+  attempts: number;
+  succeeded: number;
+  limited: number;
   id: 'coinmarketcap' | 'coingecko';
   state: string;
   last_attempt: string | null;
@@ -75,7 +81,7 @@ export type DataDiagnostics = {
   format_version: 1;
   app_version: string;
   checked_at: string;
-  storage: { state: 'ready' | 'unavailable'; issue: string | null };
+  storage: { state: 'ready' | 'unavailable'; issue: LocalIssue | null };
   worker: { state: 'online' | 'offline' | 'disabled' | 'unknown'; heartbeat_at: string | null };
   coverage: { fresh: number; stale: number; missing: number; total: number } | null;
   // Additive field: coverage retains the original five-field diagnostic contract.

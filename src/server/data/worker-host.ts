@@ -1,6 +1,7 @@
 import 'server-only';
 import { spawn, type ChildProcess } from 'node:child_process';
 import path from 'node:path';
+import { isLocalIssue } from '../../shared/storage.ts';
 
 const state = globalThis as typeof globalThis & {
   northstarWorker?: ChildProcess;
@@ -33,14 +34,7 @@ export function startDataWorker() {
       'type' in message &&
       message.type === 'fatal' &&
       'issue' in message &&
-      typeof message.issue === 'string' &&
-      [
-        'CONFIG_INVALID',
-        'SCHEMA_UNSUPPORTED',
-        'SCHEMA_INCOMPLETE',
-        'DATABASE_UNAVAILABLE',
-        'DATABASE_ERROR',
-      ].includes(message.issue)
+      isLocalIssue(message.issue)
     )
       failure = message.issue;
   });

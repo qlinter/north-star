@@ -1,27 +1,11 @@
+import { readSourceInventory } from '../src/server/source-inventory.ts';
 import {
   reviewDate,
   reviewIntervalDays,
-  inventory,
-  contentUses,
-  contentInventory,
-  combinedInventory,
   dueReviews,
   eventFollowups,
-  validateFollowups,
   sourceMaintenanceReport,
-} from './lib/source-maintenance.mjs';
-export {
-  reviewDate,
-  reviewIntervalDays,
-  inventory,
-  contentUses,
-  contentInventory,
-  combinedInventory,
-  dueReviews,
-  eventFollowups,
-  validateFollowups,
-  sourceMaintenanceReport,
-} from './lib/source-maintenance.mjs';
+} from '../src/shared/source-maintenance.ts';
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -29,10 +13,7 @@ import { configureNetworkProxy } from './network-proxy.mjs';
 import { writeJsonAtomic } from './lib/json-file.mjs';
 
 const root = path.resolve(fileURLToPath(new URL('..', import.meta.url)));
-const manifestPath = path.join(root, 'docs', 'validation', 'public-guide-links.json');
-const contentManifestPath = path.join(root, 'docs', 'validation', 'public-content-links.json');
 const reportPath = path.join(root, '.local', 'validation', 'guide-source-scan.json');
-const followupPath = path.join(root, 'docs', 'validation', 'source-followups.json');
 const maintenancePath = path.join(root, '.local', 'validation', 'source-maintenance-report.json');
 export function signalKind(hint) {
   if (hint === 'reachable_only') return 'reachable';
@@ -80,7 +61,7 @@ export function compareScans(sources, results, previous = null, today = reviewDa
   });
   return {
     compared_to: previous?.scanned_at ?? null,
-    review_interval_days: reviewIntervalDays,
+    default_review_interval_days: reviewIntervalDays,
     new_anomalies: newAnomalies,
     recovered,
     due_reviews: due,
@@ -167,18 +148,9 @@ async function main() {
   const mode = process.argv[2] ?? 'check';
   if (!['check', 'due', 'scan', 'report'].includes(mode))
     throw new Error('Usage: guide-source-audit.mjs check|due|scan|report');
-  const manifest = JSON.parse(await readFile(manifestPath, 'utf8'));
-  const metrics = inventory(manifest);
-  const content = contentInventory(
-    JSON.parse(await readFile(contentManifestPath, 'utf8')),
-    contentUses(),
-    reviewDate(),
-    root,
-  );
-  const sources = combinedInventory(metrics, content);
-  const followups = validateFollowups(JSON.parse(await readFile(followupPath, 'utf8')), sources);
+  const { sources, followups, metricCount, guideReviewedAt } = await readSourceInventory(root);
   console.log(
-    `Public sources: ${sources.length} unique URLs, ${sources.reduce((n, row) => n + row.uses.length, 0)} references across metrics/basic/supply/events/ecosystem/development/news; metrics ${metrics.length} URLs, complete guide review ${manifest.reviewed_at}.`,
+    `Public sources: ${sources.length} unique URLs, ${sources.reduce((n, row) => n + row.uses.length, 0)} references across metrics/basic/supply/events/ecosystem/development/news; metrics ${metricCount} URLs, complete guide review ${guideReviewedAt}.`,
   );
   if (mode === 'check') return;
   if (mode === 'report') {
@@ -197,14 +169,14 @@ async function main() {
   }
   if (mode === 'due') {
     const due = dueReviews(sources);
-    console.log(`Reviews due after ${reviewIntervalDays} days: ${due.length}.`);
+    console.log(`Reviews due by content type: ${due.length}.`);
     for (const row of due)
       console.log(
         `${row.due_at} ${row.url} (${row.uses.map((use) => `${use.asset}/${use.category}/${use.metric ?? use.item}`).join(', ')})`,
       );
     const followups = eventFollowups(sources);
     console.log(
-      `Pending event follow-ups (independent of the 30-day URL interval): ${followups.length}.`,
+      `Pending event follow-ups (independent of URL review intervals): ${followups.length}.`,
     );
     for (const event of followups)
       console.log(

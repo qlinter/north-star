@@ -68,5 +68,6 @@ export type Dashboard = {
   jobs: FeedJob[];
   observation_count: number;
   worker_online: boolean;
+  worker_disabled?: boolean;
   refresh_seconds: number;
 };

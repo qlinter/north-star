@@ -6,14 +6,19 @@ import { randomUUID } from 'node:crypto';
 import { feedBindings, jobs, sources } from '../../config/feeds.ts';
 import { guideJobIds, isGuideJob } from '../../config/guide-policy.ts';
 import { readStorageConfig } from '../config.ts';
-import { backupDatabase, migrateResearch } from './research-schema.ts';
+import { backupDatabase } from './backup.ts';
+import { schemaVersion, marketTables } from './schema.ts';
+import { migrateResearch } from './research-schema.ts';
 import { migrateWorkspace } from './workspace.ts';
 import { migrateSourceReviews } from './source-reviews.ts';
 
 const marketBindings = feedBindings.filter((binding) => isGuideJob(binding.job));
 const marketBindingIds = marketBindings.map((binding) => binding.id);
 const marketBindingParameters = marketBindingIds.map(() => '?').join(',');
-const schemaVersion = 4;
+const marketIndexes = `
+  CREATE INDEX IF NOT EXISTS feed_observation_available ON feed_observations(available_at);
+  CREATE INDEX IF NOT EXISTS feed_runs_recent ON feed_runs(finished_at DESC);
+`;
 
 function bindingsChanged(db: Database.Database) {
   const rows = db
@@ -88,6 +93,7 @@ function migrateSchema(db: Database.Database, version: number) {
       CREATE TABLE IF NOT EXISTS feed_snapshots (id TEXT PRIMARY KEY, created_at TEXT NOT NULL, content TEXT NOT NULL);
       PRAGMA user_version = ${schemaVersion};
     `);
+    db.exec(marketIndexes);
     migrateResearch(db);
     migrateWorkspace(db);
     migrateSourceReviews(db);
@@ -135,6 +141,7 @@ export function prepareMarketDatabase(db: Database.Database) {
     return;
   }
   validateMarketTables(db);
+  db.exec(marketIndexes);
   // A new display asset adds quote definitions to v4 without touching archived
   // profiles, observations or schema versions. Existing rows stay immutable.
   // Most opens only read existing quotes; avoid acquiring a write lock for an
@@ -162,22 +169,15 @@ export function validateMarketSchema(db: Database.Database) {
 }
 
 function validateMarketTables(db: Database.Database) {
-  if (readSchemaVersion(db) !== schemaVersion) throw new Error('Market schema incomplete');
-  const requiredTables = [
-    'feed_meta',
-    'feed_sources',
-    'feed_bindings',
-    'feed_jobs',
-    'feed_observations',
-    'feed_runs',
-    'feed_refresh_requests',
-  ];
+  const version = readSchemaVersion(db);
+  if (version > 0 && version < schemaVersion) throw new Error('Market upgrade required');
+  if (version !== schemaVersion) throw new Error('Market schema incomplete');
   const rows = db
     .prepare(
-      `SELECT name FROM sqlite_master WHERE type='table' AND name IN (${requiredTables.map(() => '?').join(',')})`,
+      `SELECT name FROM sqlite_master WHERE type='table' AND name IN (${marketTables.map(() => '?').join(',')})`,
     )
-    .all(...requiredTables) as { name: string }[];
-  if (rows.length !== requiredTables.length) throw new Error('Market schema incomplete');
+    .all(...marketTables) as { name: string }[];
+  if (rows.length !== marketTables.length) throw new Error('Market schema incomplete');
   const activeJobs = db
     .prepare(`SELECT id FROM feed_jobs WHERE id IN (${guideJobIds.map(() => '?').join(',')})`)
     .all(...guideJobIds) as { id: string }[];

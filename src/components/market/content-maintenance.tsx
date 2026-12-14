@@ -13,6 +13,8 @@ const manualLabels: Record<string, string> = {
   replacement_required: '替代入口待核对',
 };
 
+const group = (item: { events: unknown[]; manual_reason: string | null }) =>
+  item.events.length ? '事件待确认' : item.manual_reason ? '动态内容补查' : '常规复核';
 export function ContentMaintenance({ report }: { report: Report }) {
   return (
     <details className="panel content-maintenance">
@@ -37,38 +39,45 @@ export function ContentMaintenance({ report }: { report: Report }) {
               <p>暂无到期、补查或待确认事项。</p>
             ) : (
               <ul className="maintenance-list">
-                {report.data.tasks.map((task) => (
-                  <li key={task.url}>
-                    <div className="maintenance-heading">
-                      <strong>{new URL(task.url).hostname}</strong>
-                      <span>{task.reasons.map((reason) => reasonLabels[reason]).join(' · ')}</span>
-                    </div>
-                    <div className="maintenance-context">
-                      {task.uses.map((use, index) => (
-                        <a
-                          key={`${use.asset}/${use.category}/${use.metric ?? use.item}/${index}`}
-                          href={`/assets/${use.asset}${use.category === 'metric' ? '#metric-' + use.metric : use.category === 'event' ? '#event-' + use.item : ''}`}
-                        >
-                          {use.asset.toUpperCase()} · {use.title ?? use.item ?? use.metric}
-                        </a>
-                      ))}
-                    </div>
-                    <p>
-                      上次复核 {task.checked_at}
-                      {task.due_at ? ` · 到期 ${task.due_at}` : ''}
-                      {task.manual_reason ? ` · ${manualLabels[task.manual_reason]}` : ''}
-                    </p>
-                    {task.events.map((event) => (
-                      <p key={`${event.asset}/${event.item}`}>
-                        {event.title}：
-                        {event.date
-                          ? `计划 ${event.date}${event.date < report.data.as_of ? '，计划日已过，待确认' : '，待确认'}`
-                          : '日期待定，待确认'}
+                {report.data.tasks.map((task, index) => {
+                  return (
+                    <li key={task.url}>
+                      {(index === 0 || group(task) !== group(report.data.tasks[index - 1])) && (
+                        <h3 className="maintenance-group">{group(task)}</h3>
+                      )}
+                      <div className="maintenance-heading">
+                        <strong>{new URL(task.url).hostname}</strong>
+                        <span>
+                          {task.reasons.map((reason) => reasonLabels[reason]).join(' · ')}
+                        </span>
+                      </div>
+                      <div className="maintenance-context">
+                        {task.uses.map((use, index) => (
+                          <a
+                            key={`${use.asset}/${use.category}/${use.metric ?? use.item}/${index}`}
+                            href={`/assets/${use.asset}${use.category === 'metric' ? '#metric-' + use.metric : use.category === 'event' ? '#event-' + use.item : ''}`}
+                          >
+                            {use.asset.toUpperCase()} · {use.title ?? use.item ?? use.metric}
+                          </a>
+                        ))}
+                      </div>
+                      <p>
+                        上次复核 {task.checked_at}
+                        {task.due_at ? ` · 到期 ${task.due_at}` : ''}
+                        {task.manual_reason ? ` · ${manualLabels[task.manual_reason]}` : ''}
                       </p>
-                    ))}
-                    <ExternalLink href={task.url}>查看来源</ExternalLink>
-                  </li>
-                ))}
+                      {task.events.map((event) => (
+                        <p key={`${event.asset}/${event.item}`}>
+                          {event.title}：
+                          {event.date
+                            ? `计划 ${event.date}${event.date < report.data.as_of ? '，计划日已过，待确认' : '，待确认'}`
+                            : '日期待定，待确认'}
+                        </p>
+                      ))}
+                      <ExternalLink href={task.url}>查看来源</ExternalLink>
+                    </li>
+                  );
+                })}
               </ul>
             )}
           </>

@@ -1,26 +1,29 @@
 'use client';
+import { MarketSummary, type OverviewData } from './market-summary';
 import Link from 'next/link';
+import { useMemo, useState } from 'react';
 import { sourceById } from '../../config/market-catalog';
 import type { FeedJob } from '../../shared/dashboard';
 import {
   freshMarketValue,
   hasFreshMarketCell,
   overviewColumns,
-  selectMarketRow,
+  selectMarketRows,
+  freshReading,
+  compareMarketNumbers,
   summarizeMarketSources,
   type MarketCell,
 } from '../../shared/market-policy';
 import { useData } from './data-provider';
 import { AssetIdentity, PageHeading } from '../ui';
 import { Value } from './feed-value';
-import { dateLabel } from './format';
+import { dateLabel, sameDisplayMinute, commonPriceSource } from './format';
 import { RefreshControl } from './refresh-control';
 import { useAssetOrder } from '../asset-order/use-order';
 import { useAssetDrag } from '../asset-order/use-drag';
 import { AssetOrderFeedback } from '../asset-order/feedback';
-import { MarketChanges, VisitBaseline, VisitChangeValue } from './market-changes';
+import { MarketChanges, VisitChangeValue } from './market-changes';
 import { useVisitComparison, type VisitChangeCell } from './use-visit-comparison';
-import { visitMetricLabels } from '../../shared/visit-summary';
 
 function MarketGaps({
   cells,
@@ -109,19 +112,46 @@ function MarketQuote({
     </>
   );
 }
-export function MarketBoard() {
-  const { data, starting } = useData();
-  const comparison = useVisitComparison(data, starting);
+export function MarketBoard(props: OverviewData) {
+  const { data, starting, error } = useData();
+  const { now } = props;
+  const selected = useMemo(() => selectMarketRows(data?.values ?? []), [data]);
+  const comparison = useVisitComparison(data, starting, selected);
+  const [compact, setCompact] = useState(false);
+  type Column = (typeof overviewColumns)[number];
+  const [sort, setSort] = useState<{ metric: Column; ascending: boolean } | null>(null);
+  const headers: Record<Column, string> = {
+    price: '价格 / USD',
+    change24h: '24h 涨跌',
+    change7d: '7d 涨跌',
+    marketCap: '市值',
+    circulating: '流通量',
+    volume24h: '24h 成交额',
+  };
   const { order, move, saved, message, orderedAssets } = useAssetOrder();
   const sorting = useAssetDrag(order, move);
   const rows = orderedAssets.map((asset) => ({
     asset,
-    row: selectMarketRow(data?.values ?? [], asset.slug, overviewColumns),
+    row: selected.get(asset.slug)!,
     changes: comparison.rows.find((item) => item.asset === asset.slug)?.cells ?? [],
   }));
+  if (sort) {
+    const index = overviewColumns.indexOf(sort.metric);
+    rows.sort((left, right) =>
+      compareMarketNumbers(
+        freshReading(left.row.cells[index])?.value,
+        freshReading(right.row.cells[index])?.value,
+        sort.ascending,
+      ),
+    );
+  }
+  const gaps = rows
+    .flatMap(({ row }) => row.cells)
+    .filter((cell) => !hasFreshMarketCell(cell)).length;
   const assetsWithPrice = rows.filter(({ row }) =>
     row.cells.some((cell) => cell.metric === 'price' && hasFreshMarketCell(cell)),
   ).length;
+  const sharedPrice = commonPriceSource(rows.map(({ row }) => freshReading(row.cells[0])));
   const sources = summarizeMarketSources(
     rows.map(({ row }) => ({
       ...row,
@@ -137,23 +167,49 @@ export function MarketBoard() {
   return (
     <>
       <div className="overview-heading">
-        <PageHeading eyebrow="MARKET OVERVIEW" title="市场总览" />
+        <PageHeading title="市场总览" />
         <div className="overview-toolbar">
           <RefreshControl />
         </div>
       </div>
-      <section className="panel feed-panel" aria-label="行情数据">
+      <MarketSummary {...props} rows={selected} comparison={comparison} />
+      <section
+        id="quotes"
+        tabIndex={-1}
+        className={compact ? 'panel feed-panel compact-quotes' : 'panel feed-panel'}
+        aria-label="行情数据"
+      >
         <div className="market-panel-heading">
           <div className="market-panel-title">
             <h2>标的行情</h2>
             <span className="market-coverage" aria-live="polite">
-              {data
-                ? `${assetsWithPrice} / ${rows.length} 个标的有有效价格`
-                : '暂无可读取的行情数据'}
+              {data ? `${assetsWithPrice} / ${rows.length} 报价有效` : '暂无行情'}
             </span>
           </div>
-          <VisitBaseline comparison={comparison} />
+          <div className="quote-actions">
+            {sort && (
+              <button type="button" onClick={() => setSort(null)}>
+                恢复自定义顺序
+              </button>
+            )}
+            <button type="button" aria-pressed={compact} onClick={() => setCompact(!compact)}>
+              {compact ? '标准行距' : '紧凑行距'}
+            </button>
+          </div>
         </div>
+        {data && (
+          <div className="quote-summary">
+            <span>
+              读取 <time dateTime={data.as_of}>{dateLabel(data.as_of)}</time>
+              {now - Date.parse(data.as_of) >= 60000 &&
+                ' · ' + Math.floor((now - Date.parse(data.as_of)) / 60000) + ' 分钟前'}
+            </span>
+            {sharedPrice && <span>价格来源 {sharedPrice}</span>}
+            {error && <span>连接中断，按来源时间判断有效期</span>}
+            {!starting && gaps > 0 && <span>{gaps} 项缺口</span>}
+            {data.worker_disabled && !error && <span>自动更新已暂停</span>}
+          </div>
+        )}
         <div className="table-scroll" tabIndex={0} role="region" aria-label="标的行情表格">
           <table className="market-quotes-table">
             <caption className="sr-only">标的最新聚合行情</caption>
@@ -164,38 +220,62 @@ export function MarketBoard() {
             <thead>
               <tr>
                 <th>标的</th>
-                <th>价格 / USD</th>
-                <th>24h 涨跌</th>
-                <th>7d 涨跌</th>
-                <th>市值</th>
-                <th title="已进入市场流通的代币数量">流通量</th>
-                <th>24h 成交额</th>
+                {overviewColumns.map((metric) => (
+                  <th
+                    key={metric}
+                    scope="col"
+                    aria-sort={
+                      sort?.metric === metric
+                        ? sort.ascending
+                          ? 'ascending'
+                          : 'descending'
+                        : 'none'
+                    }
+                  >
+                    <button
+                      className="quote-sort"
+                      type="button"
+                      title={
+                        metric === 'circulating' ? '已进入市场流通的代币数量' : headers[metric]
+                      }
+                      onClick={() =>
+                        setSort({ metric, ascending: sort?.metric === metric && !sort.ascending })
+                      }
+                    >
+                      {headers[metric]}
+                      <span aria-hidden="true">
+                        {sort?.metric === metric ? (sort.ascending ? ' ↑' : ' ↓') : ' ↕'}
+                      </span>
+                    </button>
+                  </th>
+                ))}
               </tr>
             </thead>
             <tbody data-asset-sort>
               {rows.map(({ asset, row, changes }) => {
-                const sameQuote = changes
-                  .filter((cell) => cell.reason === '数据时点未推进')
-                  .map((cell) => visitMetricLabels[cell.metric]);
+                const price = freshReading(row.cells[0]);
                 return (
-                  <tr key={asset.id} {...sorting.itemProps(asset.slug)}>
+                  <tr key={asset.id} {...(sort ? {} : sorting.itemProps(asset.slug))}>
                     <td>
                       <Link
                         className="market-asset-order asset-drag-surface"
                         href={`/assets/${asset.slug}`}
-                        {...sorting.surfaceProps(asset.slug)}
+                        {...(sort ? {} : sorting.surfaceProps(asset.slug))}
                       >
                         <AssetIdentity asset={asset} />
                       </Link>
+                      {price && !sharedPrice && (
+                        <small className="market-row-note">
+                          {sourceById.get(price.source)?.name} ·{' '}
+                          {dateLabel(price.source_published_at ?? null)}
+                        </small>
+                      )}
                       {!starting && (
                         <MarketGaps
                           cells={row.cells}
                           jobs={data?.jobs ?? []}
-                          online={data?.worker_online === true}
+                          online={!error && !data?.worker_disabled && data?.worker_online === true}
                         />
-                      )}
-                      {!starting && sameQuote.length > 0 && (
-                        <small className="market-row-note">{sameQuote.join('、')}暂无新报价</small>
                       )}
                     </td>
                     {row.cells.map((cell) => (
@@ -213,8 +293,18 @@ export function MarketBoard() {
             </tbody>
           </table>
         </div>
-        <MarketChanges comparison={comparison} order={order} />
-        <div className="market-provenance" aria-label="行情来源与数据时间">
+        <MarketChanges comparison={comparison} order={rows.map(({ asset }) => asset.slug)} />
+        <div
+          className="market-provenance"
+          hidden={
+            !!sharedPrice &&
+            sources.length === 1 &&
+            sameDisplayMinute(sources[0].first, sources[0].last) &&
+            !sources[0].unknownTime &&
+            !sources[0].stale
+          }
+          aria-label="行情来源与数据时间"
+        >
           {sources.length ? (
             <ul>
               {sources.map((source) => (

@@ -5,6 +5,28 @@ import { isPendingEvent } from './asset-events.ts';
 export { reviewDate };
 export const reviewIntervalDays = 30;
 
+export function reviewDays(source: MaintenanceSource, today: string) {
+  const days = source.uses.map((use) => {
+    switch (use.category) {
+      case 'event':
+        if (!isPendingEvent(use.status)) return 365;
+        return use.date && Date.parse(use.date) <= Date.parse(today) + 7 * dayMs ? 1 : 7;
+      case 'supply':
+        return 60;
+      case 'development':
+      case 'ecosystem':
+        return 90;
+      case 'basic':
+        return 180;
+      case 'metric':
+        return /^https:\/\/docs\.|\/docs\//.test(source.url) ? 180 : reviewIntervalDays;
+      default:
+        return reviewIntervalDays;
+    }
+  });
+  return days.length ? Math.min(...days) : reviewIntervalDays;
+}
+
 export type SourceUse = {
   asset: string;
   category?: string;
@@ -61,13 +83,14 @@ export function dueReviews(sources: MaintenanceSource[], today = reviewDate()) {
   return sources.flatMap((source) => {
     const reviewedTime = Date.parse(`${source.checked_at}T00:00:00.000Z`);
     const ageDays = Math.floor((todayTime - reviewedTime) / dayMs);
-    return ageDays < reviewIntervalDays
+    const interval = reviewDays(source, today);
+    return ageDays < interval
       ? []
       : [
           {
             url: source.url,
             checked_at: source.checked_at,
-            due_at: new Date(reviewedTime + reviewIntervalDays * dayMs).toISOString().slice(0, 10),
+            due_at: new Date(reviewedTime + interval * dayMs).toISOString().slice(0, 10),
             age_days: ageDays,
             uses: source.uses,
           },

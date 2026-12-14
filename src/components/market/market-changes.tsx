@@ -16,7 +16,7 @@ export function VisitBaseline({ comparison }: { comparison: VisitComparison }) {
         '读取记录中'
       ) : state.baseline ? (
         <>
-          <span>上次查看</span>
+          <span className="sr-only">上次查看</span>
           <time dateTime={state.baseline.viewed_at}>{dateTime(state.baseline.viewed_at)}</time>
         </>
       ) : (

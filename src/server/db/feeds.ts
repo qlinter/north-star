@@ -68,11 +68,18 @@ function readDashboard(db: Database.Database, now: string, guideOnly: boolean): 
               : null),
         };
       });
-    const count = db
-      .prepare('SELECT count(*) AS count FROM feed_observations WHERE available_at<=?')
-      .get(now) as {
-      count: number;
-    };
+    // Most snapshots include every observation. SQLite can count a complete index
+    // without evaluating a timestamp predicate for every row.
+    const future = db
+      .prepare('SELECT 1 FROM feed_observations WHERE available_at>? LIMIT 1')
+      .get(now);
+    const count = (
+      future
+        ? db
+            .prepare('SELECT count(*) AS count FROM feed_observations WHERE available_at<=?')
+            .get(now)
+        : db.prepare('SELECT count(*) AS count FROM feed_observations').get()
+    ) as { count: number };
     // A heartbeat from the previous app process must not make a newly started
     // server report its worker online before this process observes a new beat.
     const processStartedAt = new Date(Date.now() - process.uptime() * 1000).toISOString();
@@ -82,6 +89,7 @@ function readDashboard(db: Database.Database, now: string, guideOnly: boolean): 
       values,
       jobs: guideOnly ? state.filter((job) => isGuideJob(job.id)) : state,
       observation_count: count.count,
+      worker_disabled: process.env.NORTHSTAR_DISABLE_WORKER === '1',
       worker_online: Boolean(
         lastBeat &&
         lastBeat.value >= processStartedAt &&

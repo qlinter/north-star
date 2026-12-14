@@ -29,21 +29,21 @@ export const SourceAttempt = z.strictObject({
   reason: z.string().min(1),
   evidence_ref: z.string().min(1),
 });
+const linkFields = {
+  link_id: Id,
+  source_name: z.string().min(1),
+  page_url: PublicPageUrl,
+  scope: z.string().min(1),
+  access_requirement: z.enum(['public', 'login', 'paid', 'unknown']),
+  checked_at: Timestamp.nullable(),
+  check_status: z.enum(['pending', 'available', 'unavailable']),
+};
+const hasCheckDate = (link: { check_status: string; checked_at: string | null }) =>
+  link.check_status === 'pending' || link.checked_at !== null;
+const checkMessage = 'Checked links require a check date';
 export const ExternalDataLink = z
-  .strictObject({
-    link_id: Id,
-    binding_id: Id,
-    source_name: z.string().min(1),
-    page_url: PublicPageUrl,
-    scope: z.string().min(1),
-    access_requirement: z.enum(['public', 'login', 'paid', 'unknown']),
-    checked_at: Timestamp.nullable(),
-    check_status: z.enum(['pending', 'available', 'unavailable']),
-  })
-  .refine(
-    (link) => link.check_status === 'pending' || link.checked_at !== null,
-    'Checked links require a check date',
-  );
+  .strictObject({ ...linkFields, binding_id: Id })
+  .refine(hasCheckDate, checkMessage);
 export const SourceResolution = z
   .strictObject({
     binding_id: Id,
@@ -73,7 +73,6 @@ export const SourceResolution = z
         message: 'Record investigation before declaring this round unsuccessful',
       });
   });
-export type SourceResolutionRecord = z.infer<typeof SourceResolution>;
 
 // Metric/module targets also exist before a numeric feed binding has been qualified.
 export const MetricSourceReview = z.strictObject({
@@ -95,18 +94,6 @@ export const MetricSourceReview = z.strictObject({
       }),
     )
     .min(1),
-  external_links: z.array(
-    z
-      .strictObject({
-        link_id: Id,
-        source_name: z.string().min(1),
-        page_url: PublicPageUrl,
-        scope: z.string().min(1),
-        access_requirement: z.enum(['public', 'login', 'paid', 'unknown']),
-        checked_at: Timestamp.nullable(),
-        check_status: z.enum(['pending', 'available', 'unavailable']),
-      })
-      .refine((link) => link.check_status === 'pending' || link.checked_at !== null),
-  ),
+  external_links: z.array(z.strictObject(linkFields).refine(hasCheckDate, checkMessage)),
 });
 export type MetricSourceReviewRecord = z.infer<typeof MetricSourceReview>;

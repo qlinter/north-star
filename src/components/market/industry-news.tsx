@@ -1,7 +1,10 @@
 'use client';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
+import { feedAssets } from '../../config/market-catalog';
+import { mentionsAsset } from '../../shared/news-assets';
 import { newsFeeds, newsTopics } from '../../config/news-feeds';
-import { NewsResponse, newsWindowMs } from '../../shared/industry-news';
+import type { NewsItem } from '../../shared/industry-news';
+import type { IndustryFeed } from './use-industry-news';
 import { useNewsReading } from './news-reading';
 import { dateLabel as time } from './format';
 import { ExternalLink } from '../external-link';
@@ -9,71 +12,22 @@ import { ExternalLink } from '../external-link';
 const pageSize = 8;
 
 export function IndustryNews({
+  feed,
   children,
-  excludedUrls,
 }: {
+  feed: IndustryFeed;
   children: React.ReactNode;
-  excludedUrls: string[];
 }) {
-  const [data, setData] = useState<NewsResponse | null>(null);
-  const [displayed, setDisplayed] = useState<NewsResponse | null>(null);
+  const { data, error, items, pending, insert } = feed;
   const reading = useNewsReading();
-  const { topic, source } = reading;
-  const [error, setError] = useState(false),
-    [limit, setLimit] = useState(pageSize);
-  useEffect(() => {
-    let stopped = false,
-      generation = 0,
-      timer: ReturnType<typeof setTimeout> | undefined,
-      controller: AbortController | undefined;
-    const load = async () => {
-      clearTimeout(timer);
-      controller?.abort();
-      const current = ++generation;
-      if (document.hidden) return;
-      controller = new AbortController();
-      let delay = 300000;
-      try {
-        const response = await fetch('/api/news', { cache: 'no-store', signal: controller.signal });
-        if (!response.ok) throw new Error('News unavailable');
-        const next = NewsResponse.parse(await response.json());
-        if (stopped || current !== generation) return;
-        setData(next);
-        setDisplayed((previous) => (previous?.items.length ? previous : next));
-        setError(false);
-        if (next.updating) delay = 2000;
-      } catch {
-        if (stopped || current !== generation) return;
-        setError(true);
-        delay = 30000;
-      } finally {
-        if (!stopped && current === generation && !document.hidden) timer = setTimeout(load, delay);
-      }
-    };
-    const visibility = () => {
-      void load();
-    };
-    void load();
-    document.addEventListener('visibilitychange', visibility);
-    return () => {
-      stopped = true;
-      generation++;
-      clearTimeout(timer);
-      controller?.abort();
-      document.removeEventListener('visibilitychange', visibility);
-    };
-  }, []);
-  const matches = (item: NewsResponse['items'][number]) =>
-      (topic === 'all' || item.topic === topic) && (source === 'all' || item.source === source),
-    inWindow = (item: NewsResponse['items'][number]) =>
-      Date.parse(item.published_at) >=
-        Date.parse(data?.as_of ?? displayed?.as_of ?? '1970-01-01') - newsWindowMs &&
-      !excludedUrls.includes(item.url);
-  const items = (displayed?.items ?? []).filter(inWindow);
+  const { topic, source, asset } = reading;
+  const [limit, setLimit] = useState(pageSize);
+  const matches = (item: NewsItem) =>
+    mentionsAsset(item.title, asset) &&
+    (topic === 'all' || item.topic === topic) &&
+    (source === 'all' || item.source === source);
   const visible = items.filter(matches);
-  const incoming = (data?.items ?? []).filter(
-    (item) => inWindow(item) && matches(item) && !items.some((row) => row.url === item.url),
-  ).length;
+  const incoming = pending.filter(matches).length;
   const latest = data?.sources
     .map((row) => row.succeeded_at)
     .filter((at): at is string => Boolean(at))
@@ -113,6 +67,24 @@ export function IndustryNews({
       <div className="observations-content">
         <div className="news-filters">
           <label>
+            <select
+              aria-label="新闻标的"
+              title="按标题中的标的名称或代号筛选"
+              value={reading.asset}
+              onChange={(event) => {
+                reading.filter({ asset: event.target.value });
+                setLimit(pageSize);
+              }}
+            >
+              <option value="all">全部标的</option>
+              {feedAssets.map((item) => (
+                <option key={item.slug} value={item.slug}>
+                  {item.symbol}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label>
             <span className="sr-only">新闻主题</span>
             <select
               aria-label="新闻主题"
@@ -149,11 +121,7 @@ export function IndustryNews({
           </label>
         </div>
         {incoming > 0 && (
-          <button
-            type="button"
-            className="news-more news-incoming"
-            onClick={() => setDisplayed(data)}
-          >
+          <button type="button" className="news-more news-incoming" onClick={insert}>
             查看 {incoming} 条新内容
           </button>
         )}
@@ -163,7 +131,7 @@ export function IndustryNews({
           </p>
         )}
         {!visible.length && data && !data.updating && (
-          <p>{items.length ? '当前筛选下暂无新闻。' : '暂未取得有效日期内的新闻，请稍后查看。'}</p>
+          <p>{items.length ? '当前筛选下暂无新闻。' : '近 7 天暂无新闻。'}</p>
         )}
         <ul className="industry-list">
           {visible.slice(0, limit).map((item) => (
@@ -229,10 +197,12 @@ export function IndustryNews({
           })}
           {data?.persistence === 'session' && <p>本地新闻缓存未能保存，当前仅在本次运行暂存。</p>}
         </details>
-        <details className="curated-news">
-          <summary>研究精选</summary>
-          {children}
-        </details>
+        {children && (
+          <details className="curated-news">
+            <summary>研究精选</summary>
+            {children}
+          </details>
+        )}
       </div>
     </section>
   );

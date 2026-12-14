@@ -1,0 +1,75 @@
+'use client';
+import { useState } from 'react';
+import type { StorageOverview } from '../../shared/storage';
+import { readMarketData } from './market-request';
+import { dateLabel } from './format';
+const size = (bytes: number) =>
+  bytes >= 1048576 ? (bytes / 1048576).toFixed(1) + ' MiB' : Math.ceil(bytes / 1024) + ' KiB';
+
+export function StoragePanel({ initial }: { initial: StorageOverview }) {
+  const [info, setInfo] = useState(initial);
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState('');
+  async function create() {
+    setBusy(true);
+    setMessage('');
+    try {
+      const { token } = await readMarketData();
+      const response = await fetch('/api/storage/backup', {
+        method: 'POST',
+        headers: { 'x-northstar-token': token },
+      });
+      if (!response.ok) throw Error();
+      setInfo(await response.json());
+      setMessage('已在数据目录的 backups 文件夹创建独立副本。');
+    } catch {
+      setMessage('未能确认备份结果，请检查服务和可用空间，重新打开设置页核对后再试。');
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <section className="panel storage-panel" aria-labelledby="storage-title">
+      <header className="module-heading">
+        <h2 id="storage-title">本地存储与备份</h2>
+        <button type="button" disabled={busy || !info?.database} onClick={create}>
+          {busy ? '正在备份…' : '创建备份'}
+        </button>
+      </header>
+      {info ? (
+        <>
+          <p>
+            数据库 {size(info.database)} · 写入日志 {size(info.wal)} · 共享内存 {size(info.shared)}
+          </p>
+          <p>
+            {info.backup?.created ? (
+              <>
+                最近手动备份{' '}
+                <time dateTime={info.backup.created}>{dateLabel(info.backup.created)}</time> ·{' '}
+                {size(info.backup.bytes)} · 创建时完整性和外键检查通过
+              </>
+            ) : info.backup ? (
+              '最近备份不完整或校验记录不可读。'
+            ) : (
+              '暂无手动备份'
+            )}
+          </p>
+          {info.overdue && info.backup && <p>近 30 天无有效备份，建议升级前备份。</p>}
+          {(info.database >= 100 * 1048576 || info.wal >= 16 * 1048576) && (
+            <p>本地文件较大，请检查磁盘可用空间。请勿直接删除写入日志。</p>
+          )}
+        </>
+      ) : (
+        <p>暂时无法读取存储信息，请检查本机数据目录。</p>
+      )}
+      <details className="storage-help">
+        <summary>备份与恢复说明</summary>
+        <p>
+          备份保存在本机，包含研究记录。升级前建议先备份，恢复前请用 <code>storage:verify</code>{' '}
+          验证副本。
+        </p>
+      </details>
+      <div role="status">{message}</div>
+    </section>
+  );
+}

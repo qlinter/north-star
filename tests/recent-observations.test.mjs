@@ -142,27 +142,16 @@ test('curated news has canonical public sources, supported assets and dated cont
   }
 });
 
-test('current evidence separates completed Votor from undated Rotor and withdrawn Hoodi scheduling', () => {
-  const votor = assetEvents.sol.find((row) => row.id === 'alpenglow');
-  assert.equal(votor.status, 'confirmed');
-  assert.equal(votor.dateKind, 'occurred');
-  const rotor = assetEvents.sol.find((row) => row.id === 'alpenglow-rotor');
-  assert.equal(rotor.status, 'planned');
-  assert.equal(rotor.date, null);
-  const hoodi = assetEvents.eth.find((row) => row.id === 'glamsterdam-hoodi');
-  assert.equal(hoodi.status, 'postponed');
-  assert.equal(hoodi.date, null);
-  assert.match(hoodi.summary, /测试网/);
-  const evidenceDate = [votor, rotor, hoodi]
-    .map((row) => row.reviewedAt)
-    .sort()
-    .at(-1);
-  const result = recentObservations(new Date(`${evidenceDate}T05:00:00Z`));
-  assert.ok(result.events.some((row) => row.id === rotor.id && row.status === 'planned'));
-  assert.ok(result.events.some((row) => row.id === hoodi.id && row.status === 'postponed'));
+test('rescheduling replaces an undated postponement and never auto-confirms the event', () => {
+  const delayed = event('upgrade', 'postponed', null);
+  const rescheduled = { ...delayed, status: 'planned', date: '2026-11-03' };
+  const read = (time, item) => recentObservations(new Date(time), { eth: [item] }, []).events[0];
+  assert.equal(read('2026-11-02', delayed).date, null);
+  assert.equal(read('2026-11-03T15:59:59Z', rescheduled).overdue, false);
+  const after = read('2026-11-03T16:00:00Z', rescheduled);
+  assert.equal(after.overdue, true);
+  assert.equal(after.status, 'planned');
   assert.ok(
-    result.events
-      .filter((row) => ['planned', 'postponed'].includes(row.status))
-      .every((row) => row.id !== votor.id),
+    assetEvents.eth.find((row) => row.id === 'glamsterdam-hoodi').summary.includes('测试网'),
   );
 });

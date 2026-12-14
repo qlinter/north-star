@@ -195,6 +195,29 @@ export function readSnapshot(db: Database.Database, id: string): ResearchSnapsho
   return JSON.parse(row.content);
 }
 
+// The same reference rules apply when saving a note and verifying a restored copy.
+export function noteReferenceIssue(
+  snapshot: ResearchSnapshot,
+  { asset_ids, evidence_refs }: Pick<JournalNote, 'asset_ids' | 'evidence_refs'>,
+) {
+  const assets = new Set(asset_ids);
+  if (assets.size !== asset_ids.length || asset_ids.some((id) => !snapshot.asset_ids.includes(id)))
+    return '笔记标的必须在所选快照范围内。';
+  for (const ref of evidence_refs) {
+    if (
+      ref.kind !== 'observation' ||
+      !snapshot.entries.some(
+        (entry) =>
+          entry.observation?.id === ref.observation_id &&
+          entry.observation.revision === ref.revision &&
+          assets.has(`asset:${entry.binding.asset}`),
+      )
+    )
+      return '引用必须是所选快照及笔记标的内的观测修订，外链不能作为事实引用。';
+  }
+  return null;
+}
+
 export function writeNote(db: Database.Database, input: unknown): JournalNote {
   const payload = JournalWrite.parse(input);
   return db
@@ -210,26 +233,8 @@ export function writeNote(db: Database.Database, input: unknown): JournalNote {
             `笔记已更新至第 ${revision} 版。草稿仍保留，请先查看最新版本。`,
           );
         const snapshot = readSnapshot(db, payload.snapshot_id);
-        if (
-          new Set(payload.asset_ids).size !== payload.asset_ids.length ||
-          payload.asset_ids.some((id) => !snapshot.asset_ids.includes(id))
-        )
-          throw new JournalError('INVALID_REQUEST', '笔记标的必须在所选快照范围内。');
-        for (const ref of payload.evidence_refs) {
-          if (
-            ref.kind !== 'observation' ||
-            !snapshot.entries.some(
-              (entry) =>
-                entry.observation?.id === ref.observation_id &&
-                entry.observation.revision === ref.revision &&
-                payload.asset_ids.includes(`asset:${entry.binding.asset}`),
-            )
-          )
-            throw new JournalError(
-              'INVALID_REQUEST',
-              '引用必须是所选快照及笔记标的内的观测修订；外链不能作为事实引用。',
-            );
-        }
+        const issue = noteReferenceIssue(snapshot, payload);
+        if (issue) throw new JournalError('INVALID_REQUEST', issue);
         const content = Object.fromEntries(
           Object.entries(payload).filter(
             ([key]) => !['request_id', 'expected_revision'].includes(key),

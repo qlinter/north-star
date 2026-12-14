@@ -1,5 +1,8 @@
 'use client';
 
+import type { Dashboard } from '../../shared/dashboard';
+import { expireDashboard } from '../../shared/market-policy';
+import { useClock } from '../use-clock';
 import { useEffect, useRef, useState } from 'react';
 import type { AssetConfig } from '../../config/assets';
 import type { AssetInfo } from '../../config/asset-info';
@@ -21,12 +24,18 @@ export function AssetSupply({
   asset: AssetConfig;
   supply: AssetInfo['supply'];
 }) {
-  const [data, setData] = useState<SupplySnapshot | null>(null);
+  const [dashboard, setDashboard] = useState<Dashboard | null>(null);
+  const now = useClock(0, 5000);
+  const data = dashboard
+    ? SupplySnapshot.parse(
+        selectAssetSupply(expireDashboard(dashboard, now).values, asset.slug, dashboard.as_of),
+      )
+    : null;
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [pending, setPending] = useState(false);
   const started = useRef(false);
-  const cached = useRef<SupplySnapshot | null>(null);
+  const cached = useRef(false);
   const active = useRef<AbortController | null>(null);
   useEffect(
     () => () => {
@@ -67,11 +76,8 @@ export function AssetSupply({
     try {
       const result = await updateMarketData(controller.signal, (latest) => {
         if (active.current !== controller) return;
-        const snapshot = SupplySnapshot.parse(
-          selectAssetSupply(latest.values, asset.slug, latest.as_of),
-        );
-        cached.current = snapshot;
-        setData(snapshot);
+        cached.current = true;
+        setDashboard(latest);
       });
       if (active.current === controller) setPending(result.pending);
     } catch {
@@ -127,11 +133,13 @@ export function AssetSupply({
           {error ||
             (busy
               ? '自动更新中…'
-              : pending
-                ? '自动更新尚未完成，当前为已有数据。'
-                : data?.delayed
-                  ? '来源更新受限或不完整，当前为已有数据。'
-                  : '')}
+              : dashboard?.worker_disabled
+                ? '自动更新已暂停，仅读取本机缓存。'
+                : pending
+                  ? '自动更新尚未完成，当前为已有数据。'
+                  : data?.delayed
+                    ? '来源更新受限或不完整，当前为已有数据。'
+                    : '')}
         </p>
         {data && (
           <p className="supply-source">

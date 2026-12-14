@@ -8,7 +8,9 @@ import { guideJobIds } from '../config/guide-policy.ts';
 import {
   marketSources,
   marketColumns,
-  marketCoverage,
+  rowCoverage,
+  selectMarketRows,
+  freshReading,
   freshMarketValue,
 } from '../shared/market-policy.ts';
 import {
@@ -32,6 +34,7 @@ export function readDataDiagnostics(
   validateMarketSchema(db);
   return db.transaction((): DataDiagnostics => {
     const data = guideDashboard(db, now);
+    const selected = selectMarketRows(data.values);
     const meta = (key: string) =>
       timestamp(
         (
@@ -66,7 +69,22 @@ export function readDataDiagnostics(
       };
     });
     const counts = { succeeded: 0, partial: 0, failed: 0, blocked: 0, standby: 0 };
-    runs.forEach((run) => counts[run.state]++);
+    const stats = new Map(
+      marketSources.map((id) => [id, { attempts: 0, succeeded: 0, limited: 0, quotes: 0 }]),
+    );
+    for (const run of runs) {
+      counts[run.state]++;
+      const summary = stats.get(run.source)!;
+      if (run.state === 'standby') continue;
+      summary.attempts++;
+      if (run.state === 'succeeded') summary.succeeded++;
+      if (run.issue?.code === 'RATE_LIMITED') summary.limited++;
+    }
+    for (const row of selected.values())
+      for (const cell of row.cells) {
+        const source = freshReading(cell)?.source;
+        if (source === 'coinmarketcap' || source === 'coingecko') stats.get(source)!.quotes++;
+      }
     return {
       format_version: 1,
       app_version: appVersion,
@@ -81,8 +99,8 @@ export function readDataDiagnostics(
               : 'offline',
         heartbeat_at: meta('worker_heartbeat'),
       },
-      coverage: marketCoverage(data.values, marketColumns),
-      overview_coverage: marketCoverage(data.values),
+      coverage: rowCoverage(selected, marketColumns),
+      overview_coverage: rowCoverage(selected),
       sources: marketSources.map((id) => {
         const job = data.jobs.find((item) => item.source === id)!;
         const extra = db
@@ -101,6 +119,7 @@ export function readDataDiagnostics(
         const values = data.values.filter((value) => value.source === id);
         return {
           id,
+          ...stats.get(id)!,
           state: [...runStates, 'queued', 'running'].includes(job.state) ? job.state : 'failed',
           last_attempt: timestamp(job.last_attempt),
           last_success: timestamp(job.last_success),

@@ -2,6 +2,7 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import type { Dashboard } from '../../shared/dashboard';
 import { refreshStatus, startupUpdateNeeded } from '../../shared/refresh-status';
+import { expireDashboard } from '../../shared/market-policy';
 import { readMarketData, updateMarketData } from './market-request';
 type DataContext = {
   data: Dashboard | null;
@@ -44,7 +45,8 @@ export function DataProvider({
   const activeRefresh = useRef<AbortController | null>(null);
   const accept = useCallback((next: Dashboard) => {
     if (!mounted.current) return;
-    setData((previous) => (!previous || next.as_of >= previous.as_of ? next : previous));
+    const current = expireDashboard(next, Date.now());
+    setData((previous) => (!previous || current.as_of >= previous.as_of ? current : previous));
     setError(null);
   }, []);
   const refresh = useCallback(
@@ -66,7 +68,7 @@ export function DataProvider({
         if (mounted.current) {
           setError(
             onStartup
-              ? '启动更新暂未完成，保留已有数据与原始时间，后台会继续检查。'
+              ? '启动更新暂未完成，保留已有数据与原始时间，可在设置查看后台状态。'
               : '暂时无法连接本机服务，保留上次显示的数据。',
           );
         }
@@ -85,7 +87,12 @@ export function DataProvider({
     mounted.current = true;
     const controller = new AbortController();
     let reading = false;
+    const ageCache = () => {
+      const now = Date.now();
+      setData((previous) => (previous ? expireDashboard(previous, now) : null));
+    };
     const check = async () => {
+      ageCache();
       if (document.hidden || reading || busy.current || controller.signal.aborted) return;
       reading = true;
       try {
@@ -104,6 +111,7 @@ export function DataProvider({
       } else void check();
     }, 0);
     const poll = setInterval(check, 30000);
+    const expiry = setInterval(ageCache, 5000);
     document.addEventListener('visibilitychange', check);
     return () => {
       mounted.current = false;
@@ -111,6 +119,7 @@ export function DataProvider({
       activeRefresh.current?.abort();
       clearTimeout(initialCheck);
       clearInterval(poll);
+      clearInterval(expiry);
       document.removeEventListener('visibilitychange', check);
     };
   }, [accept, refresh]);

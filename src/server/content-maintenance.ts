@@ -1,15 +1,7 @@
 import 'server-only';
-import { readFile, stat } from 'node:fs/promises';
-import path from 'node:path';
 import type { ContentMaintenance } from '../shared/content-maintenance';
+import { readSourceInventory } from './source-inventory.ts';
 import {
-  inventory,
-  contentInventory,
-  combinedInventory,
-  contentUses,
-} from '../../scripts/lib/source-maintenance.mjs';
-import {
-  validateFollowups,
   sourceMaintenanceReport,
   reviewDate,
   dueReviews,
@@ -37,16 +29,14 @@ export function contentMaintenanceList(
     }))
     .filter((task) => task.reasons.length > 0);
   const priority = (task: (typeof tasks)[number]) =>
-    task.events.some((event) => event.date && event.date < report.review_date)
-      ? 0
-      : task.reasons.includes('manual_followup')
-        ? 1
-        : task.reasons.includes('review_due')
-          ? 2
-          : 3;
+    task.events.length ? 0 : task.manual_reason ? 1 : 2;
+  const nextEvent = (task: (typeof tasks)[number]) =>
+    task.events.map((event) => event.date ?? '9999-12-31').sort()[0] ?? '';
   tasks.sort(
     (a, b) =>
       priority(a) - priority(b) ||
+      nextEvent(a).localeCompare(nextEvent(b)) ||
+      (a.due_at ?? '').localeCompare(b.due_at ?? '') ||
       a.checked_at.localeCompare(b.checked_at) ||
       a.url.localeCompare(b.url),
   );
@@ -66,22 +56,7 @@ export async function readContentMaintenance(
   root = process.cwd(),
 ): Promise<ContentMaintenance> {
   try {
-    const read = async (name: string) => {
-      const filename = path.join(root, 'docs', 'validation', name);
-      if ((await stat(filename)).size > 1024 * 1024) throw new Error('Content records too large');
-      return JSON.parse(await readFile(filename, 'utf8')) as unknown;
-    };
-    const [metrics, content, pending] = await Promise.all([
-      read('public-guide-links.json'),
-      read('public-content-links.json'),
-      read('source-followups.json'),
-    ]);
-    const today = reviewDate(now);
-    const sources = combinedInventory(
-      inventory(metrics, undefined, today),
-      contentInventory(content, contentUses(), today, root),
-    );
-    const followups = validateFollowups(pending, sources, today);
+    const { sources, followups } = await readSourceInventory(root, reviewDate(now));
     return { state: 'ready', data: contentMaintenanceList(sources, followups, now) };
   } catch {
     return { state: 'unavailable' };
