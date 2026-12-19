@@ -1,10 +1,10 @@
 import 'server-only';
-import { createHash } from 'node:crypto';
+import { dayMs } from '../../shared/calendar.ts';
 import type Database from 'better-sqlite3';
-import { DAY, historyEnd, isHistoryJob } from '../../config/history.ts';
+import { historyEnd, isHistoryJob } from '../../config/history.ts';
 import type { ReadingValue } from '../../shared/dashboard.ts';
 import { decimal, parseExactJson } from './decimal.ts';
-import { fetchSourceText, SourceError, type DataKeys } from './adapters.ts';
+import { feedResult, fetchSourceText, SourceError, type DataKeys } from './adapters.ts';
 
 export function needsHistoryFallback(db: Database.Database, now: string) {
   const end = historyEnd(now);
@@ -13,7 +13,7 @@ export function needsHistoryFallback(db: Database.Database, now: string) {
       `SELECT count(DISTINCT observed_at) AS n FROM feed_observations
     WHERE binding_id='coingecko:btc:dailyPrice:v1' AND observed_at BETWEEN ? AND ? AND available_at<=?`,
     )
-    .get(new Date(end - 364 * DAY).toISOString(), new Date(end).toISOString(), now) as {
+    .get(new Date(end - 364 * dayMs).toISOString(), new Date(end).toISOString(), now) as {
     n: number;
   };
   return count.n < 365;
@@ -22,15 +22,15 @@ export function needsHistoryFallback(db: Database.Database, now: string) {
 export function parseHistory(job: string, raw: string, now: string): ReadingValue[] {
   const input = parseExactJson(raw);
   const end = historyEnd(now),
-    start = end - 364 * DAY;
+    start = end - 364 * dayMs;
   const readings = new Map<string, ReadingValue>();
   function emit(binding: string, timestamp: unknown, value: unknown, candle = false) {
     const n = typeof timestamp === 'string' && /^\d+$/.test(timestamp) ? Number(timestamp) : NaN;
-    const at = candle ? n * 1000 + DAY : n;
+    const at = candle ? n * 1000 + dayMs : n;
     const number = decimal(value);
     if (
       !Number.isSafeInteger(at) ||
-      at % DAY !== 0 ||
+      at % dayMs !== 0 ||
       at < start ||
       at > end ||
       number === null ||
@@ -45,7 +45,7 @@ export function parseHistory(job: string, raw: string, now: string): ReadingValu
       value: number,
       observed_at: iso,
       source_published_at: null,
-      period_start: candle ? new Date(at - DAY).toISOString() : null,
+      period_start: candle ? new Date(at - dayMs).toISOString() : null,
       period_end: candle ? iso : null,
     };
     if (readings.has(key) && readings.get(key)!.value !== number)
@@ -66,10 +66,10 @@ export function parseHistory(job: string, raw: string, now: string): ReadingValu
           emit(`coingecko:btc:${metric}:v1`, row[0], row[1]);
     }
   } else if (job.startsWith('history-cb-btc-') && Array.isArray(input)) {
-    const boundary = end - 90 * DAY;
+    const boundary = end - 90 * dayMs;
     for (const row of input) {
       if (!Array.isArray(row) || row.length !== 6) continue;
-      const candleEnd = Number(row[0]) * 1000 + DAY;
+      const candleEnd = Number(row[0]) * 1000 + dayMs;
       if (job.endsWith('recent') ? candleEnd <= boundary : candleEnd > boundary) continue;
       emit('coinbase:btc:dailyClose:v1', row[0], row[4], true);
     }
@@ -95,21 +95,19 @@ export async function fetchHistory(
     const end = historyEnd(now);
     const recent = job === 'history-cb-btc-recent';
     expected = recent ? 90 : 275;
-    const from = new Date(end - (recent ? 90 : 365) * DAY).toISOString();
-    const to = new Date(end - (recent ? 0 : 90) * DAY).toISOString();
+    const from = new Date(end - (recent ? 90 : 365) * dayMs).toISOString();
+    const to = new Date(end - (recent ? 0 : 90) * dayMs).toISOString();
     url = `https://api.exchange.coinbase.com/products/BTC-USD/candles?granularity=86400&start=${from}&end=${to}`;
   }
   const raw = await fetchSourceText({ url, headers }, transport);
   const readings = parseHistory(job, raw, now);
   if (!readings.length)
     throw new SourceError('failed', '历史来源未返回合格的完整 UTC 日样本；保留缓存并提供原站入口');
-  return {
+  return feedResult(
+    raw,
     readings,
-    hash: createHash('sha256').update(raw).digest('hex'),
-    state: readings.length === expected ? ('succeeded' as const) : ('partial' as const),
-    error:
-      readings.length === expected
-        ? null
-        : `历史覆盖 ${readings.length}/${expected} 个观测；缺口不插值`,
-  };
+    readings.length === expected
+      ? null
+      : `历史覆盖 ${readings.length}/${expected} 个观测；缺口不插值`,
+  );
 }

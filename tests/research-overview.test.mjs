@@ -2,6 +2,8 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { formatted, commonPriceSource } from '../src/components/market/format.ts';
 import { withTestDatabase } from './helpers/database.mjs';
+import followups from '../docs/validation/source-followups.json' with { type: 'json' };
+import evidence from '../docs/validation/public-guide-links.json' with { type: 'json' };
 import { researchIndex } from '../src/config/research-index.ts';
 import { researchTopics } from '../src/config/research-topics.ts';
 import { feedBindings } from '../src/config/feeds.ts';
@@ -12,6 +14,16 @@ import { directoryQuotes } from '../src/server/directory-quotes.ts';
 import { prepareMarketDatabase } from '../src/server/db/feed-database.ts';
 
 test('all guide metrics are reachable by topic, using original metric and source links', () => {
+  const dates = new Map(evidence.sources.map((item) => [item.url, item.checked_at]));
+  const pending = new Set(followups.sources.map((item) => item.url));
+  for (const { links } of researchIndex)
+    for (const link of links) {
+      assert.equal(link.checked, dates.get(link.url));
+      assert.equal(Boolean(link.pending), pending.has(link.url));
+      assert.ok(
+        Object.keys(link).every((key) => ['url', 'label', 'checked', 'pending'].includes(key)),
+      );
+    }
   assert.equal(researchIndex.length, 55);
   assert.equal(new Set(researchIndex.map((r) => r.href)).size, 55);
   assert.ok(

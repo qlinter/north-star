@@ -29,13 +29,15 @@ export function rejectNonlocalRead(request: Request) {
     ? null
     : errorResponse('INVALID_REQUEST', '请从本机工作台读取数据。', 403);
 }
-export function validLocalWrite(request: Request, token: string) {
+export function validLocalWrite(request: Request, token: string | (() => string)) {
   const expectedOrigin = localOrigin(request);
   if (!expectedOrigin || request.headers.get('origin') !== expectedOrigin) return false;
   const site = request.headers.get('sec-fetch-site');
   if (site && site !== 'same-origin') return false;
-  const supplied = request.headers.get('x-northstar-token') ?? '';
+  const supplied = request.headers.get('x-northstar-token');
+  if (!supplied) return false;
+  // Open storage only after verifying the caller and presence of a token.
   const actual = Buffer.from(supplied),
-    expected = Buffer.from(token);
+    expected = Buffer.from(typeof token === 'function' ? token() : token);
   return actual.length === expected.length && timingSafeEqual(actual, expected);
 }

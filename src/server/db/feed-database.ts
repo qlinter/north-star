@@ -150,7 +150,7 @@ function openDatabase(prepare: (db: Database.Database) => void, readonly = false
     throw error;
   }
 }
-export function openFeedDatabase() {
+function openFeedDatabase() {
   return openDatabase(migrate);
 }
 

@@ -46,13 +46,13 @@ export type MaintenanceSource = {
   access?: string;
 };
 export type Followup = { url: string; attempted_at: string; reason: string; notes: string };
-export type SourceTask = MaintenanceSource & {
+type SourceTask = MaintenanceSource & {
   reasons: string[];
   transport_hint: string | null;
   manual?: Followup;
 };
 export type PendingEvent = SourceUse & { url: string };
-export type MaintenanceReport = {
+type MaintenanceReport = {
   format_version: number;
   generated_at: string;
   review_date: string;

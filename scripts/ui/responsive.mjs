@@ -98,6 +98,20 @@ export default async function responsive({
         );
       }
       if (route === '/overview') {
+        if (width <= 640) {
+          assert.ok(
+            await evaluate(`(() => {
+              const nav = document.querySelector('.site-header').getBoundingClientRect();
+              const heading = document.querySelector('.overview-heading').getBoundingClientRect();
+              const title = document.querySelector('.overview-heading h1').getBoundingClientRect();
+              const button = document.querySelector('.overview-heading .refresh-button').getBoundingClientRect();
+              return button.width > 0 && button.height > 0 && button.top >= nav.bottom &&
+                button.top >= heading.top && button.bottom <= heading.bottom + 1 &&
+                button.left >= title.right - 1 && button.right <= heading.right + 1;
+            })()`),
+            'refresh button stays beside the title and clear of mobile navigation at ' + width,
+          );
+        }
         assert.ok(
           await evaluate(`(() => {
             const headers = [...document.querySelectorAll('.market-quotes-table .quote-sort')];
@@ -331,6 +345,9 @@ export default async function responsive({
       await screenshot('settings-maintenance-390.png', false);
     }
   }
+  checks.push(
+    'refresh control stays inside the overview heading and below navigation at 320 and 390px',
+  );
   checks.push(
     'expanded visit comparison and content queue have no page overflow at 320, 390, 768, 1024 and 1440px',
   );

@@ -1,6 +1,6 @@
 {
-  "scope": "内部场景覆盖表，沿用 asset-ecosystem-sources.md 及 public-content-links.json 的逐 URL 证据与日期；整理日期不推进外站复核日期。页面不加载本表。",
-  "evidence_document": "docs/validation/asset-ecosystem-sources.md",
+  "scope": "内部场景覆盖表，沿用 source-maintenance.md 及 public-content-links.json 的逐 URL 证据与日期；整理日期不推进外站复核日期。页面不加载本表。",
+  "evidence_document": "docs/validation/source-maintenance.md",
   "assets": {
     "btc": [
       {

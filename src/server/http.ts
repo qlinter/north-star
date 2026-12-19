@@ -1,6 +1,14 @@
 import 'server-only';
 import { randomUUID } from 'node:crypto';
 import { ApiError, type ApiErrorBody } from '../shared/contracts/primitives.ts';
+import { readLimitedBody } from './limited-body.ts';
+
+export function jsonResponse(value: unknown, status = 200, headers?: Record<string, string>) {
+  return Response.json(value, {
+    status,
+    headers: { ...headers, 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' },
+  });
+}
 
 export function errorResponse(
   code: ApiErrorBody['code'],
@@ -8,9 +16,9 @@ export function errorResponse(
   status: number,
   retryable = false,
 ) {
-  return Response.json(
+  return jsonResponse(
     { error: ApiError.parse({ code, message, retryable, trace_id: randomUUID() }) },
-    { status, headers: { 'Cache-Control': 'no-store' } },
+    status,
   );
 }
 
@@ -24,23 +32,7 @@ export async function readJsonBody(
     await request.body?.cancel();
     return { response: errorResponse('INVALID_REQUEST', tooLarge, 413) };
   }
-  const reader = request.body?.getReader();
-  if (!reader) throw new SyntaxError('Missing body');
-  const chunks: Uint8Array[] = [];
-  let length = 0;
-  try {
-    while (true) {
-      const { done, value } = await reader.read();
-      if (done) break;
-      length += value.byteLength;
-      if (length > limit) {
-        await reader.cancel();
-        return { response: errorResponse('INVALID_REQUEST', tooLarge, 413) };
-      }
-      chunks.push(value);
-    }
-    return { body: JSON.parse(Buffer.concat(chunks).toString('utf8')) as unknown };
-  } finally {
-    reader.releaseLock();
-  }
+  const bytes = await readLimitedBody(request.body, limit);
+  if (bytes === null) return { response: errorResponse('INVALID_REQUEST', tooLarge, 413) };
+  return { body: JSON.parse(bytes.toString('utf8')) as unknown };
 }

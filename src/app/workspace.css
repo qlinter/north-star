@@ -456,6 +456,9 @@ tr[data-drop-position='after'] {
   font-size: clamp(21px, 1.78vw, 26px);
   color: var(--ink);
   letter-spacing: -0.02em;
+  overflow-wrap: anywhere;
+  line-height: 1.35;
+  font-family: var(--font-display);
 }
 
 .directory-prices small {
@@ -490,6 +493,12 @@ tr[data-drop-position='after'] {
   accent-color: var(--accent);
   cursor: pointer;
   margin: 0;
+  appearance: none;
+  display: grid;
+  place-items: center;
+  border-radius: 5px;
+  border: 1.5px solid color-mix(in srgb, var(--muted) 50%, var(--surface));
+  background: var(--surface);
 }
 .card-groups {
   display: flex;
@@ -503,6 +512,7 @@ tr[data-drop-position='after'] {
   background: var(--surface-soft);
   padding: 3px 7px;
   border-radius: 5px;
+  line-height: 1.6;
 }
 .card-groups a:hover {
   color: var(--accent);
@@ -628,6 +638,7 @@ tr[data-drop-position='after'] {
 }
 .directory-list .directory-prices strong {
   font-size: 17px;
+  font-weight: 650;
 }
 .directory-list .directory-prices span {
   font-size: 12px;
@@ -760,11 +771,6 @@ tr[data-drop-position='after'] {
 .asset-quote .directory-prices > div:first-child {
   min-width: 0;
 }
-.directory-prices strong {
-  overflow-wrap: anywhere;
-  line-height: 1.35;
-  font-family: var(--font-display);
-}
 .directory-prices b:not(.value-up, .value-down) {
   color: var(--ink);
   font-weight: 500;
@@ -811,9 +817,6 @@ tr[data-drop-position='after'] {
   text-decoration: underline;
   text-underline-offset: 3px;
 }
-.card-groups a {
-  line-height: 1.6;
-}
 .asset-grid:not(.directory-list) .asset-card-link {
   align-content: start;
 }
@@ -829,14 +832,6 @@ tr[data-drop-position='after'] {
 }
 .asset-grid:not(.directory-list) .asset-card[data-drop-position='after'] {
   box-shadow: 0 3px 0 var(--accent);
-}
-.compare-check input {
-  appearance: none;
-  display: grid;
-  place-items: center;
-  border-radius: 5px;
-  border: 1.5px solid color-mix(in srgb, var(--muted) 50%, var(--surface));
-  background: var(--surface);
 }
 .compare-check:hover input {
   border-color: var(--accent);
@@ -879,9 +874,6 @@ tr[data-drop-position='after'] {
 }
 .directory-list .asset-card[data-selected='true'] .asset-quote {
   background: none;
-}
-.directory-list .directory-prices strong {
-  font-weight: 650;
 }
 @media (max-width: 720px) {
   .asset-grid:not(.directory-list) .asset-quote {

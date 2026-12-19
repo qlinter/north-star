@@ -11,7 +11,7 @@ export type ResearchNews = {
   source: { label: string; url: string };
 };
 
-// Manually verified excerpts, not a live feed. Evidence: docs/validation/asset-event-sources.md#人工精选新闻.
+// Manually verified excerpts, not a live feed. Evidence: docs/validation/source-maintenance.md#人工精选新闻.
 export const researchNews: ResearchNews[] = [
   {
     id: 'aave-sentora-markets',

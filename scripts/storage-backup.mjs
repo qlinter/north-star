@@ -1,3 +1,4 @@
+import { sha256 } from '../src/server/checksum.ts';
 import Database from 'better-sqlite3';
 import { constants } from 'node:fs';
 import { copyFile, mkdir, mkdtemp, readFile, stat, writeFile } from 'node:fs/promises';
@@ -13,14 +14,9 @@ import { LayoutBlock } from '../src/shared/contracts/workspace.ts';
 import { historyCsv } from '../src/shared/history.ts';
 import { readStorageConfig } from '../src/server/config.ts';
 
-import {
-  BackupError,
-  createStorageBackup,
-  inspectDatabase,
-  hash,
-} from '../src/server/db/backup.ts';
+import { BackupError, createStorageBackup, inspectDatabase } from '../src/server/db/backup.ts';
 import { durableTables, supportedBackupSchema } from '../src/server/db/schema.ts';
-export { BackupError, createStorageBackup };
+export { createStorageBackup };
 function verifyCompatibility(db) {
   const snapshots = new Map();
   let observations = 0;
@@ -86,7 +82,7 @@ function verifyCompatibility(db) {
   let charts = 0;
   let legacyDashboards = 0;
   for (const { id, content } of db.prepare('SELECT id, content FROM feed_snapshots').all()) {
-    if (hash(content) !== id) throw new BackupError('SNAPSHOT_CHECKSUM_FAILED');
+    if (sha256(content) !== id) throw new BackupError('SNAPSHOT_CHECKSUM_FAILED');
     const stored = JSON.parse(content);
     if (['btc-history-v1', 'btc-history-v2'].includes(stored.schema)) {
       historyCsv(readHistory(db, id));
@@ -140,7 +136,7 @@ export async function verifyStorageBackup(
   if (!supportedBackupSchema(metadata.schema) || !/^[a-f0-9]{64}$/.test(metadata.serialized_sha256))
     throw new BackupError('INVALID_MANIFEST');
   const before = inspectDatabase(source);
-  const fileHash = hash(await readFile(source));
+  const fileHash = sha256(await readFile(source));
   if (
     before.schema !== metadata.schema ||
     before.serialized_sha256 !== metadata.serialized_sha256 ||
@@ -176,7 +172,7 @@ export async function verifyStorageBackup(
     db.close();
   }
   const restored = inspectDatabase(target);
-  if (hash(await readFile(source)) !== fileHash)
+  if (sha256(await readFile(source)) !== fileHash)
     throw new BackupError('BACKUP_CHANGED_DURING_VERIFY');
   const report = {
     format_version: 1,

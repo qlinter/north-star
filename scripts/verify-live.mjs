@@ -5,7 +5,7 @@ import { existsSync } from 'node:fs';
 import { mkdir, mkdtemp, readFile, writeFile, rm } from 'node:fs/promises';
 import path from 'node:path';
 import { createHash } from 'node:crypto';
-import Database from 'better-sqlite3';
+import { seedWorkspace } from './lib/ui-fixtures.mjs';
 import { assets } from '../src/config/assets.ts';
 import { resolveUiBrowser } from './lib/ui-browser.mjs';
 import { beginValidationRun } from './lib/validation-run.mjs';
@@ -254,99 +254,8 @@ try {
     timeout: 90000,
   });
   assert.equal(await new Promise((resolve) => smoke.on('exit', resolve)), 0);
-  const fixture = new Database(path.join(dataDir, 'northstar.sqlite'));
   const stamp = new Date().toISOString();
-  fixture
-    .prepare(
-      'INSERT INTO feed_observations (id,binding_id,value,observed_at,source_published_at,fetched_at,available_at,revision,response_sha256,adapter_version) VALUES (?,?,?,?,?,?,?,1,?,?)',
-    )
-    .run(
-      crypto.randomUUID(),
-      'coinmarketcap:btc:price:v1',
-      '12345.6789',
-      stamp,
-      stamp,
-      stamp,
-      stamp,
-      'a'.repeat(64),
-      'ui-fixture',
-    );
-  fixture.close();
-  const supplyFixture = new Database(path.join(dataDir, 'northstar.sqlite'));
-  const insertSupply = supplyFixture.prepare(
-    'INSERT INTO feed_observations (id,binding_id,value,observed_at,source_published_at,fetched_at,available_at,revision,response_sha256,adapter_version) VALUES (?,?,?,?,?,?,?,1,?,?)',
-  );
-  for (const [metric, value] of [
-    ['circulating', '20999999.12345678'],
-    ['totalSupply', '20999999.9'],
-  ])
-    insertSupply.run(
-      crypto.randomUUID(),
-      `coinmarketcap:btc:${metric}:v1`,
-      value,
-      stamp,
-      stamp,
-      stamp,
-      stamp,
-      'a'.repeat(64),
-      'ui-fixture',
-    );
-  for (const [metric, value] of [
-    ['circulating', '15430000.123456789'],
-    ['totalSupply', '16000000'],
-  ])
-    insertSupply.run(
-      crypto.randomUUID(),
-      `coinmarketcap:aave:${metric}:v1`,
-      value,
-      stamp,
-      stamp,
-      stamp,
-      stamp,
-      'a'.repeat(64),
-      'ui-fixture',
-    );
-  supplyFixture
-    .prepare(
-      "UPDATE feed_jobs SET state='succeeded', last_attempt=?, last_success=?, next_run=?, error=NULL WHERE id IN ('cmc-quotes','cg-quotes')",
-    )
-    .run(stamp, stamp, new Date(Date.now() + 3600000).toISOString());
-  supplyFixture.close();
-  const newsStamp = new Date().toISOString();
-  await writeFile(
-    path.join(dataDir, 'news-cache.v1.json'),
-    JSON.stringify({
-      format_version: 1,
-      sources: ['cointelegraph', 'coindesk'].map((id) => ({
-        id,
-        attempted_at: newsStamp,
-        succeeded_at: newsStamp,
-        next_attempt_at: new Date(Date.now() + 3600000).toISOString(),
-        error: null,
-        etag: null,
-        modified: null,
-        items: Array.from({ length: 12 }, (_, index) => ({
-          source: index % 2 ? 'coindesk' : 'cointelegraph',
-          title:
-            [
-              index === 0 ? 'BTC security exploit report' : 'Security exploit report',
-              'Regulatory policy update',
-              'Protocol mainnet upgrade',
-              'Market liquidity report',
-              'Industry company news',
-            ][index % 5] +
-            ' ' +
-            index,
-          url:
-            (index % 2
-              ? 'https://www.coindesk.com/markets/ui-fixture-'
-              : 'https://cointelegraph.com/news/ui-fixture-') + index,
-          published_at: new Date(Date.now() - (index + 1) * 60000).toISOString(),
-          topic: ['security', 'regulation', 'technology', 'market', 'industry'][index % 5],
-        })).filter((item) => item.source === id),
-      })),
-    }),
-  );
+  await seedWorkspace(dataDir, stamp);
   const checks = [
     only
       ? 'cold health and guide do not initialize storage'
@@ -487,7 +396,6 @@ try {
     directoryOrder,
     defaultOrder,
     stamp,
-    newsStamp,
     chrome,
   };
   for (const [name, scenario] of Object.entries(scenarios)) {

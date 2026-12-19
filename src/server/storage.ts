@@ -1,4 +1,5 @@
 import 'server-only';
+import { dayMs } from '../shared/calendar.ts';
 import type { StorageOverview } from '../shared/storage.ts';
 import { lstat, readdir, readFile } from 'node:fs/promises';
 import path from 'node:path';
@@ -68,7 +69,7 @@ export async function readStorageOverview() {
       wal,
       shared,
       backup,
-      overdue: !backup?.created || Date.now() - Date.parse(backup.created) > 30 * 86400000,
+      overdue: !backup?.created || Date.now() - Date.parse(backup.created) > 30 * dayMs,
     };
   } catch {
     return null;

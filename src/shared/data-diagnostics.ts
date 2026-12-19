@@ -2,7 +2,7 @@ import type { LocalIssue } from './storage.ts';
 
 export const runStates = ['succeeded', 'partial', 'failed', 'blocked', 'standby'] as const;
 export type RunState = (typeof runStates)[number];
-export type DiagnosticIssue = { code: string; title: string; action: string };
+type DiagnosticIssue = { code: string; title: string; action: string };
 
 // Return only fixed descriptions: persisted errors may come from older app versions.
 export function sourceIssue(error: string | null, state: string): DiagnosticIssue | null {
@@ -52,7 +52,7 @@ export function sourceIssue(error: string | null, state: string): DiagnosticIssu
   return null;
 }
 
-export type DiagnosticRun = {
+type DiagnosticRun = {
   source: 'coinmarketcap' | 'coingecko';
   started_at: string;
   finished_at: string;
@@ -60,7 +60,7 @@ export type DiagnosticRun = {
   count: number;
   issue: DiagnosticIssue | null;
 };
-export type DiagnosticSource = {
+type DiagnosticSource = {
   quotes: number;
   attempts: number;
   succeeded: number;

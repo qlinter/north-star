@@ -27,6 +27,7 @@ export const JournalDraft = JournalWrite.omit({ request_id: true }).extend({
   title: z.string().max(200),
   pending_request_id: z.uuid().optional(),
 });
+export type Draft = Omit<z.infer<typeof JournalDraft>, 'pending_request_id'>;
 export const JournalRead = NoteRead.extend({ snapshot_id: z.uuid() });
 export type JournalNote = z.infer<typeof JournalRead>;
 export type SnapshotEntry = {

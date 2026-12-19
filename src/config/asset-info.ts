@@ -17,7 +17,7 @@ export type AssetInfo = {
 };
 
 // Editorial facts are separate from immutable legacy workspace profiles and live observations.
-// Primary evidence and review limits: docs/validation/asset-info-sources.md.
+// Primary evidence and review limits: docs/validation/source-maintenance.md.
 export const assetInfo: Record<AssetConfig['slug'], AssetInfo> = {
   btc: {
     summary: '以点对点价值转移为核心的开放网络，通过工作量证明维护交易账本。',

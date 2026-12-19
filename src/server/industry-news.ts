@@ -1,4 +1,5 @@
 import 'server-only';
+import { readLimitedBody } from './limited-body.ts';
 import path from 'node:path';
 import { readFile, stat } from 'node:fs/promises';
 import { z } from 'zod';
@@ -40,25 +41,9 @@ type Options = {
   enabled?: boolean;
 };
 async function limitedBody(response: Response) {
-  const reader = response.body?.getReader();
-  if (!reader) throw new Error('Invalid RSS');
-  const chunks: Uint8Array[] = [];
-  let size = 0;
-  try {
-    while (true) {
-      const result = await reader.read();
-      if (result.done) break;
-      size += result.value.byteLength;
-      if (size > 1024 * 1024) {
-        await reader.cancel();
-        throw new Error('Invalid RSS');
-      }
-      chunks.push(result.value);
-    }
-    return new TextDecoder('utf-8', { fatal: true }).decode(Buffer.concat(chunks));
-  } finally {
-    reader.releaseLock();
-  }
+  const bytes = await readLimitedBody(response.body, 1024 * 1024);
+  if (!bytes?.length) throw new Error('Invalid RSS');
+  return new TextDecoder('utf-8', { fatal: true }).decode(bytes);
 }
 function retryAt(header: string | null, now: number) {
   const parsed =

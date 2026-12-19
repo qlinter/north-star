@@ -4,7 +4,7 @@ import { useSyncExternalStore } from 'react';
 import { feedAssets } from '../../config/market-catalog';
 import { newsFeeds, newsTopics } from '../../config/news-feeds';
 
-export const newsReadingKey = 'northstar.news-reading.v1';
+const newsReadingKey = 'northstar.news-reading.v1';
 type Reading = { asset: string; topic: string; source: string; read: string[] };
 const initial: Reading = { asset: 'all', topic: 'all', source: 'all', read: [] };
 let snapshot = initial;

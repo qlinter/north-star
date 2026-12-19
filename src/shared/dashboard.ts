@@ -25,7 +25,7 @@ export const Reading = z
     }
   });
 export type ReadingValue = z.infer<typeof Reading>;
-export type FeedGroup = 'market' | 'derivatives' | 'chain' | 'background';
+type FeedGroup = 'market' | 'derivatives' | 'chain' | 'background';
 export type Binding = {
   id: string;
   asset: string;

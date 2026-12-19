@@ -15,7 +15,7 @@ import { writeJsonAtomic } from './lib/json-file.mjs';
 const root = path.resolve(fileURLToPath(new URL('..', import.meta.url)));
 const reportPath = path.join(root, '.local', 'validation', 'guide-source-scan.json');
 const maintenancePath = path.join(root, '.local', 'validation', 'source-maintenance-report.json');
-export function signalKind(hint) {
+function signalKind(hint) {
   if (hint === 'reachable_only') return 'reachable';
   if (hint === 'network_error_hint') return 'network';
   if (hint === 'rate_limited_hint') return 'rate_limit';

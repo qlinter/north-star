@@ -1,7 +1,8 @@
 import 'server-only';
-import { createHash } from 'node:crypto';
+import { dayMs } from '../../shared/calendar.ts';
+import { sha256 } from '../checksum.ts';
 import type Database from 'better-sqlite3';
-import { DAY, historyBindings, historyEnd } from '../../config/history.ts';
+import { historyBindings, historyEnd } from '../../config/history.ts';
 import {
   HistoryQuery,
   type FixedHistory,
@@ -9,30 +10,22 @@ import {
   type HistoryPoint,
 } from '../../shared/history.ts';
 import type { FeedJob } from '../../shared/dashboard.ts';
-import { JournalError } from '../research/journal.ts';
+import { JournalError, writeResearchRequest } from '../research/requests.ts';
 import { calculateHistoryStatistics } from '../../shared/history-statistics.ts';
 
-const hash = (s: string) => createHash('sha256').update(s).digest('hex');
 export function captureHistory(db: Database.Database, input: unknown): FixedHistory {
   const query = HistoryQuery.parse(input);
-  return db
-    .transaction(() => {
-      const signature = hash(JSON.stringify(query));
-      const existing = db
-        .prepare('SELECT * FROM research_requests WHERE request_id=?')
-        .get(query.request_id) as
-        { operation: string; payload_hash: string; response: string } | undefined;
-      if (existing) {
-        if (existing.operation !== 'history' || existing.payload_hash !== signature)
-          throw new JournalError('CONFLICT', '请求标识已用于其他内容。');
-        return readHistory(db, JSON.parse(existing.response).dataset_id);
-      }
+  return writeResearchRequest<FixedHistory>(
+    db,
+    'history',
+    query,
+    () => {
       const created = new Date().toISOString();
       const cutoff = new Date(query.data_as_of ?? created).toISOString();
       if (cutoff > created)
         throw new JournalError('INVALID_REQUEST', '数据可知截止不能晚于当前时间。');
       const end = historyEnd(cutoff),
-        start = end - (query.days - 1) * DAY;
+        start = end - (query.days - 1) * dayMs;
       const from = new Date(start).toISOString(),
         to = new Date(end).toISOString();
       const read =
@@ -47,8 +40,8 @@ export function captureHistory(db: Database.Database, input: unknown): FixedHist
           cutoff,
         ) as NonNullable<HistoryPoint['observation']>[];
         const byDate = new Map(rows.map((row) => [row.observed_at, row]));
-        return Array.from({ length: (last - first) / DAY + 1 }, (_, i) => {
-          const date = new Date(first + i * DAY).toISOString();
+        return Array.from({ length: (last - first) / dayMs + 1 }, (_, i) => {
+          const date = new Date(first + i * dayMs).toISOString();
           return { date, observation: byDate.get(date) ?? null };
         });
       };
@@ -65,7 +58,7 @@ export function captureHistory(db: Database.Database, input: unknown): FixedHist
         }),
         anchors: historyBindings.map((binding) => {
           const older =
-            start > end - 30 * DAY ? points(binding.id, end - 30 * DAY, start - DAY) : [];
+            start > end - 30 * dayMs ? points(binding.id, end - 30 * dayMs, start - dayMs) : [];
           return { binding, points: older, coverage: older.filter((p) => p.observation).length };
         }),
         jobs: db
@@ -76,24 +69,23 @@ export function captureHistory(db: Database.Database, input: unknown): FixedHist
       };
       dataset.statistics = calculateHistoryStatistics(dataset);
       const content = JSON.stringify(dataset),
-        id = hash(content);
+        id = sha256(content);
       db.prepare('INSERT OR IGNORE INTO feed_snapshots VALUES (?, ?, ?)').run(id, created, content);
-      db.prepare('INSERT INTO research_requests VALUES (?, ?, ?, ?)').run(
-        query.request_id,
-        'history',
-        signature,
-        JSON.stringify({ dataset_id: id }),
-      );
       return { ...dataset, dataset_id: id };
-    })
-    .immediate();
+    },
+    {
+      // Only the reference belongs in the request log, never a second copy of the dataset.
+      encode: ({ dataset_id }) => JSON.stringify({ dataset_id }),
+      decode: (raw) => readHistory(db, JSON.parse(raw).dataset_id),
+    },
+  );
 }
 export function readHistory(db: Database.Database, id: string): FixedHistory {
   if (!/^[a-f0-9]{64}$/.test(id)) throw new JournalError('INVALID_REQUEST', '图表快照标识无效。');
   const row = db.prepare('SELECT content FROM feed_snapshots WHERE id=?').get(id) as
     { content: string } | undefined;
   if (!row) throw new JournalError('NOT_FOUND', '图表快照不存在。');
-  if (hash(row.content) !== id) throw new Error('Snapshot integrity failure');
+  if (sha256(row.content) !== id) throw new Error('Snapshot integrity failure');
   const content: HistoryDataset = JSON.parse(row.content);
   if (content.schema !== 'btc-history-v1' && content.schema !== 'btc-history-v2')
     throw new JournalError('NOT_FOUND', '不是历史图表快照。');

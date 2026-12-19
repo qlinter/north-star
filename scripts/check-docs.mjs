@@ -11,12 +11,14 @@ function markdownFiles(directory) {
 }
 const files = [path.join(root, 'README.md'), ...markdownFiles(path.join(root, 'docs'))];
 const withoutCode = (content) => content.replace(/```[\s\S]*?```/g, '');
+const documents = new Map(files.map((file) => [file, withoutCode(fs.readFileSync(file, 'utf8'))]));
 const headingCache = new Map();
 function headings(file) {
   if (headingCache.has(file)) return headingCache.get(file);
   const counts = new Map();
   const ids = new Set(
-    withoutCode(fs.readFileSync(file, 'utf8'))
+    documents
+      .get(file)
       .split(/\r?\n/)
       .filter((line) => /^#{1,6} /.test(line))
       .map((line) => {
@@ -35,8 +37,7 @@ function headings(file) {
 }
 let links = 0;
 const errors = [];
-for (const file of files) {
-  const content = withoutCode(fs.readFileSync(file, 'utf8'));
+for (const [file, content] of documents) {
   for (const match of content.matchAll(/\]\(([^)]+)\)/g)) {
     const href = match[1].replace(/^<|>$/g, '');
     if (/^[a-z][a-z\d+.-]*:/i.test(href) || href.startsWith('//')) continue;
@@ -52,7 +53,7 @@ for (const file of files) {
       if (
         fragment &&
         target.endsWith('.md') &&
-        !headings(target).has(decodeURIComponent(fragment))
+        (!documents.has(target) || !headings(target).has(decodeURIComponent(fragment)))
       ) {
         throw new Error('missing heading');
       }
@@ -61,6 +62,20 @@ for (const file of files) {
     }
   }
 }
-console.log(`Documentation: ${files.length} files, ${links} local links, ${errors.length} errors.`);
+// JSON evidence points back to Markdown. Validate the cited URL, not just the document path.
+const manifest = (name) =>
+  JSON.parse(fs.readFileSync(path.join(root, 'docs', 'validation', name), 'utf8'));
+const coverage = manifest('ecosystem-coverage.json');
+const references = manifest('public-content-links.json').sources.filter(
+  (row) => row.method === 'documented-reference',
+);
+for (const { reference, url } of [...references, { reference: coverage.evidence_document }]) {
+  const doc = reference && documents.get(path.resolve(root, reference));
+  if (!doc || (url && !doc.includes('](' + url + ')')))
+    errors.push('Missing evidence in ' + reference + (url ? ' for ' + url : ''));
+}
+console.log(
+  `Documentation: ${files.length} files, ${links} local links, ${references.length + 1} evidence references, ${errors.length} errors.`,
+);
 for (const error of errors) console.error(error);
 process.exitCode = errors.length ? 1 : 0;

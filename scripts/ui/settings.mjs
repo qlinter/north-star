@@ -3,7 +3,7 @@ import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { readFile, readdir } from 'node:fs/promises';
 import path from 'node:path';
-import Database from 'better-sqlite3';
+import { withFixture } from '../lib/ui-fixtures.mjs';
 import { assets } from '../../src/config/assets.ts';
 import { readSourceInventory } from '../../src/server/source-inventory.ts';
 import { sourceMaintenanceReport } from '../../src/shared/source-maintenance.ts';
@@ -25,42 +25,42 @@ export default async function settings({
   keyPress,
   stamp,
 }) {
-  const diagnosticFixture = new Database(path.join(dataDir, 'northstar.sqlite'));
-  const attemptAt = new Date(Date.now() - 60000).toISOString();
-  const retryAt = new Date(Date.now() + 1800000).toISOString();
-  diagnosticFixture
-    .prepare(
-      "UPDATE feed_jobs SET state='failed', last_attempt=?, last_success=?, next_run=?, failures=1, error=? WHERE id='cmc-quotes'",
-    )
-    .run(attemptAt, stamp, retryAt, '来源请求失败（HTTP 429）；SECRET_FIXTURE');
-  diagnosticFixture
-    .prepare("UPDATE feed_jobs SET state='standby', error=NULL WHERE id='cg-quotes'")
-    .run();
-  diagnosticFixture
-    .prepare("INSERT OR REPLACE INTO feed_meta VALUES ('source_after:coinmarketcap', ?)")
-    .run(retryAt);
-  diagnosticFixture
-    .prepare('INSERT INTO feed_runs VALUES (?, ?, ?, ?, ?, ?, ?, ?)')
-    .run(
-      'diagnostic-failure',
-      'cmc-quotes',
-      attemptAt,
-      attemptAt,
-      'failed',
-      'HTTP 429 SECRET_FIXTURE',
-      null,
-      0,
-    );
-  diagnosticFixture
-    .prepare('INSERT INTO feed_runs VALUES (?, ?, ?, ?, ?, ?, ?, ?)')
-    .run('diagnostic-standby', 'cg-quotes', attemptAt, attemptAt, 'standby', null, null, 0);
-  for (let index = 0; index < 5; index++) {
-    const at = new Date(Date.parse(attemptAt) - (index + 1) * 1000).toISOString();
+  withFixture(dataDir, (diagnosticFixture) => {
+    const attemptAt = new Date(Date.now() - 60000).toISOString();
+    const retryAt = new Date(Date.now() + 1800000).toISOString();
+    diagnosticFixture
+      .prepare(
+        "UPDATE feed_jobs SET state='failed', last_attempt=?, last_success=?, next_run=?, failures=1, error=? WHERE id='cmc-quotes'",
+      )
+      .run(attemptAt, stamp, retryAt, '来源请求失败（HTTP 429）；SECRET_FIXTURE');
+    diagnosticFixture
+      .prepare("UPDATE feed_jobs SET state='standby', error=NULL WHERE id='cg-quotes'")
+      .run();
+    diagnosticFixture
+      .prepare("INSERT OR REPLACE INTO feed_meta VALUES ('source_after:coinmarketcap', ?)")
+      .run(retryAt);
     diagnosticFixture
       .prepare('INSERT INTO feed_runs VALUES (?, ?, ?, ?, ?, ?, ?, ?)')
-      .run(`diagnostic-success-${index}`, 'cmc-quotes', at, at, 'succeeded', null, null, 42);
-  }
-  diagnosticFixture.close();
+      .run(
+        'diagnostic-failure',
+        'cmc-quotes',
+        attemptAt,
+        attemptAt,
+        'failed',
+        'HTTP 429 SECRET_FIXTURE',
+        null,
+        0,
+      );
+    diagnosticFixture
+      .prepare('INSERT INTO feed_runs VALUES (?, ?, ?, ?, ?, ?, ?, ?)')
+      .run('diagnostic-standby', 'cg-quotes', attemptAt, attemptAt, 'standby', null, null, 0);
+    for (let index = 0; index < 5; index++) {
+      const at = new Date(Date.parse(attemptAt) - (index + 1) * 1000).toISOString();
+      diagnosticFixture
+        .prepare('INSERT INTO feed_runs VALUES (?, ?, ?, ?, ?, ?, ?, ?)')
+        .run(`diagnostic-success-${index}`, 'cmc-quotes', at, at, 'succeeded', null, null, 42);
+    }
+  });
   await navigate('/settings', '.source-panel');
   await until(
     () => evaluate("document.querySelectorAll('.diagnostic-history tbody tr').length === 5"),

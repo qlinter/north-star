@@ -1,5 +1,7 @@
 import 'server-only';
-import { createHash } from 'node:crypto';
+import { dayMs } from '../../shared/calendar.ts';
+import { readLimitedBody } from '../limited-body.ts';
+import { sha256 } from '../checksum.ts';
 import { feedAssets, feedBindings } from '../../config/feeds.ts';
 import type { ReadingValue } from '../../shared/dashboard.ts';
 import { decimal, multiply, parseExactJson, shift } from './decimal.ts';
@@ -220,14 +222,14 @@ export function parseFeed(job: string, input: unknown, fetchedAt: string): Readi
           point.length === 2 &&
           /^\d+$/.test(String(point[0])) &&
           Number(point[0]) % 86400 === 0 &&
-          Number(point[0]) * 1000 + 86400000 <= Date.parse(fetchedAt) &&
+          Number(point[0]) * 1000 + dayMs <= Date.parse(fetchedAt) &&
           decimal(point[1]) !== null,
       )
       .sort((a, b) => Number(b[0]) - Number(a[0]));
     const point = points[0];
     if (point) {
       const start = new Date(Number(point[0]) * 1000).toISOString(),
-        end = new Date(Number(point[0]) * 1000 + 86400000).toISOString();
+        end = new Date(Number(point[0]) * 1000 + dayMs).toISOString();
       emit(job.split('-').at(-1)!, job.includes('-dex-') ? 'dexVolume' : 'fees', point[1], null, [
         start,
         end,
@@ -269,37 +271,34 @@ export async function fetchSourceText(
           ? Math.max(300, seconds)
           : 300;
     }
+    await response.body?.cancel().catch(() => {});
     throw error;
   }
-  const reader = response.body?.getReader();
-  if (!reader) throw new SourceError('failed', '来源返回空响应');
-  const chunks: Uint8Array[] = [];
-  let bytes = 0;
-  while (true) {
-    const next = await reader.read();
-    if (next.done) break;
-    bytes += next.value.byteLength;
-    if (bytes > 8 * 1024 * 1024) {
-      await reader.cancel();
-      throw new SourceError('failed', '来源响应超出大小限制');
-    }
-    chunks.push(next.value);
-  }
-  return Buffer.concat(chunks).toString('utf8');
+  if (!response.body) throw new SourceError('failed', '来源返回空响应');
+  const bytes = await readLimitedBody(response.body, 8 * 1024 * 1024);
+  if (bytes === null) throw new SourceError('failed', '来源响应超出大小限制');
+  return bytes.toString('utf8');
 }
+export function feedResult(raw: string, readings: ReadingValue[], error: string | null) {
+  return {
+    readings,
+    hash: sha256(raw),
+    state: error === null ? ('succeeded' as const) : ('partial' as const),
+    error,
+  };
+}
+
 export async function fetchFeed(job: string, keys: DataKeys, transport: typeof fetch = fetch) {
   const raw = await fetchSourceText(sourceRequest(job, keys), transport);
   const fetchedAt = new Date().toISOString();
   const readings = parseFeed(job, parseExactJson(raw), fetchedAt);
   if (!readings.length) throw new SourceError('failed', '未取得符合身份、时间与数值要求的数据');
   const expected = feedBindings.filter((binding) => binding.job === job).length;
-  return {
+  return feedResult(
+    raw,
     readings,
-    hash: createHash('sha256').update(raw).digest('hex'),
-    state: readings.length === expected ? ('succeeded' as const) : ('partial' as const),
-    error:
-      readings.length === expected
-        ? null
-        : `本轮 ${readings.length}/${expected} 项有值；缺失项保留为空或旧值`,
-  };
+    readings.length === expected
+      ? null
+      : `本轮 ${readings.length}/${expected} 项有值；缺失项保留为空或旧值`,
+  );
 }

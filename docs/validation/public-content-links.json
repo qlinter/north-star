@@ -43,7 +43,7 @@
       "checked_at": "2026-12-19",
       "method": "documented-reference",
       "evidence": "Ethereum 开发者资料将 Etherscan 列为区块浏览器。直达受访问限制，本次仅核对域名与用途。",
-      "reference": "docs/validation/asset-info-sources.md"
+      "reference": "docs/validation/source-maintenance.md"
     },
     {
       "url": "https://blog.ethereum.org/2014/07/22/launching-the-ether-sale",
@@ -80,7 +80,7 @@
       "checked_at": "2026-12-19",
       "method": "documented-reference",
       "evidence": "BNB Chain 官网 Explorers 列出 BscScan。仅核对 BSC 浏览器入口，直达受访问限制，未重测动态统计。",
-      "reference": "docs/validation/asset-info-sources.md"
+      "reference": "docs/validation/source-maintenance.md"
     },
     {
       "url": "https://www.binance.com/en/academy/articles/what-is-bnb",
@@ -117,7 +117,7 @@
       "checked_at": "2026-12-19",
       "method": "documented-reference",
       "evidence": "Solana 官方集群文档指向该浏览器，直接访问只有网页标题。仅核对域名和用途，未复验主网动态统计。",
-      "reference": "docs/validation/asset-info-sources.md"
+      "reference": "docs/validation/source-maintenance.md"
     },
     {
       "url": "https://solana.com/news/solana-foundation-transparency-reports",
@@ -183,7 +183,7 @@
       "url": "https://etherscan.io/address/0x7Fc66500c84A76Ad7e9c93437bFc5Ac33E2DDaE9",
       "checked_at": "2026-12-19",
       "method": "documented-reference",
-      "reference": "docs/validation/asset-info-sources.md",
+      "reference": "docs/validation/source-maintenance.md",
       "evidence": "Aave 官方代币文档中 Ethereum Mainnet 的链接与此 Etherscan 合约地址逐字一致。仅核对身份，未读取链上动态数值。"
     },
     {
@@ -262,7 +262,7 @@
       "url": "https://app.uniswap.org/",
       "checked_at": "2026-11-09",
       "method": "documented-reference",
-      "reference": "docs/validation/asset-ecosystem-sources.md",
+      "reference": "docs/validation/source-maintenance.md",
       "evidence": "11-09 重读 Uniswap 官方协议说明，确认 Ethereum 合约、兑换和流动性池；uniswap.org 实际跳转 app.uniswap.org。应用正文仍依赖 JavaScript，仅核对域名与用途，未验证报价或交易。"
     },
     {
@@ -281,7 +281,7 @@
       "url": "https://venus.io/",
       "checked_at": "2026-11-09",
       "method": "documented-reference",
-      "reference": "docs/validation/asset-ecosystem-sources.md",
+      "reference": "docs/validation/source-maintenance.md",
       "evidence": "11-09 重读官方 V4 概览，明确 BNB Chain 上的借贷协议及市场机制；官网仍为 JavaScript 外壳，核对生态身份，不声称动态市场数值可读。"
     },
     {
@@ -306,7 +306,7 @@
       "url": "https://hyperlend.finance/",
       "checked_at": "2026-11-09",
       "method": "documented-reference",
-      "reference": "docs/validation/asset-ecosystem-sources.md",
+      "reference": "docs/validation/source-maintenance.md",
       "evidence": "11-09 官方介绍可读 Hyperliquid 生态借贷定位，架构文档用于核对部署和借贷用途；应用正文未呈现，不验证动态利率或交易。"
     },
     {
@@ -319,7 +319,7 @@
       "url": "https://www.usefelix.xyz/",
       "checked_at": "2026-11-09",
       "method": "documented-reference",
-      "reference": "docs/validation/asset-ecosystem-sources.md",
+      "reference": "docs/validation/source-maintenance.md",
       "evidence": "11-09 官方产品文档可读 CDP / feUSD 与 Vanilla 借贷市场，官方条款用于核对项目域名；网站正文未呈现，不验证动态利率、报价或交易。"
     },
     {
@@ -422,7 +422,7 @@
       "url": "https://app.aave.com/governance/",
       "checked_at": "2026-10-05",
       "method": "documented-reference",
-      "reference": "docs/validation/asset-info-sources.md",
+      "reference": "docs/validation/source-maintenance.md",
       "evidence": "官方 Aave 治理文档和讨论公告引用的治理入口；公共身份已核对，动态提案列表未完成浏览器复核。"
     },
     {
@@ -472,7 +472,7 @@
       "checked_at": "2026-12-19",
       "method": "documented-reference",
       "evidence": "Kamino 官方文档的 Markets、Borrow、Vaults 介绍借贷市场与存款金库。仅核对域名与应用用途，未验证即时利率或资金操作。",
-      "reference": "docs/validation/asset-ecosystem-sources.md"
+      "reference": "docs/validation/source-maintenance.md"
     },
     {
       "url": "https://www.jito.network/",

@@ -1,3 +1,4 @@
+import { dayMs } from '../shared/calendar.ts';
 import type { Binding } from '../shared/dashboard.ts';
 
 export const historyJobs = [
@@ -42,8 +43,7 @@ export const historyBindings: Binding[] = [
   },
 ];
 export const isHistoryJob = (job: string) => historyJobs.some((value) => value.id === job);
-export const DAY = 86400000;
 // A ten-minute publication allowance also avoids requesting the forming candle.
 export function historyEnd(now: string) {
-  return Math.floor((Date.parse(now) - 600000) / DAY) * DAY;
+  return Math.floor((Date.parse(now) - 600000) / dayMs) * dayMs;
 }

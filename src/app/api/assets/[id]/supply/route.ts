@@ -1,3 +1,4 @@
+import { jsonResponse } from '../../../../../server/http.ts';
 import { rejectNonlocalRead } from '../../../../../server/data/request-guard.ts';
 import { findAsset } from '../../../../../config/assets.ts';
 import { getAssetSupply } from '../../../../../server/asset-supply.ts';
@@ -10,14 +11,10 @@ export async function GET(request: Request, context: { params: Promise<{ id: str
   if (denied) return denied;
   const { id } = await context.params;
   const asset = findAsset(id);
-  const headers = { 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' };
-  if (!asset) return Response.json({ error: '标的不存在' }, { status: 404, headers });
+  if (!asset) return jsonResponse({ error: '标的不存在' }, 404);
   try {
-    return Response.json(getAssetSupply(asset.slug), { headers });
+    return jsonResponse(getAssetSupply(asset.slug));
   } catch {
-    return Response.json(
-      { error: '本地供给缓存暂不可读，请在设置页检查数据状态。' },
-      { status: 503, headers },
-    );
+    return jsonResponse({ error: '本地供给缓存暂不可读，请在设置页检查数据状态。' }, 503);
   }
 }

@@ -5,6 +5,7 @@ import nextTypescript from 'eslint-config-next/typescript';
 export default defineConfig([
   ...nextVitals,
   ...nextTypescript,
+  { files: ['scripts/**/*.mjs', 'tests/**/*.mjs'], rules: { 'no-undef': 'error' } },
   globalIgnores(['**/.next/**', '**/.local/**', '**/next-env.d.ts']),
   {
     files: ['src/shared/**/*.{ts,tsx}', 'src/config/**/*.{ts,tsx}', 'src/components/**/*.{ts,tsx}'],

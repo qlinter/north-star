@@ -5,6 +5,7 @@ import { randomUUID, createHash } from 'node:crypto';
 import { readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { withTestDatabase } from './helpers/database.mjs';
+import { checkRequestRecords } from '../src/server/db/request-records.ts';
 import { migrate } from '../src/server/db/feed-database.ts';
 import { readWorkspace, saveLayout } from '../src/server/db/workspace.ts';
 import { captureSnapshot, readSnapshot } from '../src/server/research/journal.ts';
@@ -84,6 +85,33 @@ test('idempotent retries return original response and concurrent editors cannot 
     assert.equal(readWorkspace(db, 'btc').layout.revision, 1);
   });
 });
+test('layout retries check their own request ID while backups still check both tables', async () => {
+  await withTestDatabase((db) => {
+    migrate(db);
+    const request = input();
+    const saved = saveLayout(db, 'btc', request);
+    db.prepare('INSERT INTO research_requests VALUES (?, ?, ?, ?)').run(
+      request.request_id,
+      'snapshot',
+      'x',
+      '{}',
+    );
+    assert.deepEqual(saveLayout(db, 'btc', request), saved);
+    assert.throws(() => checkRequestRecords(db, 4), /Missing research record/);
+    // Inject an orphan response without removing or updating an immutable version.
+    const orphan = input('btc', 1);
+    const hash = createHash('sha256')
+      .update(JSON.stringify({ asset: 'btc', ...orphan }))
+      .digest('hex');
+    db.prepare('INSERT INTO layout_requests VALUES (?, ?, ?)').run(
+      orphan.request_id,
+      hash,
+      JSON.stringify({ ...saved, revision: 2 }),
+    );
+    assert.throws(() => saveLayout(db, 'btc', orphan), /Missing layout record/);
+  });
+});
+
 test('layout validation rejects foreign modules, unsupported views, duplicate IDs and stale profiles atomically', async () => {
   await withTestDatabase((db) => {
     migrate(db);

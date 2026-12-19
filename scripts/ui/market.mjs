@@ -1,7 +1,6 @@
 import { setTimeout as delay } from 'node:timers/promises';
 import assert from 'node:assert/strict';
-import path from 'node:path';
-import Database from 'better-sqlite3';
+import { withFixture } from '../lib/ui-fixtures.mjs';
 import { assets } from '../../src/config/assets.ts';
 import { overviewColumns } from '../../src/shared/market-policy.ts';
 
@@ -20,14 +19,13 @@ export default async function market({
   keyPress,
 }) {
   // First launch with stale cache: register an update without showing expired values.
-  const staleStartup = new Database(path.join(dataDir, 'northstar.sqlite'));
-  const oldStartupTime = new Date(Date.now() - 86400000).toISOString();
-  staleStartup
-    .prepare(
-      'UPDATE feed_observations SET observed_at=?,source_published_at=?,fetched_at=?,available_at=?',
-    )
-    .run(oldStartupTime, oldStartupTime, oldStartupTime, oldStartupTime);
-  staleStartup.close();
+  const setTimestamp = (stamp) =>
+    withFixture(dataDir, (db) => {
+      db.prepare(
+        'UPDATE feed_observations SET observed_at=?,source_published_at=?,fetched_at=?,available_at=?',
+      ).run(stamp, stamp, stamp, stamp);
+    });
+  setTimestamp(new Date(Date.now() - 86400000).toISOString());
   await cdp('Fetch.enable', {
     patterns: [{ urlPattern: `${base}/api/data/refresh`, requestStage: 'Request' }],
   });
@@ -49,14 +47,7 @@ export default async function market({
     'startup placeholders are not viewed observations',
   );
   await screenshot('overview-startup.png', false);
-  const recoveredStartup = new Database(path.join(dataDir, 'northstar.sqlite'));
-  const startupTime = new Date().toISOString();
-  recoveredStartup
-    .prepare(
-      'UPDATE feed_observations SET observed_at=?,source_published_at=?,fetched_at=?,available_at=?',
-    )
-    .run(startupTime, startupTime, startupTime, startupTime);
-  recoveredStartup.close();
+  setTimestamp(new Date().toISOString());
   await cdp('Fetch.continueRequest', { requestId: pausedRequests[0].requestId });
   await cdp('Fetch.disable');
   pausedRequests.length = 0;
@@ -315,6 +306,18 @@ export default async function market({
     true,
   );
   await navigate('/assets', '.asset-grid');
+  async function reopenComparison() {
+    await evaluate(
+      'localStorage.setItem("northstar.market-visit.v1",' +
+        JSON.stringify(JSON.stringify(previousView)) +
+        ')',
+    );
+    await navigate('/overview', '.market-changes');
+    await until(
+      () => evaluate("!document.querySelector('.refresh-button').disabled"),
+      'comparison startup settled',
+    );
+  }
   const previousView = await evaluate(
     "JSON.parse(localStorage.getItem('northstar.market-visit.v1'))",
   );
@@ -326,16 +329,7 @@ export default async function market({
     if (observation.asset === 'btc' && observation.metric === 'circulating')
       observation.value = '0';
   }
-  await evaluate(
-    'localStorage.setItem("northstar.market-visit.v1",' +
-      JSON.stringify(JSON.stringify(previousView)) +
-      ')',
-  );
-  await navigate('/overview', '.market-changes');
-  await until(
-    () => evaluate("!document.querySelector('.refresh-button').disabled"),
-    'comparison startup settled',
-  );
+  await reopenComparison();
   await evaluate("document.querySelector('.market-changes > summary').focus()");
   await keyPress('Enter');
   assert.equal(await evaluate("document.querySelector('.market-changes').open"), true);
@@ -409,16 +403,7 @@ export default async function market({
     'coingecko';
   previousView.observations.find((row) => row.asset === 'btc' && row.metric === 'price').binding =
     'coingecko:btc:price:v1';
-  await evaluate(
-    'localStorage.setItem("northstar.market-visit.v1",' +
-      JSON.stringify(JSON.stringify(previousView)) +
-      ')',
-  );
-  await navigate('/overview', '.market-changes');
-  await until(
-    () => evaluate("!document.querySelector('.refresh-button').disabled"),
-    'switched comparison startup',
-  );
+  await reopenComparison();
   await evaluate("document.querySelector('.market-changes > summary').click()");
   await until(
     () =>

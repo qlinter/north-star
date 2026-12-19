@@ -1,6 +1,6 @@
 # 技术架构
 
-更新日期为 2026-12-19，适用 **v0.1.5**。本页维护代码职责、数据路径与兼容约束。产品行为见[产品说明](product.md)，命令、配置和排障见[运行手册](operations.md)，验收见[项目审核](validation/project-audit.md)。
+更新日期为 2026-12-19，适用 **v0.1.5**。本页维护代码职责、数据路径与兼容约束。产品行为见[使用指南](../README.md)，命令、配置和排障见[运行手册](operations.md)，验收见[维护验收](operations.md#维护验收)。
 
 ## 运行结构
 
@@ -20,22 +20,29 @@
 
 ## 目录与职责
 
-| 位置                                                     | 职责                                                           |
-| -------------------------------------------------------- | -------------------------------------------------------------- |
-| [app](../src/app/)                                       | 页面、元信息、参数校验和 API 边界                              |
-| [components/market](../src/components/market/)           | 缓存订阅、行情、变化、来源状态、新闻与维护清单展示             |
-| [components/guide](../src/components/guide/)             | 静态资料、阅读路径、指标、供给与来源跳转                       |
-| [components/asset-order](../src/components/asset-order/) | 两页共享排序、拖动、键盘与浏览器偏好                           |
-| [config](../src/config/)                                 | 当前标的与内容目录、行情注册及冻结历史配置                     |
-| [shared](../src/shared/)                                 | 纯规则与契约：行情选择、十进制比较、新闻、事件、日历与来源维护 |
-| [server](../src/server/)                                 | 数据库、调度、适配器、RSS 解析、只读维护加载与诊断             |
-| [scripts](../scripts/)                                   | 启停、来源巡检、备份、依赖报告及浏览器验收工具                 |
+| 位置 | 职责 |
+| --- | --- |
+| [app](../src/app/) | 页面、元信息、参数校验和 API 边界 |
+| [components/journal](../src/components/journal/) | 笔记读写、草稿恢复、编辑与版本展示 |
+| [components/market](../src/components/market/) | 缓存订阅、行情、变化、来源状态、新闻与维护清单展示 |
+| [components/guide](../src/components/guide/) | 静态资料、阅读路径、指标、供给与来源跳转 |
+| [components/asset-order](../src/components/asset-order/) | 两页共享排序、拖动、键盘与浏览器偏好 |
+| [config](../src/config/) | 当前标的与内容目录、行情注册及冻结历史配置 |
+| [shared](../src/shared/) | 纯规则与契约：行情选择、十进制比较、新闻、事件、日历与来源维护 |
+| [server](../src/server/) | 数据库、调度、适配器、RSS 解析、只读维护加载与诊断 |
+| [scripts](../scripts/) | 启停、来源巡检、备份、依赖报告及浏览器验收工具 |
 
 当前展示目录与冻结历史 profile 分开，新增展示信息不改旧绑定语义。Next / React 等版本仅由 package 和锁文件维护；应用版本从 [shared/version.ts](../src/shared/version.ts) 读取，独立于 SQLite schema。
 
-[研究索引](../src/config/research-index.ts) 从指标、术语、阅读配置和来源证据提取展示字段，通过根布局共享给研究页、搜索和阅读进度组件。主题与指标键在[主题配置](../src/config/research-topics.ts)关联，支持同一指标用于多个研究问题，沿用原详情的片段地址。
+[研究索引](../src/config/research-index.ts) 从指标、术语、阅读配置和来源证据提取展示字段，通过根布局共享给研究页、搜索和阅读进度组件。索引只在服务端生成，客户端使用[核对状态组件](../src/components/guide/source-review.tsx)展示核对日期和补查状态，完整证据与使用步骤留在服务端。主题与指标键在[主题配置](../src/config/research-topics.ts)关联，支持同一指标用于多个研究问题，沿用原详情的片段地址。
 
 [根布局](../src/app/layout.tsx)统一加载样式。[globals.css](../src/app/globals.css) 负责主题、排版、导航与共用控件，[market.css](../src/app/market.css) 负责总览和设置，[workspace.css](../src/app/workspace.css) 负责标的列表、研究及旧笔记，[guide.css](../src/app/guide.css) 负责详情阅读。窄屏规则随所属模块维护。
+
+### 开发与检查
+
+主工作区的 `main` 是日常开发分支。仓库包含多个工作树时先用 `git worktree list` 确认所在目录。构建或改动 Next.js 相关代码前查阅已安装版本的 `node_modules/next/dist/docs/`。发布检查和命令见[运行手册](operations.md#同一版本的发布验收)。
+
+[浏览器验收入口](../scripts/verify-live.mjs)负责启动隔离服务和浏览器。[测试数据](../scripts/lib/ui-fixtures.mjs)将同批行情写入单一事务，[各场景](../scripts/ui/)负责交互与断言。应用接口测试用[隔离库](../tests/helpers/database.mjs)临时切换数据目录，结束后恢复环境。
 
 ## 行情数据路径
 
@@ -55,7 +62,7 @@ SQLite 行情层按以下职责组织。连接、schema v4 校验和旧库迁移
 
 [source-inventory.ts](../src/server/source-inventory.ts) 只读加载三份来源记录，校验 URL、证据引用与日期，并合并共用网址的用途。设置、命令行和浏览器验收共用这个入口。[content-maintenance.ts](../src/server/content-maintenance.ts) 为设置页过滤传输提示并排列任务，读取失败时显示不可用。查看清单不会写入文件或访问外站。
 
-运行时记录及 documented-reference 文档由 outputFileTracingIncludes 保留；启动器指纹包含 src、运行时脚本及静态详情引用的指标证据和补查记录。来源证据只按真实阅读结果更新，具体方法与维护流程见[来源维护](validation/source-maintenance.md)。
+设置页运行包保留三份来源清单及 `documented-reference` 指向的[核对说明](validation/source-maintenance.md)。[构建配置](../next.config.mjs)将历史探测记录与生态覆盖表排除在该页面的运行依赖之外。新增运行时来源文件时同步核对设置页的构建清单。启动器指纹包含 `src`、运行时脚本及静态详情引用的指标证据和补查记录。来源证据只按真实阅读结果更新，具体方法与维护流程见[来源维护](validation/source-maintenance.md)。
 
 ## 事件与新闻
 
@@ -77,8 +84,9 @@ SQLite 行情层按以下职责组织。连接、schema v4 校验和旧库迁移
 - [备份模块](../src/server/db/backup.ts)统一校验完整性、外键和序列化校验和。[结构定义](../src/server/db/schema.ts)按声明版本逐表核对必需列，独立区分行情读取和完整恢复。旧库先检查版本、结构和[写入记录与原件的关系](../src/server/db/request-records.ts)，再备份、迁移。拒绝过新版本前不修改日志模式。命令行和受保护的本机 POST 共用手动备份入口，设置页只接受固定目标和空请求体，并发创建合并。校验清单仅用于说明创建时状态。恢复校验仍在隔离副本上执行。
 - 观测保留精确十进制、绑定、源时间、获取 / 首次可用时间、修订及响应哈希；修订追加写，重复响应不造新版本。固定证据按 available_at 和固定引用读取，不以后补数据改写旧时点。
 - [笔记引用校验](../src/server/research/journal.ts)由保存和隔离恢复共用，核对快照标的、观测和修订。快照与笔记不可覆盖，编辑追加版本，expected_revision 防覆盖，相同 request_id 幂等；CSV 引用固定输入。归档必须保留旧快照及研究记录的引用闭包。
-- [笔记编辑器](../src/components/research-journal.tsx)使用独立草稿校验，保留未写完的标题和不可解析原文。提交前在当前标签页草稿上保存请求编号，原文重试可取回同一版。正文变化后不复用旧编号。仅在明确写入成功或用户确认放弃后清理，后续证据与列表请求各自处理。
-- 数据接口在处理 GET 前检查回环地址、Host 和请求来源，拒绝跨站读取；写入仍需精确同源、token 与资源归属。流式 JSON 按实际字节限制，不能靠缺失或伪小 Content-Length 绕过；超限取消并返回 413。
+- [研究写入](../src/server/research/requests.ts)在同一事务中保存不可变记录与请求结果。历史图表只保存数据集引用。重试先核对请求内容并检查[原始记录](../src/server/db/request-records.ts)。布局与研究分开核对请求编号，完整备份覆盖两类记录。[校验和](../src/server/checksum.ts)按原始文本或字节计算。
+- [笔记编辑器](../src/components/research-journal.tsx)由[草稿逻辑](../src/components/journal/use-journal-draft.ts)管理会话，[编辑与版本面板](../src/components/journal/note-panels.tsx)只负责显示和用户操作。草稿使用独立校验，保留未写完的标题和不可解析原文。提交前在当前标签页草稿上保存请求编号，原文重试可取回同一版。正文变化后不复用旧编号。仅在明确写入成功或用户确认放弃后清理，后续证据与列表请求各自处理。
+- [请求校验](../src/server/data/request-guard.ts)先检查回环地址、Host 和来源。写入入口核实同源且存在令牌后才访问本机令牌。JSON 响应统一禁用缓存。[流式读取](../src/server/limited-body.ts)按实际字节限制请求与上游响应。刷新限 512 字节，[布局与研究](../src/server/research/http.ts)分别限 32 KiB 和 512 KiB，超过限制时取消并返回 413。备份不接受请求正文。
 - JSON 报告和 RSS 缓存复用原子替换及有限重试，失败保留旧文件；备份 / 恢复记录独占创建。运行库、凭证、缓存和私人证据不入 Git。
 
 诊断按白名单返回脱敏状态，不透传错误、路径、配置、报价或私人内容；HTTP 503 仍可包含可用的故障报告。长期观察复用 worker 写独立 JSONL，v2 单独统计可见覆盖，旧记录为未观察而非回填成功。备份、阈值、采样间隔与恢复验收统一见[运行手册](operations.md#数据库与恢复)。
@@ -87,16 +95,16 @@ SQLite 行情层按以下职责组织。连接、schema v4 校验和旧库迁移
 
 [冻结研究配置](../src/config/legacy/research-bindings.ts) 单独登记历史任务和绑定，展示资产不会自动获得研究任务。现行采集仍限定在两个行情任务。
 
-| 能力                 | 保留用途                                                                       |
-| -------------------- | ------------------------------------------------------------------------------ |
-| BTC 历史序列与统计   | 历史采集暂停；适配器、完整日 / 截止点 / 缺口统计及 v1、v2 快照读取保留         |
-| 固定历史 CSV         | /api/history/btc/:id?format=csv 导出固定证据                                   |
-| 固定证据与笔记       | /api/datasets、单条数据集及 /api/research/notes 契约保留；/research 兼容旧书签 |
-| 历史与布局 API       | BTC 历史写入 / 读取、GET/PUT /api/assets/:id/layout 和旧布局修订保留           |
-| BTC 成本组与来源核验 | 同源同日核对、请求预算及追加式核验保留，默认任务暂停                           |
+| 能力 | 保留用途 |
+| --- | --- |
+| BTC 历史序列与统计 | 历史采集暂停；适配器、完整日 / 截止点 / 缺口统计及 v1、v2 快照读取保留 |
+| 固定历史 CSV | /api/history/btc/:id?format=csv 导出固定证据 |
+| 固定证据与笔记 | /api/datasets、单条数据集及 /api/research/notes 契约保留；/research 兼容旧书签 |
+| 历史与布局 API | BTC 历史写入 / 读取、GET/PUT /api/assets/:id/layout 和旧布局修订保留 |
+| BTC 成本组与来源核验 | 同源同日核对、请求预算及追加式核验保留，默认任务暂停 |
 
 SQLite schema v4 与 btc-history-v1/v2 是独立版本体系。冻结布局不跟随当前页面标题改写；仅兼容 2026-09-24 已知的 HYPE 完整配置文案差异，其他语义变化仍由版本保护拒绝。旧数据、迁移、CSV 和被历史记录引用的配置不属于多余内容，不能为精简删除。
 
 ## 后续修改边界
 
-静态说明优先修改配置；新数值、历史图表或模型须单独核对来源、单位、范围、截止点、修订、预算和权限。模型预留实现已移除，重新接入需另定范围。候选与当前优先级见[计划](roadmap.md)和[项目审核](validation/project-audit.md#后续维护)，不为文字整理新增采集任务或 schema。
+静态说明优先修改配置；新数值、历史图表或模型须单独核对来源、单位、范围、截止点、修订、预算和权限。模型预留实现已移除，重新接入需另定范围。候选与当前优先级见[计划](roadmap.md)和[维护验收](operations.md#后续维护)，不为文字整理新增采集任务或 schema。

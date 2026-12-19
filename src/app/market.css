@@ -163,6 +163,7 @@
 .market-gap > summary {
   cursor: pointer;
   color: var(--muted);
+  max-width: fit-content;
 }
 .market-gap .value-evidence > div + div {
   margin-top: 14px;
@@ -622,6 +623,8 @@
   color: var(--accent);
   font-size: 13px;
   font-weight: 600;
+  padding-left: 16px;
+  position: relative;
 }
 .observation-list > li {
   border-top: 1px solid var(--line);
@@ -701,6 +704,7 @@
   min-height: 32px;
   font: inherit;
   font-size: 12px;
+  cursor: pointer;
 }
 .industry-list {
   list-style: none;
@@ -1324,7 +1328,8 @@ th[aria-sort='descending'] .quote-sort {
     overflow-wrap: anywhere;
   }
   .overview-heading {
-    gap: 10px;
+    position: relative;
+    display: block;
   }
 }
 
@@ -1397,9 +1402,6 @@ th[aria-sort='descending'] .quote-sort {
 .quote-actions button[aria-pressed='true'] {
   color: var(--accent);
 }
-.market-gap > summary {
-  max-width: fit-content;
-}
 .market-gap > summary:hover,
 .market-gap[open] > summary {
   color: var(--accent);
@@ -1439,10 +1441,6 @@ th[aria-sort='descending'] .quote-sort {
   text-decoration: underline;
   text-underline-offset: 3px;
 }
-.observation-group h3 {
-  padding-left: 16px;
-  position: relative;
-}
 .observation-group h3::before {
   content: '';
   position: absolute;
@@ -1480,9 +1478,6 @@ th[aria-sort='descending'] .quote-sort {
 .news-more:hover {
   background: var(--accent-soft);
 }
-.news-filters select {
-  cursor: pointer;
-}
 .news-filters select:hover {
   border-color: var(--line-strong);
 }
@@ -1495,10 +1490,6 @@ th[aria-sort='descending'] .quote-sort {
     position: absolute;
     right: 0;
     top: 4px;
-  }
-  .overview-heading {
-    position: relative;
-    display: block;
   }
   .overview-heading .page-heading {
     padding-right: 104px;

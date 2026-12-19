@@ -1,5 +1,5 @@
 import type { FeedValue } from './dashboard.ts';
-export type DirectoryValue = Pick<
+type DirectoryValue = Pick<
   FeedValue,
   | 'metric'
   | 'asset'

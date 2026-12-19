@@ -1,4 +1,5 @@
 import 'server-only';
+import { dayMs } from '../shared/calendar.ts';
 import type Database from 'better-sqlite3';
 import { validateMarketSchema, withReadonlyMarketDatabase } from './db/feed-database.ts';
 import { guideDashboard } from './db/feeds.ts';
@@ -42,7 +43,7 @@ export function readDataDiagnostics(
             { value: string } | undefined
         )?.value,
       );
-    const since = new Date(Date.parse(now) - 7 * 86400000).toISOString();
+    const since = new Date(Date.parse(now) - 7 * dayMs).toISOString();
     const rows = db
       .prepare(
         `SELECT job_id, started_at, finished_at, state, error, count FROM feed_runs

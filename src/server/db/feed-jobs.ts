@@ -1,9 +1,10 @@
 import 'server-only';
+import { dayMs } from '../../shared/calendar.ts';
 import type Database from 'better-sqlite3';
 import { randomUUID } from 'node:crypto';
 import { feedBindings, jobs } from '../../config/feeds.ts';
 import { guideJobIds, isGuideJob } from '../../config/guide-policy.ts';
-import { DAY, historyEnd, isHistoryJob } from '../../config/history.ts';
+import { historyEnd, isHistoryJob } from '../../config/history.ts';
 import { BTC_CORE_JOB } from '../../config/btc-core.ts';
 import { Reading, type ReadingValue } from '../../shared/dashboard.ts';
 
@@ -46,7 +47,7 @@ export function claim(
     })
     .immediate();
 }
-export type RunResult = {
+type RunResult = {
   readings: ReadingValue[];
   hash: string | null;
   state: 'succeeded' | 'partial' | 'failed' | 'blocked' | 'standby';
@@ -91,7 +92,7 @@ export function finish(
         seen.add(key);
         if (
           isHistoryJob(jobId) &&
-          (Date.parse(row.observed_at) % DAY !== 0 ||
+          (Date.parse(row.observed_at) % dayMs !== 0 ||
             Date.parse(row.observed_at) > historyEnd(finished))
         )
           throw new Error('Invalid historical boundary');

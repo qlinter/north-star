@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { writeFile } from 'node:fs/promises';
 import path from 'node:path';
-import Database from 'better-sqlite3';
+import { withFixture, observationWriter } from '../lib/ui-fixtures.mjs';
 import { feedBindings } from '../../src/config/feeds.ts';
 import { marketMetrics } from '../../src/shared/market-policy.ts';
 
@@ -16,70 +16,53 @@ function populate(dataDir) {
     hype: [42.86, -0.0173, -0.0245, 328000000, 265400000],
     aave: [223.17, 0.0104, -0.0156, 15200000, 398400000],
   };
-  const db = new Database(path.join(dataDir, 'northstar.sqlite'), { fileMustExist: true });
-  try {
-    const insert = db.prepare(
-      'INSERT INTO feed_observations (id,binding_id,value,observed_at,source_published_at,fetched_at,available_at,revision,response_sha256,adapter_version) VALUES (?,?,?,?,?,?,?,1,?,?)',
-    );
-    db.transaction(() => {
-      const end = Date.now();
-      // The settings scenario simulates an HTTP 429. The samples below model
-      // a subsequent successful quote batch, including its job state.
-      const stamp = new Date(end).toISOString();
-      const next = new Date(end + 300000).toISOString();
-      const updated = db
-        .prepare(
-          "UPDATE feed_jobs SET state='succeeded',last_attempt=?,last_success=?,next_run=?,failures=0,error=NULL WHERE id='cmc-quotes'",
-        )
-        .run(stamp, stamp, next);
-      assert.equal(updated.changes, 1);
-      db.prepare("UPDATE feed_meta SET value=? WHERE key='source_after:coinmarketcap'").run(stamp);
-      for (const { id, source, metric, asset } of feedBindings) {
-        if (
-          source !== 'coinmarketcap' ||
-          !marketMetrics.includes(metric) ||
-          !Object.hasOwn(quotes, asset)
-        )
-          continue;
-        const [price, change24h, change7d, circulating, volume24h] = quotes[asset];
-        const values = {
-          price,
-          change24h,
-          change7d,
-          marketCap: Math.round(price * circulating),
-          circulating,
-          volume24h,
-          totalSupply: circulating,
-        };
-        for (let i = metric === 'price' ? 27 : 0; i >= 0; i--) {
-          const t = new Date(end - i * 6 * 3600000).toISOString();
-          const sample =
-            i === 0
-              ? values[metric]
-              : (
-                  price *
-                  (1 -
-                    (change7d * i) / 28 +
-                    Math.sin(i * 0.75 + price) * 0.012 +
-                    Math.sin(i * 2.1) * 0.008)
-                ).toFixed(4);
-          insert.run(
-            crypto.randomUUID(),
-            id,
-            String(sample),
-            t,
-            t,
-            t,
-            t,
-            'f'.repeat(64),
-            'ui-appearance-fixture',
-          );
-        }
+  withFixture(dataDir, (db) => {
+    const insert = observationWriter(db, 'ui-appearance-fixture', 'f');
+    const end = Date.now();
+    // The settings scenario simulates an HTTP 429. The samples below model
+    // a subsequent successful quote batch, including its job state.
+    const stamp = new Date(end).toISOString();
+    const next = new Date(end + 300000).toISOString();
+    const updated = db
+      .prepare(
+        "UPDATE feed_jobs SET state='succeeded',last_attempt=?,last_success=?,next_run=?,failures=0,error=NULL WHERE id='cmc-quotes'",
+      )
+      .run(stamp, stamp, next);
+    assert.equal(updated.changes, 1);
+    db.prepare("UPDATE feed_meta SET value=? WHERE key='source_after:coinmarketcap'").run(stamp);
+    for (const { id, source, metric, asset } of feedBindings) {
+      if (
+        source !== 'coinmarketcap' ||
+        !marketMetrics.includes(metric) ||
+        !Object.hasOwn(quotes, asset)
+      )
+        continue;
+      const [price, change24h, change7d, circulating, volume24h] = quotes[asset];
+      const values = {
+        price,
+        change24h,
+        change7d,
+        marketCap: Math.round(price * circulating),
+        circulating,
+        volume24h,
+        totalSupply: circulating,
+      };
+      for (let i = metric === 'price' ? 27 : 0; i >= 0; i--) {
+        const t = new Date(end - i * 6 * 3600000).toISOString();
+        const sample =
+          i === 0
+            ? values[metric]
+            : (
+                price *
+                (1 -
+                  (change7d * i) / 28 +
+                  Math.sin(i * 0.75 + price) * 0.012 +
+                  Math.sin(i * 2.1) * 0.008)
+              ).toFixed(4);
+        insert(id, sample, t);
       }
-    })();
-  } finally {
-    db.close();
-  }
+    }
+  });
 }
 
 export default async function appearance({

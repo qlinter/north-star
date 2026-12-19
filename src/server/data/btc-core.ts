@@ -1,17 +1,18 @@
 import 'server-only';
-import { createHash } from 'node:crypto';
+import { dayMs } from '../../shared/calendar.ts';
 import type Database from 'better-sqlite3';
 import { coreFields } from '../../config/btc-core.ts';
 import type { ReadingValue } from '../../shared/dashboard.ts';
 import { decimal, parseExactJson } from './decimal.ts';
-import { fetchSourceText, SourceError } from './adapters.ts';
+import { feedResult, fetchSourceText, SourceError } from './adapters.ts';
 
-const DAY = 86400000;
 export function reserveCoreRequest(db: Database.Database, now = Date.now()) {
   db.transaction(() => {
     const row = db.prepare("SELECT value FROM feed_meta WHERE key='bgeo_request_budget'").get() as
       { value: string } | undefined;
-    const times: number[] = (row ? JSON.parse(row.value) : []).filter((t: number) => t > now - DAY);
+    const times: number[] = (row ? JSON.parse(row.value) : []).filter(
+      (t: number) => t > now - dayMs,
+    );
     if (times.length >= 15 || times.filter((t) => t > now - 3600000).length >= 8) {
       const error = new SourceError(
         'blocked',
@@ -28,7 +29,7 @@ export function reserveCoreRequest(db: Database.Database, now = Date.now()) {
 }
 
 export function parseBtcCost(raw: Record<string, string>, now: string) {
-  const start = Date.parse(now.slice(0, 10)) - 40 * DAY;
+  const start = Date.parse(now.slice(0, 10)) - 40 * dayMs;
   const end = Date.parse(now.slice(0, 10));
   const maps = new Map<string, Map<string, string>>();
   let rejected = 0;
@@ -89,16 +90,15 @@ export function parseBtcCost(raw: Record<string, string>, now: string) {
   if (!readings.length) throw new SourceError('failed', '未取得合格成本观测；缺失不补零。');
   const latest = maps.get('mvrv')!;
   const validMvrv = readings.filter((r) => r.binding_id.endsWith(':mvrv:v1'));
-  const fresh = validMvrv.some((r) => Date.parse(now) - Date.parse(r.observed_at) <= 2 * DAY);
+  const fresh = validMvrv.some((r) => Date.parse(now) - Date.parse(r.observed_at) <= 2 * dayMs);
   const complete = !rejected && validMvrv.length === latest.size && fresh;
-  return {
+  return feedResult(
+    JSON.stringify(raw),
     readings,
-    hash: createHash('sha256').update(JSON.stringify(raw)).digest('hex'),
-    state: complete ? ('succeeded' as const) : ('partial' as const),
-    error: complete
+    complete
       ? null
       : `免费 MVRV/市值可能延迟七天；保留实际日期。${rejected} 条不合格或无法同日核对的记录未入库。`,
-  };
+  );
 }
 
 export async function fetchBtcCost(
@@ -106,7 +106,7 @@ export async function fetchBtcCost(
   transport: typeof fetch = fetch,
   now = new Date().toISOString(),
 ) {
-  const start = new Date(Date.parse(now.slice(0, 10)) - 40 * DAY).toISOString().slice(0, 10);
+  const start = new Date(Date.parse(now.slice(0, 10)) - 40 * dayMs).toISOString().slice(0, 10);
   const raw: Record<string, string> = {};
   try {
     for (const [endpoint] of coreFields) {

@@ -1,9 +1,9 @@
 import { rejectNonlocalRead } from '../../../server/data/request-guard.ts';
-import { csrfToken, withMarketDatabase } from '../../../server/db/feed-database';
-import { guideDashboard } from '../../../server/db/feeds';
-import { errorResponse } from '../../../server/http';
-import { startDataWorker } from '../../../server/data/worker-host';
-import { reportLocalFailure } from '../../../server/diagnostics';
+import { csrfToken, withMarketDatabase } from '../../../server/db/feed-database.ts';
+import { guideDashboard } from '../../../server/db/feeds.ts';
+import { jsonResponse, errorResponse } from '../../../server/http.ts';
+import { startDataWorker } from '../../../server/data/worker-host.ts';
+import { reportLocalFailure } from '../../../server/diagnostics.ts';
 export const runtime = 'nodejs';
 export function GET(request: Request) {
   const denied = rejectNonlocalRead(request);
@@ -11,10 +11,7 @@ export function GET(request: Request) {
   startDataWorker();
   try {
     return withMarketDatabase((db) =>
-      Response.json(
-        { dashboard: guideDashboard(db), token: csrfToken(db) },
-        { headers: { 'Cache-Control': 'no-store' } },
-      ),
+      jsonResponse({ dashboard: guideDashboard(db), token: csrfToken(db) }),
     );
   } catch (error) {
     reportLocalFailure('market-api', error);

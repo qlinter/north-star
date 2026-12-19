@@ -1,6 +1,6 @@
 import type { AssetConfig } from './assets.ts';
 
-export type EcosystemEntry = {
+type EcosystemEntry = {
   id: string;
   name: string;
   category: string;
@@ -9,7 +9,7 @@ export type EcosystemEntry = {
 };
 
 // Selected official entry points, not a ranking or a complete ecosystem directory.
-// Domain and purpose evidence: docs/validation/asset-ecosystem-sources.md.
+// Domain and purpose evidence: docs/validation/source-maintenance.md.
 export const assetEcosystem: Record<AssetConfig['slug'], EcosystemEntry[]> = {
   btc: [
     {

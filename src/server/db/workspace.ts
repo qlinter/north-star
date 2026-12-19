@@ -1,7 +1,7 @@
 import 'server-only';
+import { sha256 } from '../checksum.ts';
 import type Database from 'better-sqlite3';
-import { checkRequestRecords } from './request-records.ts';
-import { createHash } from 'node:crypto';
+import { checkRequestLog } from './request-records.ts';
 import {
   assetProfiles,
   legacyAssetProfiles,
@@ -14,7 +14,7 @@ import {
   type SavedLayout,
   type Workspace,
 } from '../../shared/contracts/workspace.ts';
-import { JournalError } from '../research/journal.ts';
+import { JournalError } from '../research/requests.ts';
 
 function matchesStoredProfile(profile: AssetProfile, stored: string) {
   if (stored === JSON.stringify(profile)) return true;
@@ -73,9 +73,7 @@ export function readWorkspace(db: Database.Database, asset: string): Workspace {
 }
 export function saveLayout(db: Database.Database, asset: string, input: unknown): SavedLayout {
   const value = LayoutWrite.parse(input);
-  const digest = createHash('sha256')
-    .update(JSON.stringify({ asset, ...value }))
-    .digest('hex');
+  const digest = sha256(JSON.stringify({ asset, ...value }));
   return db
     .transaction(() => {
       const prior = db
@@ -84,7 +82,7 @@ export function saveLayout(db: Database.Database, asset: string, input: unknown)
       if (prior) {
         if (prior.payload_hash !== digest)
           throw new JournalError('CONFLICT', '此请求标识已用于另一份布局。');
-        checkRequestRecords(db, 3, value.request_id);
+        checkRequestLog(db, 'layout', value.request_id);
         return JSON.parse(prior.response) as SavedLayout;
       }
       const { profile, layout } = readWorkspace(db, asset);

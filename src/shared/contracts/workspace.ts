@@ -14,7 +14,7 @@ export const LayoutWrite = WriteRequest.extend({
   profile_version: z.number().int().positive(),
   blocks: z.array(LayoutBlock).max(40),
 });
-export type Block = z.infer<typeof LayoutBlock>;
+type Block = z.infer<typeof LayoutBlock>;
 export type SavedLayout = {
   asset: string;
   revision: number;

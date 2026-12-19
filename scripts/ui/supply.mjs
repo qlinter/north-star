@@ -1,7 +1,6 @@
 import { setTimeout as delay } from 'node:timers/promises';
 import assert from 'node:assert/strict';
-import path from 'node:path';
-import Database from 'better-sqlite3';
+import { withFixture, observationWriter } from '../lib/ui-fixtures.mjs';
 
 export default async function supply({
   dataDir,
@@ -13,10 +12,11 @@ export default async function supply({
   until,
 }) {
   await navigate('/assets/btc', '.guide-card');
-  const automaticFixture = new Database(path.join(dataDir, 'northstar.sqlite'));
-  automaticFixture
-    .prepare("UPDATE feed_jobs SET state='queued', next_run=?, error=NULL WHERE id='cmc-quotes'")
-    .run(new Date(Date.now() - 1000).toISOString());
+  withFixture(dataDir, (automaticFixture) => {
+    automaticFixture
+      .prepare("UPDATE feed_jobs SET state='queued', next_run=?, error=NULL WHERE id='cmc-quotes'")
+      .run(new Date(Date.now() - 1000).toISOString());
+  });
   const beforeSupplyRead = requests.length;
   await evaluate("document.querySelector('.asset-supply > summary').click()");
   await until(
@@ -36,31 +36,19 @@ export default async function supply({
     'true',
   );
   const updatedAt = new Date().toISOString();
-  for (const [metric, value] of [
-    ['circulating', '20999999.22345678'],
-    ['totalSupply', '20999999.9'],
-  ])
+  withFixture(dataDir, (automaticFixture) => {
+    const insert = observationWriter(automaticFixture, 'ui-auto-update-fixture', 'b');
+    for (const [metric, value] of [
+      ['circulating', '20999999.22345678'],
+      ['totalSupply', '20999999.9'],
+    ])
+      insert('coinmarketcap:btc:' + metric + ':v1', value, updatedAt);
     automaticFixture
       .prepare(
-        'INSERT INTO feed_observations (id,binding_id,value,observed_at,source_published_at,fetched_at,available_at,revision,response_sha256,adapter_version) VALUES (?,?,?,?,?,?,?,1,?,?)',
+        "UPDATE feed_jobs SET state='succeeded', last_attempt=?, last_success=?, next_run=? WHERE id='cmc-quotes'",
       )
-      .run(
-        crypto.randomUUID(),
-        'coinmarketcap:btc:' + metric + ':v1',
-        value,
-        updatedAt,
-        updatedAt,
-        updatedAt,
-        updatedAt,
-        'b'.repeat(64),
-        'ui-auto-update-fixture',
-      );
-  automaticFixture
-    .prepare(
-      "UPDATE feed_jobs SET state='succeeded', last_attempt=?, last_success=?, next_run=? WHERE id='cmc-quotes'",
-    )
-    .run(updatedAt, updatedAt, new Date(Date.now() + 3600000).toISOString());
-  automaticFixture.close();
+      .run(updatedAt, updatedAt, new Date(Date.now() + 3600000).toISOString());
+  });
   await until(
     () =>
       evaluate(

@@ -1,6 +1,6 @@
 import type { AssetSlug } from './market-catalog.ts';
 
-export type MetricLesson = {
+type MetricLesson = {
   calculation: string;
   example: string;
   checks: readonly [string, string];

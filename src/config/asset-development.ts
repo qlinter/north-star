@@ -1,6 +1,6 @@
 import type { AssetSlug } from './market-catalog.ts';
 
-export type AssetDevelopment = {
+type AssetDevelopment = {
   summary: string;
   links: { label: string; url: string; note: string }[];
 };

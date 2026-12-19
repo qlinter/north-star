@@ -5,16 +5,15 @@ import { assets } from '../config/assets';
 import { researchTopics } from '../config/research-topics';
 import { useLibrary, matchesMetric } from './guide/library';
 import { AssetIdentity, AssetIcon, PageHeading } from './ui';
-import { SourceReview } from './guide/source-links';
+import { SourceReview } from './guide/source-review';
 import { ExternalLink } from './external-link';
 import { Icon } from './icon';
 
 export function Research() {
   const params = useSearchParams();
   const { items, progress } = useLibrary();
-  const selected = assets
-    .filter((a) => params.get('assets')?.split(',').includes(a.slug))
-    .map((a) => a.slug);
+  const requestedAssets = params.get('assets')?.split(',');
+  const selected = assets.filter((a) => requestedAssets?.includes(a.slug)).map((a) => a.slug);
   const followed = params.get('view') === 'followed';
   const query = params.get('q') || '';
   function change(patch: Record<string, string>) {
@@ -168,7 +167,7 @@ export function Research() {
                           {item.links.map((l) => (
                             <div className="topic-source" key={l.url}>
                               <ExternalLink href={l.url}>{l.label}</ExternalLink>
-                              <SourceReview url={l.url} compact />
+                              <SourceReview checked={l.checked} pending={l.pending} compact />
                             </div>
                           ))}
                         </div>

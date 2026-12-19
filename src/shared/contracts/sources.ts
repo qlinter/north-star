@@ -19,7 +19,7 @@ export const PublicPageUrl = z.url().superRefine((value, ctx) => {
     ctx.addIssue({ code: 'custom', message: 'Use a public HTTP(S) page without credentials' });
   }
 });
-export const SourceAttempt = z.strictObject({
+const SourceAttempt = z.strictObject({
   attempt_id: Id,
   binding_id: Id,
   source_id: Id,

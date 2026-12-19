@@ -1,3 +1,4 @@
+import { dayMs } from './calendar.ts';
 import { z } from 'zod';
 import { newsFeeds, type NewsTopic, type NewsSourceId } from '../config/news-feeds.ts';
 import { Timestamp } from './contracts/primitives.ts';
@@ -74,7 +75,7 @@ export const NewsResponse = z.strictObject({
 });
 export type NewsResponse = z.infer<typeof NewsResponse>;
 export const newsIntervalMs = 30 * 60 * 1000;
-export const newsWindowMs = 7 * 86400000;
+export const newsWindowMs = 7 * dayMs;
 // The summary follows the accepted reading list, not a background update or a filter.
 export function newsForReading(
   displayed: NewsResponse | null,

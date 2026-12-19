@@ -1,3 +1,4 @@
+import { dayMs } from '../src/shared/calendar.ts';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID, createHash } from 'node:crypto';
@@ -11,7 +12,7 @@ import { captureSnapshot, readSnapshot } from '../src/server/research/journal.ts
 import { historyCsv } from '../src/shared/history.ts';
 import { ratioChange } from '../src/shared/history-statistics.ts';
 import { workOnce } from '../src/server/data/worker.ts';
-import { DAY, historyEnd } from '../src/config/history.ts';
+import { historyEnd } from '../src/config/history.ts';
 
 test('worker suppresses alternate with complete primary, tries it for a gap and persists source backoff', async () => {
   await withTestDatabase(async (db) => {
@@ -20,7 +21,7 @@ test('worker suppresses alternate with complete primary, tries it for a gap and 
       end = historyEnd(now);
     const rows = parseHistory(
       'history-cg-btc',
-      JSON.stringify({ prices: Array.from({ length: 365 }, (_, i) => [end - i * DAY, 100]) }),
+      JSON.stringify({ prices: Array.from({ length: 365 }, (_, i) => [end - i * dayMs, 100]) }),
       now,
     );
     insert(db, rows, now, new Date().toISOString());
@@ -61,7 +62,7 @@ const at = '2026-09-22T04:00:00.000Z',
 const end = historyEnd(at),
   binding = 'coingecko:btc:dailyPrice:v1';
 const raw = (value = '123.1234567890123456789') =>
-  `{"prices":[[${end - DAY},100],[${end},${value}],[${end + 3600000},999]],"market_caps":[[${end},9007199254740993123]],"total_volumes":[[${end},0]]}`;
+  `{"prices":[[${end - dayMs},100],[${end},${value}],[${end + 3600000},999]],"market_caps":[[${end},9007199254740993123]],"total_volumes":[[${end},0]]}`;
 test('return and volume ratios use decimal inputs, not floating point operands', () => {
   assert.equal(ratioChange('110', '100'), '0.1');
   assert.equal(ratioChange('90', '100'), '-0.1');
@@ -74,7 +75,7 @@ test('7-day chart freezes 30-day comparison anchors, computes aligned metrics, a
   await withTestDatabase((db) => {
     migrate(db);
     const rows = Array.from({ length: 31 }, (_, i) => {
-      const day = new Date(end - (30 - i) * DAY).toISOString();
+      const day = new Date(end - (30 - i) * dayMs).toISOString();
       return [
         {
           binding_id: binding,
@@ -145,22 +146,25 @@ test('daily history preserves decimals, excludes intraday/future/zero-price and 
   assert.equal(rows.find((r) => r.binding_id.includes('MarketCap')).value, '9007199254740993123');
   assert.equal(rows.find((r) => r.binding_id.includes('Volume')).value, '0');
   assert.equal(
-    parseHistory('history-cg-btc', `{"prices":[[${end},0],[${end + DAY},10],[${end - 1},22]]}`, at)
-      .length,
+    parseHistory(
+      'history-cg-btc',
+      `{"prices":[[${end},0],[${end + dayMs},10],[${end - 1},22]]}`,
+      at,
+    ).length,
     0,
   );
   assert.throws(
     () => parseHistory('history-cg-btc', `{"prices":[[${end},1],[${end},2]]}`, at),
     /冲突/,
   );
-  assert.equal(historyEnd('2026-09-22T00:09:00.000Z'), end - DAY);
+  assert.equal(historyEnd('2026-09-22T00:09:00.000Z'), end - dayMs);
 });
 
 test('Coinbase batches partition full UTC candles; close is at ending boundary, volume is not relabeled', async () => {
   const body = JSON.stringify([
     [end / 1000, 1, 9, 2, 5, 100],
-    [(end - DAY) / 1000, 1, 9, 2, 5, 100],
-    [(end - 91 * DAY) / 1000, 1, 9, 2, 6, 100],
+    [(end - dayMs) / 1000, 1, 9, 2, 5, 100],
+    [(end - 91 * dayMs) / 1000, 1, 9, 2, 6, 100],
   ]);
   const recent = parseHistory('history-cb-btc-recent', body, at);
   const older = parseHistory('history-cb-btc-older', body, at);
@@ -168,7 +172,7 @@ test('Coinbase batches partition full UTC candles; close is at ending boundary, 
   assert.equal(older.length, 1);
   assert.equal(recent[0].value, '5');
   assert.equal(recent[0].period_end, new Date(end).toISOString());
-  assert.equal(recent[0].period_start, new Date(end - DAY).toISOString());
+  assert.equal(recent[0].period_start, new Date(end - dayMs).toISOString());
   let requests = 0;
   for (const job of ['history-cb-btc-recent', 'history-cb-btc-older'])
     await fetchHistory(
@@ -180,7 +184,7 @@ test('Coinbase batches partition full UTC candles; close is at ending boundary, 
         assert.equal(url.hostname, 'api.exchange.coinbase.com');
         assert.ok(
           (Date.parse(url.searchParams.get('end')) - Date.parse(url.searchParams.get('start'))) /
-            DAY <=
+            dayMs <=
             300,
         );
         return new Response(body);

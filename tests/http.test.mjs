@@ -1,12 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { validLocalRead, validLocalWrite } from '../src/server/data/request-guard.ts';
-import path from 'node:path';
-import Database from 'better-sqlite3';
+import { readLimitedBody } from '../src/server/limited-body.ts';
 import { readJsonBody } from '../src/server/http.ts';
 import { csrfToken, migrate } from '../src/server/db/feed-database.ts';
 import { POST } from '../src/app/api/data/refresh/route.ts';
-import { withTestDatabase } from './helpers/database.mjs';
+import { withAppDatabase } from './helpers/database.mjs';
 
 test('local request guards reject malformed hosts without throwing and retain distinct read/write origin rules', () => {
   const request = (headers = {}) => new Request('http://127.0.0.1:3000/api', { headers });
@@ -82,38 +81,25 @@ test('JSON parsing handles exact UTF-8 byte limits and rejects invalid or missin
 });
 
 test('refresh rejects an oversized chunked body before registering work', async () => {
-  await withTestDatabase(async (_, directory) => {
-    const previous = process.env.NORTHSTAR_DATA_DIR;
-    const db = new Database(path.join(directory, 'northstar.sqlite'));
-    try {
-      process.env.NORTHSTAR_DATA_DIR = directory;
-      migrate(db);
-      const { request } = streamedRequest({
-        origin: 'http://localhost',
-        'x-northstar-token': csrfToken(db),
-      });
-      const response = await POST(request);
-      assert.equal(response.status, 413);
-      assert.equal(db.prepare('SELECT count(*) AS n FROM feed_refresh_requests').get().n, 0);
-      assert.equal(
-        db.prepare("SELECT value FROM feed_meta WHERE key='worker_heartbeat'").get(),
-        undefined,
-      );
-    } finally {
-      db.close();
-      if (previous === undefined) delete process.env.NORTHSTAR_DATA_DIR;
-      else process.env.NORTHSTAR_DATA_DIR = previous;
-    }
+  await withAppDatabase(async (db) => {
+    migrate(db);
+    const { request } = streamedRequest({
+      origin: 'http://localhost',
+      'x-northstar-token': csrfToken(db),
+    });
+    const response = await POST(request);
+    assert.equal(response.status, 413);
+    assert.equal(db.prepare('SELECT count(*) AS n FROM feed_refresh_requests').get().n, 0);
+    assert.equal(
+      db.prepare("SELECT value FROM feed_meta WHERE key='worker_heartbeat'").get(),
+      undefined,
+    );
   });
 });
 
 test('paused refresh validates the token without registering requests, rescheduling jobs or starting a worker', async () => {
-  await withTestDatabase(async (_, directory) => {
-    const db = new Database(path.join(directory, 'northstar.sqlite'));
-    const previous = { ...process.env };
-    try {
-      process.env.NORTHSTAR_DATA_DIR = directory;
-      process.env.NORTHSTAR_DISABLE_WORKER = '1';
+  await withAppDatabase(
+    async (db) => {
       migrate(db);
       db.exec("UPDATE feed_jobs SET state='failed',next_run='2099-01-01T00:00:00.000Z'");
       const jobs = () => db.prepare('SELECT * FROM feed_jobs').all();
@@ -138,13 +124,9 @@ test('paused refresh validates the token without registering requests, reschedul
         db.prepare("SELECT value FROM feed_meta WHERE key='worker_heartbeat'").get(),
         undefined,
       );
-    } finally {
-      db.close();
-      for (const key of ['NORTHSTAR_DATA_DIR', 'NORTHSTAR_DISABLE_WORKER'])
-        if (previous[key] === undefined) delete process.env[key];
-        else process.env[key] = previous[key];
-    }
-  });
+    },
+    { NORTHSTAR_DISABLE_WORKER: '1' },
+  );
 });
 test('guard rejects malformed authorities and cross-site reads before opening storage', async () => {
   for (const host of [
@@ -154,7 +136,19 @@ test('guard rejects malformed authorities and cross-site reads before opening st
     '[::1]@localhost',
   ])
     assert.equal(validLocalRead(new Request('http://localhost/', { headers: { host } })), false);
-  for (const route of ['health', 'assets/quotes', 'assets/[id]/supply', 'diagnostics']) {
+  for (const route of [
+    'health',
+    'assets/quotes',
+    'assets/[id]/supply',
+    'diagnostics',
+    'news',
+    'dashboard',
+    'datasets/[id]',
+    'history/btc/[id]',
+    'research/notes',
+    'research/notes/[id]',
+    'assets/[id]/layout',
+  ]) {
     const { GET } = await import('../src/app/api/' + route + '/route.ts');
     const req = new Request('http://localhost/api/' + route, {
       headers: { 'sec-fetch-site': 'cross-site' },
@@ -163,4 +157,70 @@ test('guard rejects malformed authorities and cross-site reads before opening st
     assert.equal(res.status, 403);
     assert.equal((await res.json()).error.code, 'INVALID_REQUEST');
   }
+});
+
+test('write endpoints reject missing tokens without initializing the database', async () => {
+  await withAppDatabase(async (db) => {
+    for (const route of [
+      'data/refresh',
+      'storage/backup',
+      'datasets',
+      'history/btc',
+      'research/notes',
+      'assets/[id]/layout',
+    ]) {
+      const method = route.endsWith('layout') ? 'PUT' : 'POST';
+      const handler = (await import('../src/app/api/' + route + '/route.ts'))[method];
+      const request = new Request('http://localhost/api/' + route, {
+        method,
+        headers: { origin: 'http://localhost' },
+      });
+      const response = await handler(request, { params: Promise.resolve({ id: 'btc' }) });
+      assert.equal(response.status, 403, route);
+      assert.equal(response.headers.get('cache-control'), 'no-store');
+      assert.equal(response.headers.get('x-content-type-options'), 'nosniff');
+    }
+    assert.equal(db.pragma('user_version', { simple: true }), 0);
+    assert.deepEqual(db.prepare('SELECT name FROM sqlite_master').all(), []);
+  });
+});
+
+test('journal and layout share request validation but keep their own byte limits', async () => {
+  await withAppDatabase(async (db) => {
+    migrate(db);
+    for (const [route, limit, method] of [
+      ['datasets', 512 * 1024, 'POST'],
+      ['research/notes', 512 * 1024, 'POST'],
+      ['history/btc', 512 * 1024, 'POST'],
+      ['assets/[id]/layout', 32 * 1024, 'PUT'],
+    ]) {
+      const handler = (await import('../src/app/api/' + route + '/route.ts'))[method];
+      for (const [length, status] of [
+        [limit, 400],
+        [limit + 1, 413],
+      ]) {
+        const request = new Request('http://localhost/api/' + route, {
+          method,
+          body: ' '.repeat(length),
+          headers: { origin: 'http://localhost', 'x-northstar-token': csrfToken(db) },
+        });
+        const response = await handler(request, { params: Promise.resolve({ id: 'btc' }) });
+        assert.equal(response.status, status, route);
+        assert.equal((await response.json()).error.code, 'INVALID_REQUEST');
+      }
+    }
+  });
+});
+
+test('bounded reads release the stream after a read error and cancel a nonempty backup payload', async () => {
+  const stream = new ReadableStream({
+    pull(c) {
+      c.error(new Error('interrupted'));
+    },
+  });
+  await assert.rejects(readLimitedBody(stream, 10), /interrupted/);
+  assert.equal(stream.locked, false);
+  const { request, state } = streamedRequest();
+  assert.equal(await readLimitedBody(request.body, 0), null);
+  assert.deepEqual(state(), { cancelled: true, pulls: 1, locked: false });
 });

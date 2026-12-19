@@ -4,7 +4,7 @@ import { Decimal, Timestamp } from './contracts/primitives.ts';
 import type { Dashboard } from './dashboard.ts';
 import { freshReading, marketSources, selectMarketRows, type MarketRows } from './market-policy.ts';
 
-export const visitMetrics = ['price', 'marketCap', 'circulating'] as const;
+const visitMetrics = ['price', 'marketCap', 'circulating'] as const;
 export const visitMetricLabels = { price: '价格', marketCap: '市值', circulating: '流通量' };
 const observation = z
   .strictObject({

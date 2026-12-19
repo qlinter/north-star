@@ -6,7 +6,7 @@ import { readStorageConfig } from '../src/server/config.ts';
 import { writeJsonAtomic } from './lib/json-file.mjs';
 
 export const observationIntervalMs = 60000;
-export const maximumSampleGapMs = 90000;
+const maximumSampleGapMs = 90000;
 const states = new Set([
   'succeeded',
   'partial',

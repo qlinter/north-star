@@ -1,6 +1,6 @@
 import type { PendingEvent, SourceUse } from './source-maintenance';
 
-export type ContentMaintenanceData = {
+type ContentMaintenanceData = {
   as_of: string;
   counts: { total: number; due: number; manual: number; events: number };
   tasks: {

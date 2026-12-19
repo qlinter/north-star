@@ -6,7 +6,7 @@ import { isPendingEvent } from './asset-events.ts';
 
 export { observationDate };
 const day = (date: string) => Date.parse(`${date}T00:00:00Z`) / dayMs;
-export type ObservedEvent = AssetEvent & { asset: AssetConfig['slug']; overdue: boolean };
+type ObservedEvent = AssetEvent & { asset: AssetConfig['slug']; overdue: boolean };
 
 export function eventWindow(event: ObservedEvent, asOf: string) {
   if (!event.date) return '日期待定';

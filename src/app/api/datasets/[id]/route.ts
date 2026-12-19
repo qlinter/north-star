@@ -1,15 +1,10 @@
-import { rejectNonlocalRead } from '../../../../server/data/request-guard.ts';
-import { withFeedDatabase } from '../../../../server/db/feed-database';
-import { readSnapshot } from '../../../../server/research/journal';
-import { journalFailure, journalResponse } from '../../../../server/research/http';
+import { withFeedDatabase } from '../../../../server/db/feed-database.ts';
+import { readSnapshot } from '../../../../server/research/journal.ts';
+import { journalRead } from '../../../../server/research/http.ts';
 export const runtime = 'nodejs';
-export async function GET(request: Request, context: { params: Promise<{ id: string }> }) {
-  const denied = rejectNonlocalRead(request);
-  if (denied) return denied;
-  try {
+export function GET(request: Request, context: { params: Promise<{ id: string }> }) {
+  return journalRead(request, async () => {
     const { id } = await context.params;
-    return journalResponse(withFeedDatabase((db) => readSnapshot(db, id)));
-  } catch (error) {
-    return journalFailure(error);
-  }
+    return withFeedDatabase((db) => readSnapshot(db, id));
+  });
 }

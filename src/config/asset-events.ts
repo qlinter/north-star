@@ -17,7 +17,7 @@ export type AssetEvent = {
 );
 
 // Selected editorial records, not a live calendar or a complete event history.
-// Dates and status evidence: docs/validation/asset-event-sources.md.
+// Dates and status evidence: docs/validation/source-maintenance.md.
 export const assetEvents: Record<AssetConfig['slug'], AssetEvent[]> = {
   btc: [
     {

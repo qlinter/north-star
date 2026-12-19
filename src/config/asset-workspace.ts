@@ -10,7 +10,7 @@ const legacyAssets = [
   { slug: 'hype', question: '协议使用、实际回购与供给释放是否匹配？' },
 ];
 
-export type ModuleDefinition = {
+type ModuleDefinition = {
   id: string;
   asset: string;
   label: string;

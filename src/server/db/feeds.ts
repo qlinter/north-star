@@ -1,6 +1,6 @@
 import 'server-only';
+import { sha256 } from '../checksum.ts';
 import type Database from 'better-sqlite3';
-import { createHash } from 'node:crypto';
 import { feedBindings } from '../../config/feeds.ts';
 import { isGuideJob } from '../../config/guide-policy.ts';
 import { isHistoryJob } from '../../config/history.ts';
@@ -102,7 +102,7 @@ function readDashboard(db: Database.Database, now: string, guideOnly: boolean): 
 }
 export function saveSnapshot(db: Database.Database, data: Dashboard) {
   const content = JSON.stringify(data);
-  const id = createHash('sha256').update(content).digest('hex');
+  const id = sha256(content);
   db.prepare('INSERT OR IGNORE INTO feed_snapshots VALUES (?, ?, ?)').run(id, data.as_of, content);
   return id;
 }

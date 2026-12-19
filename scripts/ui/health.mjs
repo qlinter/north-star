@@ -1,7 +1,6 @@
 import { setTimeout as delay } from 'node:timers/promises';
 import assert from 'node:assert/strict';
-import path from 'node:path';
-import Database from 'better-sqlite3';
+import { withFixture, observationWriter } from '../lib/ui-fixtures.mjs';
 import { assets } from '../../src/config/assets.ts';
 import { feedBindings } from '../../src/config/feeds.ts';
 import { marketColumns } from '../../src/shared/market-policy.ts';
@@ -17,31 +16,19 @@ export default async function health({
   navigate,
   until,
 }) {
-  const healthFixture = new Database(path.join(dataDir, 'northstar.sqlite'));
-  const healthStamp = new Date().toISOString();
-  const healthInsert = healthFixture.prepare(
-    'INSERT INTO feed_observations (id,binding_id,value,observed_at,source_published_at,fetched_at,available_at,revision,response_sha256,adapter_version) VALUES (?,?,?,?,?,?,?,1,?,?)',
-  );
-  // This database was created in the isolated test directory; absent readings have no observation.
-  healthFixture
-    .prepare("DELETE FROM feed_observations WHERE binding_id LIKE '%:circulating:%'")
-    .run();
-  for (const binding of feedBindings.filter(
-    (binding) => binding.source === 'coinmarketcap' && marketColumns.includes(binding.metric),
-  )) {
-    healthInsert.run(
-      crypto.randomUUID(),
-      binding.id,
-      '1',
-      healthStamp,
-      healthStamp,
-      healthStamp,
-      healthStamp,
-      'd'.repeat(64),
-      'ui-coverage-fixture',
-    );
-  }
-  healthFixture.close();
+  withFixture(dataDir, (healthFixture) => {
+    const healthStamp = new Date().toISOString();
+    const insert = observationWriter(healthFixture, 'ui-coverage-fixture', 'd');
+    // This database was created in the isolated test directory; absent readings have no observation.
+    healthFixture
+      .prepare("DELETE FROM feed_observations WHERE binding_id LIKE '%:circulating:%'")
+      .run();
+    for (const binding of feedBindings.filter(
+      (binding) => binding.source === 'coinmarketcap' && marketColumns.includes(binding.metric),
+    )) {
+      insert(binding.id, '1', healthStamp);
+    }
+  });
   await navigate('/settings', '.source-panel');
   await until(
     () =>

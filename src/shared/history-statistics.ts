@@ -1,6 +1,7 @@
+import { dayMs } from './calendar.ts';
 import type { HistoryDataset, HistoryPoint, HistorySeries } from './history.ts';
 
-export type StatisticInput = {
+type StatisticInput = {
   date: string;
   observation_id: string;
   revision: number;
@@ -15,7 +16,6 @@ export type HistoryStatistic = {
   reason: string | null;
   inputs: StatisticInput[];
 };
-const DAY = 86400000;
 const at = (series: HistorySeries, date: string) => series.points.find((p) => p.date === date);
 const input = (point: HistoryPoint): StatisticInput | null =>
   point.observation
@@ -62,7 +62,7 @@ export function calculateHistoryStatistics(dataset: HistoryDataset): HistoryStat
     ],
   }));
   const end = Date.parse(dataset.end);
-  const day = (n: number) => new Date(end - n * DAY).toISOString();
+  const day = (n: number) => new Date(end - n * dayMs).toISOString();
   function ratio(
     series: HistorySeries,
     id: 'return7' | 'return30' | 'volume7',

@@ -1,3 +1,4 @@
+import { marketResponse } from './helpers/market-response.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { feedAssets, feedBindings } from '../src/config/feeds.ts';
@@ -259,20 +260,7 @@ test('worker requests fallback for price-only primary, publishes response, and r
     const transport = async (url) => {
       calls++;
       assert.match(url, /api.coingecko.com/);
-      return Response.json(
-        feedAssets.map((asset) => ({
-          id: asset.gecko,
-          symbol: asset.symbol.toLowerCase(),
-          current_price: 123,
-          market_cap: 456,
-          total_volume: 789,
-          price_change_percentage_24h: 2,
-          price_change_percentage_7d_in_currency: 3,
-          circulating_supply: 4,
-          total_supply: 5,
-          last_updated: new Date().toISOString(),
-        })),
-      );
+      return marketResponse();
     };
     assert.equal(await workOnce(db, 'worker', transport), true);
     assert.equal(calls, 1);

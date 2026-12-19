@@ -1,14 +1,12 @@
 import 'server-only';
+import { sha256 } from '../checksum.ts';
 import Database from 'better-sqlite3';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { mkdir, mkdtemp, readFile, writeFile } from 'node:fs/promises';
-import { createHash, randomBytes } from 'node:crypto';
+import { randomBytes } from 'node:crypto';
 import path from 'node:path';
 import { checkRequestRecords } from './request-records.ts';
 import { hasSchema, supportedBackupSchema } from './schema.ts';
-
-export const hash = (bytes: string | Uint8Array) =>
-  createHash('sha256').update(bytes).digest('hex');
 
 export class BackupError extends Error {
   readonly code: string;
@@ -55,7 +53,7 @@ export function inspectDatabase(filename: string) {
         schema,
         integrity: 'ok',
         foreign_key_errors: 0,
-        serialized_sha256: hash(db.serialize()),
+        serialized_sha256: sha256(db.serialize()),
         records,
       };
     })();
@@ -94,7 +92,7 @@ export async function createStorageBackup(
       kind: 'manual',
       created_at: new Date().toISOString(),
       ...inspection,
-      file_sha256: hash(await readFile(filename)),
+      file_sha256: sha256(await readFile(filename)),
     };
     await writeFile(`${filename}.json`, JSON.stringify(manifest, null, 2) + '\n', { flag: 'wx' });
     return { filename, manifest };
