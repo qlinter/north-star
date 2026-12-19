@@ -12,12 +12,12 @@ test('health endpoint distinguishes readable storage from an unusable data direc
     const previous = process.env.NORTHSTAR_DATA_DIR;
     try {
       process.env.NORTHSTAR_DATA_DIR = directory;
-      const cold = GET();
+      const cold = GET(new Request('http://localhost/api/health'));
       assert.equal(cold.status, 503);
       assert.equal((await cold.json()).storage.state, 'not_initialized');
       assert.equal(existsSync(path.join(directory, 'northstar.sqlite')), false);
       openMarketDatabase().close();
-      const ready = GET();
+      const ready = GET(new Request('http://localhost/api/health'));
       assert.equal(ready.status, 200);
       assert.equal((await ready.json()).storage.state, 'ready');
 
@@ -27,12 +27,12 @@ test('health endpoint distinguishes readable storage from an unusable data direc
       } finally {
         cache.close();
       }
-      const incomplete = GET();
+      const incomplete = GET(new Request('http://localhost/api/health'));
       assert.equal(incomplete.status, 503);
       assert.equal((await incomplete.json()).storage.issue, 'SCHEMA_INCOMPLETE');
 
       process.env.NORTHSTAR_DATA_DIR = db.name;
-      const failed = GET();
+      const failed = GET(new Request('http://localhost/api/health'));
       assert.equal(failed.status, 503);
       const health = await failed.json();
       assert.equal(health.storage.state, 'unavailable');
@@ -55,7 +55,7 @@ test('an invalid inactive model configuration does not take the quote cache offl
       process.env.NORTHSTAR_DATA_DIR = directory;
       process.env.DEEPSEEK_BASE_URL = 'https://example.com';
       openMarketDatabase().close();
-      const response = GET();
+      const response = GET(new Request('http://localhost/api/health'));
       const health = await response.json();
       assert.equal(response.status, 200);
       assert.equal(health.storage.state, 'ready');

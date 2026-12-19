@@ -391,7 +391,7 @@ export default async function guides({
   );
   for (const [asset, title, links, boundary] of [
     ['bnb', 'BSC 质押规模与验证者参与', 2, '总览计数不能代替质押集中度'],
-    ['hype', 'HYPE 质押规模与服务商分布', 3, 'Providers 不是完整的共识投票权分布'],
+    ['hype', 'HYPE 质押规模与服务商分布', 2, '服务商列表无法反映完整的共识投票权分布'],
   ]) {
     await navigate(`/assets/${asset}`, '#metric-staking');
     assert.equal(await evaluate("document.querySelector('#metric-staking h3').innerText"), title);

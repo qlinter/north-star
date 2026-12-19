@@ -56,6 +56,12 @@ export function ReadingProgress({
               已读 {read.length}/{metrics.length} · 关注 {followed.length}
             </span>
           </summary>
+          <progress
+            className="reading-meter"
+            value={read.length}
+            max={metrics.length}
+            aria-label={asset.symbol + ' 已读指标'}
+          />
           <nav className="guide-jump" aria-label="指标目录">
             {groups.map((group, i) => (
               <div key={group}>

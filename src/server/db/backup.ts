@@ -1,10 +1,11 @@
 import 'server-only';
 import Database from 'better-sqlite3';
 import { mkdirSync, writeFileSync } from 'node:fs';
-import { mkdir, readFile, writeFile } from 'node:fs/promises';
-import { createHash, randomUUID } from 'node:crypto';
+import { mkdir, mkdtemp, readFile, writeFile } from 'node:fs/promises';
+import { createHash, randomBytes } from 'node:crypto';
 import path from 'node:path';
-import { schemaVersion, marketTables, durableTables, supportedBackupSchema } from './schema.ts';
+import { checkRequestRecords } from './request-records.ts';
+import { hasSchema, supportedBackupSchema } from './schema.ts';
 
 export const hash = (bytes: string | Uint8Array) =>
   createHash('sha256').update(bytes).digest('hex');
@@ -24,6 +25,7 @@ export function inspectDatabase(filename: string) {
     return db.transaction(() => {
       const schema = db.pragma('user_version', { simple: true });
       if (!supportedBackupSchema(schema)) throw new BackupError('UNSUPPORTED_SCHEMA');
+      if (!hasSchema(db, schema)) throw new BackupError('SCHEMA_INCOMPLETE');
       if (
         db.pragma('integrity_check', { simple: true }) !== 'ok' ||
         (db.pragma('foreign_key_check') as unknown[]).length
@@ -35,11 +37,11 @@ export function inspectDatabase(filename: string) {
         )
         .pluck()
         .all() as string[];
-      if (
-        schema === schemaVersion &&
-        [...marketTables, ...durableTables].some((name) => !names.includes(name))
-      )
-        throw new BackupError('SCHEMA_INCOMPLETE');
+      try {
+        checkRequestRecords(db, schema);
+      } catch {
+        throw new BackupError('REQUEST_REFERENCE_FAILED');
+      }
       const records = Object.fromEntries(
         names.map((name) => [
           name,
@@ -74,11 +76,10 @@ export async function createStorageBackup(
     if (!supportedBackupSchema(db.pragma('user_version', { simple: true })))
       throw new BackupError('UNSUPPORTED_SCHEMA');
     await mkdir(backupRoot, { recursive: true });
-    const directory = path.resolve(
-      backupRoot,
-      `manual-${new Date().toISOString().replaceAll(':', '-')}-${randomUUID()}`,
-    );
-    await mkdir(directory);
+    // SQLite on Windows needs room for its own journal suffix. mkdtemp creates
+    // the directory exclusively and keeps the sortable timestamp without a long UUID.
+    const stamp = new Date().toISOString().replaceAll(':', '-');
+    const directory = await mkdtemp(path.resolve(backupRoot, 'manual-' + stamp + '-'));
     const filename = path.join(directory, 'northstar.sqlite');
     const started = Date.now();
     await db.backup(filename, {
@@ -108,7 +109,7 @@ export function backupDatabase(db: Database.Database) {
   mkdirSync(directory, { recursive: true });
   const target = path.join(
     directory,
-    `schema-${db.pragma('user_version', { simple: true })}-${randomUUID()}.sqlite`,
+    `schema-${db.pragma('user_version', { simple: true })}-${randomBytes(12).toString('base64url')}.sqlite`,
   );
   // SQLite creates a consistent copy including committed WAL data, without copying a live file.
   db.prepare('VACUUM INTO ?').run(target);

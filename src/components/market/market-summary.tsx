@@ -3,6 +3,9 @@ import Link from 'next/link';
 import { VisitBaseline } from './market-changes';
 import { useEffect, useState } from 'react';
 import { z } from 'zod';
+import { findAsset } from '../../config/assets';
+import { AssetIcon } from '../ui';
+import { Icon } from '../icon';
 import { assetEvents } from '../../config/asset-events';
 import { eventStatusLabels } from '../../shared/asset-events';
 import { biggestChange, marketBreadth, upcoming } from '../../shared/overview';
@@ -104,18 +107,34 @@ export function MarketSummary({
     cap = biggestChange(comparison.rows, 'marketCap');
   const mover = (row: typeof price) =>
     row ? row.asset.toUpperCase() + ' ' + row.percent : '暂无可比数据';
-  const top = (row: typeof day, label: string) => (
-    <Link href={row ? '/assets/' + row.slug : '/overview#quotes'}>
-      <span>{label} 最强</span>
-      <strong>{row?.slug.toUpperCase() ?? '—'}</strong>
-      {row && <small className={changeClass(row.value.value)}>{formatted(row.value)}</small>}
-    </Link>
-  );
+  const top = (row: typeof day, label: string) => {
+    const asset = row && findAsset(row.slug);
+    return (
+      <Link href={row ? '/assets/' + row.slug : '/overview#quotes'}>
+        <span>
+          <Icon name="rise" size={16} />
+          {label} 最强
+        </span>
+        <strong>
+          {asset && <AssetIcon asset={asset} size={24} />}
+          {asset?.symbol ?? '—'}
+        </strong>
+        {row ? (
+          <small className={changeClass(row.value.value)}>{formatted(row.value)}</small>
+        ) : (
+          <small>暂无有效涨跌</small>
+        )}
+      </Link>
+    );
+  };
   return (
     <section className="market-summary" aria-label="市场概况">
       <div className="summary-grid">
-        <a href="#quotes">
-          <span>24h 涨跌</span>
+        <a href="#quotes" className="breadth">
+          <span>
+            <Icon name="activity" size={16} />
+            24h 涨跌
+          </span>
           <strong>
             {!day ? (
               '—'
@@ -125,6 +144,16 @@ export function MarketSummary({
               </>
             )}
           </strong>
+          <div className="breadth-track" aria-hidden="true">
+            {Array.from({ length: rows.size }, (_, i) => (
+              <i
+                key={i}
+                data-move={
+                  i < up ? 'up' : i < up + down ? 'down' : i < up + down + flat ? 'flat' : 'missing'
+                }
+              />
+            ))}
+          </div>
           <small>
             {flat} 持平{missing > 0 && ' · ' + missing + ' 缺失'}
           </small>
@@ -132,7 +161,9 @@ export function MarketSummary({
         {top(day, '24h')}
         {top(week, '7d')}
         <a href="#recent-events">
-          <span>7 日内计划</span>
+          <span>
+            <Icon name="calendar" size={16} />7 日内计划
+          </span>
           <strong>{events.length} 项</strong>
           <small>
             {events.length ? events[0].asset.toUpperCase() + ' · ' + events[0].date : '近期事件 →'}
@@ -140,7 +171,10 @@ export function MarketSummary({
         </a>
         <div>
           <Link href="/topics?view=followed">
-            <span>研究进度</span>
+            <span>
+              <Icon name="bookmark" size={16} />
+              研究进度
+            </span>
             <strong>关注 {followed.length} 项</strong>
           </Link>
           {resume ? (
@@ -164,7 +198,12 @@ export function MarketSummary({
         }
       >
         <div className="digest-heading">
-          {(comparison.state.baseline || !!previous) && <h2>自上次查看以来</h2>}
+          {(comparison.state.baseline || !!previous) && (
+            <h2>
+              <Icon name="clock" size={15} />
+              自上次查看以来
+            </h2>
+          )}
           <VisitBaseline comparison={comparison} />
         </div>
         {comparison.state.baseline ? (

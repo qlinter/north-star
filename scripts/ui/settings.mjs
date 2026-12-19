@@ -1,4 +1,6 @@
 import assert from 'node:assert/strict';
+import { execFile } from 'node:child_process';
+import { promisify } from 'node:util';
 import { readFile, readdir } from 'node:fs/promises';
 import path from 'node:path';
 import Database from 'better-sqlite3';
@@ -8,6 +10,7 @@ import { sourceMaintenanceReport } from '../../src/shared/source-maintenance.ts'
 import { marketColumns, overviewColumns } from '../../src/shared/market-policy.ts';
 
 export default async function settings({
+  fullRun,
   root,
   output,
   version,
@@ -115,16 +118,20 @@ export default async function settings({
     ),
     true,
   );
-  const jump = await evaluate(
-    "document.querySelector('.maintenance-context a[href*=metric-]').getAttribute('href')",
-  );
+  const selector = expectedItems.some((task) => task.uses.some((use) => use.category === 'metric'))
+    ? '.maintenance-context a[href*=metric-]'
+    : '.maintenance-context a';
+  const jump = await evaluate(`document.querySelector('${selector}')?.getAttribute('href')`);
   await evaluate("document.querySelector('.content-maintenance').scrollIntoView({block:'start'})");
   await screenshot('settings-maintenance-desktop.png', false);
-  await evaluate("document.querySelector('.maintenance-context a[href*=metric-]').click()");
-  await until(
-    () => evaluate('location.pathname+location.hash === ' + JSON.stringify(jump)),
-    'maintenance context jump',
-  );
+  if (expectedItems.length) {
+    assert.ok(jump, 'maintenance tasks link back to their reading context');
+    await evaluate(`document.querySelector('${selector}').click()`);
+    await until(
+      () => evaluate('location.pathname+location.hash === ' + JSON.stringify(jump)),
+      'maintenance context jump',
+    );
+  }
   assert.equal(
     requests.filter((r) => r.method === 'POST').length,
     beforeContent,
@@ -197,5 +204,19 @@ export default async function settings({
       ),
     'storage backup',
   );
-  checks.push('guarded local backup through settings with a validated manifest');
+  await promisify(execFile)(
+    process.execPath,
+    [
+      '--conditions=react-server',
+      'tests/fixtures/ui-restore.mjs',
+      dataDir,
+      fullRun ? 'with-journal' : 'without-journal',
+    ],
+    { cwd: root, windowsHide: true, timeout: 60000 },
+  );
+  checks.push(
+    fullRun
+      ? 'settings backup restores both journal revisions, identical snapshots and fixed observations in isolation'
+      : 'settings backup restores a readable cache and explicitly reports empty note history',
+  );
 }

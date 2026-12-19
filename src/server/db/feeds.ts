@@ -27,12 +27,12 @@ function readDashboard(db: Database.Database, now: string, guideOnly: boolean): 
       .prepare("SELECT value FROM feed_meta WHERE key='worker_heartbeat'")
       .get() as { value: string } | undefined;
     const read = db.prepare(
-      'SELECT * FROM feed_observations WHERE binding_id=? AND available_at<=? ORDER BY observed_at DESC, revision DESC LIMIT 1',
+      'SELECT * FROM feed_observations WHERE binding_id=? AND available_at<=? AND observed_at<=? AND (source_published_at IS NULL OR source_published_at<=?) ORDER BY observed_at DESC, revision DESC LIMIT 1',
     );
     const values = feedBindings
       .filter((binding) => (guideOnly ? isGuideJob(binding.job) : !isHistoryJob(binding.job)))
       .map((binding) => {
-        const row = read.get(binding.id, now) as
+        const row = read.get(binding.id, now, now, now) as
           | {
               id: string;
               value: string;

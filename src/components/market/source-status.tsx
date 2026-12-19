@@ -5,6 +5,7 @@ import type { LocalIssue } from '../../shared/storage';
 import type { DataDiagnostics } from '../../shared/data-diagnostics';
 import { useDataDiagnostics } from './use-data-diagnostics';
 import { dateLabel } from './format';
+import { Icon } from '../icon';
 import { ExternalLink } from '../external-link';
 import { marketCoverage } from '../../shared/market-policy';
 import { useData } from './data-provider';
@@ -47,22 +48,28 @@ export function SourceStatus({ initial }: { initial: DataDiagnostics }) {
   return (
     <section className="panel source-panel">
       <div className="section-heading">
-        <h2>数据状态</h2>
+        <h2 className="status-title">
+          <Icon name="activity" size={20} />
+          数据状态
+        </h2>
       </div>
       <div className="diagnostic-summary">
         <div className="diagnostic-health">
-          <span className="badge">
+          <span className="badge" data-status={updateFailed ? 'unknown' : report.storage.state}>
             {updateFailed
               ? '上次缓存状态'
               : report.storage.state === 'ready'
                 ? '缓存可读取'
                 : '缓存不可读'}
           </span>
-          <span className="badge">
+          <span className="badge" data-status={updateFailed ? 'unknown' : worker}>
             {updateFailed ? '后台状态待核对' : workerNames[report.worker.state]}
           </span>
           {coverage && (
-            <span className="badge">
+            <span
+              className="badge"
+              data-status={updateFailed || starting ? 'unknown' : hasGaps ? 'partial' : 'ready'}
+            >
               {starting && worker !== 'disabled'
                 ? '启动更新中'
                 : hasGaps
@@ -95,6 +102,14 @@ export function SourceStatus({ initial }: { initial: DataDiagnostics }) {
             {!starting && worker === 'offline' && ' · 持续离线时请重启应用。'}
           </p>
         )}
+        {report.storage.state === 'ready' && coverage && coverage.total > 0 && (
+          <progress
+            className="coverage-meter"
+            aria-label="有效行情覆盖"
+            value={coverage.fresh}
+            max={coverage.total}
+          />
+        )}
         {exportError && (
           <p role="alert" className="source-error">
             {exportError}
@@ -115,7 +130,7 @@ export function SourceStatus({ initial }: { initial: DataDiagnostics }) {
                 <ExternalLink href={definition.url}>
                   <strong>{definition.name}</strong>
                 </ExternalLink>
-                <span className="badge">
+                <span className="badge" data-status={source.issue ? 'failed' : source.state}>
                   {source.issue?.code === 'RATE_LIMITED' ? '来源限流' : stateNames[source.state]}
                 </span>
               </div>

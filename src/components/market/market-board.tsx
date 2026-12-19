@@ -16,6 +16,7 @@ import {
 } from '../../shared/market-policy';
 import { useData } from './data-provider';
 import { AssetIdentity, PageHeading } from '../ui';
+import { Icon } from '../icon';
 import { Value } from './feed-value';
 import { dateLabel, sameDisplayMinute, commonPriceSource } from './format';
 import { RefreshControl } from './refresh-control';
@@ -167,7 +168,14 @@ export function MarketBoard(props: OverviewData) {
   return (
     <>
       <div className="overview-heading">
-        <PageHeading title="市场总览" />
+        <PageHeading
+          title="市场总览"
+          description={
+            <>
+              <time dateTime={props.observations.asOf}>{props.observations.asOf}</time> · 北京时间
+            </>
+          }
+        />
         <div className="overview-toolbar">
           <RefreshControl />
         </div>
@@ -181,8 +189,15 @@ export function MarketBoard(props: OverviewData) {
       >
         <div className="market-panel-heading">
           <div className="market-panel-title">
-            <h2>标的行情</h2>
-            <span className="market-coverage" aria-live="polite">
+            <h2>
+              <Icon name="chart" />
+              标的行情
+            </h2>
+            <span
+              className="market-coverage"
+              aria-live="polite"
+              data-complete={assetsWithPrice === rows.length}
+            >
               {data ? `${assetsWithPrice} / ${rows.length} 报价有效` : '暂无行情'}
             </span>
           </div>
@@ -193,6 +208,7 @@ export function MarketBoard(props: OverviewData) {
               </button>
             )}
             <button type="button" aria-pressed={compact} onClick={() => setCompact(!compact)}>
+              <Icon name="rows" size={15} />
               {compact ? '标准行距' : '紧凑行距'}
             </button>
           </div>
@@ -206,20 +222,33 @@ export function MarketBoard(props: OverviewData) {
             </span>
             {sharedPrice && <span>价格来源 {sharedPrice}</span>}
             {error && <span>连接中断，按来源时间判断有效期</span>}
-            {!starting && gaps > 0 && <span>{gaps} 项缺口</span>}
+            {!starting && gaps > 0 && <span className="quote-gaps">{gaps} 项缺口</span>}
             {data.worker_disabled && !error && <span>自动更新已暂停</span>}
           </div>
         )}
-        <div className="table-scroll" tabIndex={0} role="region" aria-label="标的行情表格">
+        <div
+          className="table-scroll"
+          tabIndex={0}
+          role="region"
+          aria-label="标的行情表格，可横向滚动"
+        >
           <table className="market-quotes-table">
             <caption className="sr-only">标的最新聚合行情</caption>
             <colgroup>
               <col className="market-col-asset" />
-              <col className="market-col-metric" span={overviewColumns.length} />
+              {overviewColumns.map((metric) => (
+                <col key={metric} className="market-col-metric" data-column={metric} />
+              ))}
             </colgroup>
             <thead>
               <tr>
-                <th>标的</th>
+                <th scope="col">
+                  标的
+                  <span className="table-hint" aria-hidden="true">
+                    {' '}
+                    ↔
+                  </span>
+                </th>
                 {overviewColumns.map((metric) => (
                   <th
                     key={metric}

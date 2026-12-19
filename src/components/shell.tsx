@@ -1,16 +1,53 @@
 'use client';
 import Link from 'next/link';
+import Image from 'next/image';
 import { usePathname } from 'next/navigation';
 import { useRef, useEffect, useState } from 'react';
 import { appVersion } from '../shared/version';
 import { Icon } from './icon';
 import { QuickSearch } from './quick-search';
+import { AssetIcon } from './ui';
+import { useLibrary } from './guide/library';
+import { useAssetOrder } from './asset-order/use-order';
 
 const themes = [
   ['system', '跟随系统'],
   ['light', '浅色'],
   ['dark', '深色'],
 ] as const;
+function GuideShortcuts({ pathname }: { pathname: string }) {
+  const { items, progress } = useLibrary();
+  const { orderedAssets } = useAssetOrder();
+  return (
+    <nav className="guide-shortcuts" aria-label="标的指南">
+      <div aria-hidden="true">
+        <span>标的指南</span>
+        <span>已读</span>
+      </div>
+      {orderedAssets.map((asset) => {
+        const href = '/assets/' + asset.slug;
+        const read = progress[asset.slug].read.length;
+        const total = items.filter((i) => i.slug === asset.slug).length;
+        return (
+          <Link
+            key={asset.id}
+            href={href}
+            prefetch={false}
+            title={asset.name + ' · 已读 ' + read + '/' + total}
+            aria-current={pathname === href ? 'page' : undefined}
+            aria-label={asset.symbol + ' 指南，已读 ' + read + ' 项，共 ' + total + ' 项'}
+          >
+            <AssetIcon asset={asset} size={22} />
+            <span>{asset.symbol}</span>
+            <span className="rail-count">
+              {read}/{total}
+            </span>
+          </Link>
+        );
+      })}
+    </nav>
+  );
+}
 const routes = [
   ['/overview', '总览', 'chart'],
   ['/assets', '标的', 'grid'],
@@ -60,9 +97,14 @@ export function Shell({ children }: { children: React.ReactNode }) {
       </a>
       <header className="site-header">
         <Link className="brand" href="/overview" prefetch={false} aria-label="NorthStar 总览">
-          <span className="brand-mark">
-            <Icon name="star" size={23} />
-          </span>
+          <Image
+            src="/northstar.svg"
+            className="brand-mark"
+            alt=""
+            width={36}
+            height={36}
+            unoptimized
+          />
           <span>NorthStar</span>
         </Link>
         <button
@@ -72,7 +114,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
           onClick={() => dialog.current?.showModal()}
         >
           <Icon name="search" size={17} />
-          <span>搜索</span>
+          <span>全局搜索</span>
           <kbd>Ctrl K</kbd>
         </button>
         <nav className="primary-nav" aria-label="主导航">
@@ -81,7 +123,8 @@ export function Shell({ children }: { children: React.ReactNode }) {
               href={href}
               prefetch={false}
               key={href}
-              aria-current={pathname.startsWith(href) ? 'page' : undefined}
+              aria-current={pathname === href ? 'page' : undefined}
+              data-section={pathname.startsWith(href + '/') || undefined}
               title={title}
               aria-label={title}
             >
@@ -90,6 +133,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
             </Link>
           ))}
         </nav>
+        <GuideShortcuts pathname={pathname} />
         <div className="header-actions">
           <button
             title={modeLabel}
@@ -133,6 +177,9 @@ export function Shell({ children }: { children: React.ReactNode }) {
         <main id="main">{children}</main>
         <footer>
           <span>NorthStar v{appVersion}</span>
+          <a href="#main">
+            回到顶部 <span aria-hidden="true">↑</span>
+          </a>
         </footer>
       </div>
     </>

@@ -1,5 +1,6 @@
 import 'server-only';
 import type Database from 'better-sqlite3';
+import { checkRequestRecords } from './request-records.ts';
 import { createHash } from 'node:crypto';
 import {
   assetProfiles,
@@ -83,6 +84,7 @@ export function saveLayout(db: Database.Database, asset: string, input: unknown)
       if (prior) {
         if (prior.payload_hash !== digest)
           throw new JournalError('CONFLICT', '此请求标识已用于另一份布局。');
+        checkRequestRecords(db, 3, value.request_id);
         return JSON.parse(prior.response) as SavedLayout;
       }
       const { profile, layout } = readWorkspace(db, asset);

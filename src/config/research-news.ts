@@ -21,7 +21,7 @@ export const researchNews: ResearchNews[] = [
       'Aave 公告介绍 Ethereum 上的三个新市场及外部风险管理角色；阅读时区分具体市场、抵押规则与协议整体。',
     kind: 'official',
     publishedAt: '2026-10-22',
-    reviewedAt: '2026-10-28',
+    reviewedAt: '2026-12-19',
     source: { label: 'Aave Labs', url: 'https://aave.com/blog/sentora-aave-launch' },
   },
   {
@@ -32,7 +32,7 @@ export const researchNews: ResearchNews[] = [
       '研究文章讨论如何约束交易执行后的状态变化；EIP-7906 是候选方案，不代表已在主网启用或已确定纳入升级。',
     kind: 'official',
     publishedAt: '2026-10-05',
-    reviewedAt: '2026-10-28',
+    reviewedAt: '2026-12-19',
     source: {
       label: 'Ethereum Foundation',
       url: 'https://blog.ethereum.org/2026/10/05/transaction-assertions',

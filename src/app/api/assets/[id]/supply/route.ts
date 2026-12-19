@@ -1,10 +1,13 @@
+import { rejectNonlocalRead } from '../../../../../server/data/request-guard.ts';
 import { findAsset } from '../../../../../config/assets.ts';
 import { getAssetSupply } from '../../../../../server/asset-supply.ts';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
-export async function GET(_request: Request, context: { params: Promise<{ id: string }> }) {
+export async function GET(request: Request, context: { params: Promise<{ id: string }> }) {
+  const denied = rejectNonlocalRead(request);
+  if (denied) return denied;
   const { id } = await context.params;
   const asset = findAsset(id);
   const headers = { 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' };

@@ -1,9 +1,11 @@
 import 'server-only';
+import { errorResponse } from '../http.ts';
 import { timingSafeEqual } from 'node:crypto';
 function localOrigin(request: Request) {
   try {
     const url = new URL(request.url),
       host = request.headers.get('host') ?? url.host;
+    if (!/^(?:localhost|127\.0\.0\.1|\[::1\])(?::[0-9]{1,5})?$/i.test(host)) return null;
     const expected = `${url.protocol}//${host}`;
     const local = (value: string) =>
       ['localhost', '127.0.0.1', '[::1]'].includes(new URL(value).hostname);
@@ -21,6 +23,11 @@ export function validLocalRead(request: Request) {
     (!origin || origin === expected) &&
     (!site || ['same-origin', 'none'].includes(site)),
   );
+}
+export function rejectNonlocalRead(request: Request) {
+  return validLocalRead(request)
+    ? null
+    : errorResponse('INVALID_REQUEST', '请从本机工作台读取数据。', 403);
 }
 export function validLocalWrite(request: Request, token: string) {
   const expectedOrigin = localOrigin(request);

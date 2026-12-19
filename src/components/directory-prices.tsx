@@ -1,11 +1,12 @@
 'use client';
 import { useState, useEffect } from 'react';
-import type { DirectoryQuotes } from '../shared/directory-quotes';
+import { expireDirectory, type DirectoryQuotes } from '../shared/directory-quotes';
 import { changeClass, formatted, dateLabel } from './market/format';
 import { sourceById } from '../config/market-catalog';
 
 type Quote = DirectoryQuotes['quotes'][number];
-export function useQuotes() {
+export function useQuotes(now: number) {
+  const [failed, setFailed] = useState(false);
   const [data, setData] = useState<DirectoryQuotes | null>();
   useEffect(() => {
     let controller: AbortController | undefined;
@@ -16,13 +17,20 @@ export function useQuotes() {
       controller = request;
       try {
         const response = await fetch('/api/assets/quotes', {
-          signal: request.signal,
+          signal: AbortSignal.any([request.signal, AbortSignal.timeout(10000)]),
           cache: 'no-store',
         });
-        const next = response.ok ? await response.json() : null;
-        if (!request.signal.aborted) setData(next);
+        if (!response.ok) throw new Error('读取失败');
+        const next: DirectoryQuotes = await response.json();
+        if (!request.signal.aborted) {
+          setData(next);
+          setFailed(false);
+        }
       } catch {
-        if (!request.signal.aborted) setData(null);
+        if (!request.signal.aborted) {
+          setFailed(true);
+          setData((current) => current ?? null);
+        }
       }
     }
     void read();
@@ -34,7 +42,10 @@ export function useQuotes() {
       document.removeEventListener('visibilitychange', read);
     };
   }, []);
-  return data;
+  return {
+    data: data ? expireDirectory(data, Math.max(now, Date.parse(data.asOf))) : data,
+    failed,
+  };
 }
 export function hasTrend({ points }: Quote) {
   return points.some((p, i) => p && points[i - 1]);
@@ -90,7 +101,14 @@ export function DirectoryPrices({ quote, showTrend }: { quote?: Quote; showTrend
         quote &&
         price &&
         points &&
-        (hasTrend(quote) ? <MiniTrend points={points} /> : <small>7 日记录不足</small>)}
+        (hasTrend(quote) ? (
+          <div className="asset-trend">
+            <MiniTrend points={points} />
+            <small>近 7 日</small>
+          </div>
+        ) : (
+          <small>7 日记录不足</small>
+        ))}
     </div>
   );
 }

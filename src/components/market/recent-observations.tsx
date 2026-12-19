@@ -2,6 +2,7 @@
 import type { IndustryFeed } from './use-industry-news';
 import Link from 'next/link';
 import { ExternalLink } from '../external-link';
+import { Icon } from '../icon';
 import { IndustryNews } from './industry-news';
 import { recentObservations, eventWindow } from '../../shared/recent-observations';
 import { eventStatusLabels, eventDateLabels, isPendingEvent } from '../../shared/asset-events';
@@ -98,7 +99,10 @@ export function RecentObservations({
         aria-labelledby="recent-events-title"
       >
         <header className="module-heading">
-          <h2 id="recent-events-title">近期事件</h2>
+          <h2 id="recent-events-title">
+            <Icon name="calendar" size={19} />
+            近期事件
+          </h2>
           <span className="module-meta">
             {data.events.length} 项 · {data.pending} 项待确认
           </span>

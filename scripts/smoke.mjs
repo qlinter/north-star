@@ -4,6 +4,24 @@ import { assets } from '../src/config/assets.ts';
 const base = new URL(process.argv[2] || 'http://127.0.0.1:3000');
 if (!['127.0.0.1', 'localhost', '[::1]'].includes(base.hostname))
   throw new Error('Smoke checks are restricted to the local app');
+for (const route of [
+  '/api/dashboard',
+  '/api/assets/quotes',
+  '/api/assets/btc/supply',
+  '/api/assets/btc/layout',
+  '/api/datasets/test',
+  '/api/research/notes',
+  '/api/research/notes/test',
+  '/api/history/btc/test',
+  '/api/health',
+  '/api/diagnostics',
+  '/api/news',
+]) {
+  const response = await fetch(new URL(route, base), {
+    headers: { origin: 'https://example.com' },
+  });
+  assert.equal(response.status, 403, route);
+}
 const feedResponse = await fetch(new URL('/api/dashboard', base));
 assert.equal(feedResponse.status, 200);
 const healthResponse = await fetch(new URL('/api/health', base));
@@ -36,8 +54,10 @@ for (const created of [true, false]) {
     headers: refreshHeaders,
     body: refreshBody,
   });
-  assert.equal(response.status, 202);
-  assert.equal((await response.json()).created, created);
+  assert.equal(response.status, feed.dashboard.worker_disabled ? 200 : 202);
+  const result = await response.json();
+  assert.equal(result.created, feed.dashboard.worker_disabled ? false : created);
+  if (feed.dashboard.worker_disabled) assert.equal(result.paused, true);
 }
 const root = await fetch(base, { redirect: 'manual' });
 assert.equal(root.status, 307);

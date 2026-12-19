@@ -76,3 +76,33 @@ test('leaving during pending collection cancels the wait and prevents later cach
   );
   assert.equal(calls, 3);
 });
+
+test('startup and manual refresh share one overall deadline including the initial read', async (t) => {
+  const original = AbortSignal.timeout;
+  let budget;
+  t.mock.method(AbortSignal, 'timeout', (ms) => {
+    if (ms !== 45000) return original(ms);
+    assert.equal(budget, undefined);
+    budget = new AbortController();
+    return budget.signal;
+  });
+  for (const startup of [false, true]) {
+    budget = undefined;
+    const cached = snapshot('running', '1');
+    let calls = 0;
+    const res = await updateMarketData(
+      new AbortController().signal,
+      () => {},
+      async (_, options) => {
+        assert.ok(budget);
+        calls++;
+        if (calls === 1) return json(cached);
+        budget.abort();
+        options.signal.throwIfAborted();
+      },
+      { startup },
+    );
+    assert.deepEqual(res, { data: cached, pending: true });
+    assert.equal(calls, 2);
+  }
+});

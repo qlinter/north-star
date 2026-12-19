@@ -1,7 +1,7 @@
 import 'server-only';
 import { ZodError } from 'zod';
 import { csrfToken, withFeedDatabase } from '../db/feed-database.ts';
-import { validLocalWrite } from '../data/request-guard.ts';
+import { validLocalRead, validLocalWrite } from '../data/request-guard.ts';
 import { errorResponse, readJsonBody } from '../http.ts';
 import { JournalError } from './journal.ts';
 
@@ -20,7 +20,7 @@ export function journalFailure(error: unknown, area = '研究') {
   return errorResponse('STORAGE_UNAVAILABLE', `本地${area}数据暂不可用，草稿仍保留。`, 503, true);
 }
 export async function journalBody(request: Request, area = '研究', limit = 512 * 1024) {
-  if (!validLocalWrite(request, withFeedDatabase(csrfToken)))
+  if (!validLocalRead(request) || !validLocalWrite(request, withFeedDatabase(csrfToken)))
     return { response: errorResponse('INVALID_REQUEST', `请从本机工作台保存${area}。`, 403) };
   return readJsonBody(request, limit, `${area}请求过大。`);
 }

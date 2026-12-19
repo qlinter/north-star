@@ -7,6 +7,7 @@ import { researchTopics } from '../src/config/research-topics.ts';
 import { feedBindings } from '../src/config/feeds.ts';
 import { selectMarketRows } from '../src/shared/market-policy.ts';
 import { marketBreadth, upcoming, biggestChange } from '../src/shared/overview.ts';
+import { expireDirectory } from '../src/shared/directory-quotes.ts';
 import { directoryQuotes } from '../src/server/directory-quotes.ts';
 import { prepareMarketDatabase } from '../src/server/db/feed-database.ts';
 
@@ -92,6 +93,20 @@ test('directory reads sparse weekly prices from one binding and does not write',
     seed('now', 0, '100');
     seed('other', 8, '190', 'coingecko');
     seed('previous', 15, '90');
+    const revised = new Date(Date.parse(now) - 15 * 3600000).toISOString();
+    db.prepare(
+      'INSERT INTO feed_observations (id,binding_id,value,observed_at,source_published_at,fetched_at,available_at,revision,response_sha256,adapter_version) VALUES (?,?,?,?,?,?,?,2,?,?)',
+    ).run(
+      'revised',
+      'coinmarketcap:btc:price:v1',
+      '93',
+      revised,
+      revised,
+      now,
+      now,
+      'c'.repeat(64),
+      'late-test',
+    );
     seed('older', 16, '80');
     seed('expired', 169, '120');
     seed('future', 25, '200', 'coinmarketcap', 30);
@@ -129,4 +144,24 @@ test('small changes retain direction while a flat quote stays zero', () => {
   assert.equal(percent('-0.0000017'), '-0.0002%');
   assert.equal(percent('0'), '0%');
   assert.equal(percent('0.01745'), '+1.75%');
+});
+
+test('directory independently ages prices, changes and trends without a new response', () => {
+  const now = Date.now(),
+    observed_at = new Date(now).toISOString();
+  const price = { value: '12', observed_at, maxAgeSeconds: 900 };
+  const data = {
+    asOf: observed_at,
+    quotes: [
+      { price, week: price, day: { ...price, maxAgeSeconds: 1000 }, points: [{ x: 0, y: 1 }] },
+    ],
+  };
+  const at = (offset) => expireDirectory(data, now + offset).quotes[0];
+  assert.equal(at(900000).price, price);
+  assert.equal(at(900001).price, undefined);
+  assert.equal(at(900001).week, undefined);
+  assert.equal(at(900001).day.value, '12');
+  assert.deepEqual(at(900001).points, []);
+  assert.equal(at(-1).price, undefined);
+  assert.equal(data.quotes[0].points.length, 1);
 });

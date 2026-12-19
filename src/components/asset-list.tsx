@@ -2,7 +2,7 @@
 import Link from 'next/link';
 import { commonPriceSource } from './market/format';
 import { useState } from 'react';
-import { AssetIdentity } from './ui';
+import { AssetIdentity, PageHeading } from './ui';
 import { useAssetOrder } from './asset-order/use-order';
 import { useAssetDrag } from './asset-order/use-drag';
 import { AssetOrderFeedback } from './asset-order/feedback';
@@ -19,16 +19,20 @@ export function AssetList() {
   const [list, setList] = useState(false);
   const [selected, setSelected] = useState<string[]>([]);
   const { items, progress } = useLibrary();
-  const data = useQuotes();
+  const now = useClock(0, 1000);
+  const { data, failed } = useQuotes(now);
   const showTrend = !list && !!data?.quotes.some(hasTrend);
   const trendHint = !list && !showTrend && data?.quotes.some((q) => q.price);
-  const now = useClock(0);
+
   const sharedPrice = commonPriceSource(data?.quotes.map((q) => q.price) ?? []);
   const { events } = recentObservations(new Date(now));
   return (
     <>
       <div className="section-bar">
-        <h1>标的</h1>
+        <PageHeading
+          title="标的目录"
+          description={orderedAssets.length + ' 个标的 · ' + items.length + ' 项指标'}
+        />
         <div className="directory-actions">
           <div className="segmented">
             <button aria-pressed={!list} onClick={() => setList(false)}>
@@ -58,12 +62,12 @@ export function AssetList() {
           </div>
         </div>
       </div>
-      {(sharedPrice || trendHint || !data || selected.length > 0) && (
-        <div className="directory-meta">
-          <span>
-            {sharedPrice ??
-              (data === null ? '本地行情暂不可读' : data === undefined ? '读取行情…' : '')}
-          </span>
+      {(failed || sharedPrice || trendHint || !data || selected.length > 0) && (
+        <div className="directory-meta" role="status">
+          {(sharedPrice || !data) && (
+            <span>{sharedPrice ?? (data === null ? '本地行情暂不可读' : '读取行情…')}</span>
+          )}
+          {failed && data && <span role="status">行情读取中断 · 仅显示有效期内的缓存</span>}
           {trendHint && <span>7 日走势记录不足</span>}
           {!!selected.length && (
             <div className="selection">
@@ -114,13 +118,17 @@ export function AssetList() {
                   <AssetIdentity asset={asset} />
                   <span className="category">{asset.category}</span>
                 </div>
-                <div>
+                <div className="asset-quote">
                   <DirectoryPrices quote={quote} showTrend={showTrend} />
-                  {!sharedPrice && data && <small>{priceSource(quote)}</small>}
+                  {!sharedPrice && (
+                    <small>
+                      {data ? priceSource(quote) : data === null ? '行情不可读' : '读取中…'}
+                    </small>
+                  )}
                 </div>
                 <h2>{asset.question}</h2>
               </Link>
-              <label className="compare-check">
+              <label className="compare-check" title={checked ? '取消对比' : '加入对比'}>
                 <input
                   type="checkbox"
                   checked={checked}
@@ -130,7 +138,7 @@ export function AssetList() {
                   }
                 />
               </label>
-              <div className="card-groups">
+              <div className="card-groups" aria-label={asset.symbol + ' 指标分组'} role="group">
                 {asset.groups.map((group, i) => (
                   <Link key={group} href={'/assets/' + slug + '#group-' + (i + 1)}>
                     {group}
@@ -147,7 +155,10 @@ export function AssetList() {
                     value={read.length}
                     aria-label={asset.symbol + ' 阅读进度'}
                   />
-                  <span>关注 {followed.length}</span>
+                  <span>
+                    <Icon name="follow" size={14} />
+                    关注 {followed.length}
+                  </span>
                 </div>
                 {resume && (
                   <Link href={resume.href} title={resume.title}>
@@ -157,7 +168,12 @@ export function AssetList() {
               </div>
               <div className="card-event">
                 {event ? (
-                  <a href={'/assets/' + slug + '#event-' + event.id} title={event.title}>
+                  <a
+                    data-status={event.status}
+                    href={'/assets/' + slug + '#event-' + event.id}
+                    title={event.title}
+                  >
+                    <Icon name="calendar" size={14} />
                     {eventStatusLabels[event.status]} · {event.title}
                   </a>
                 ) : list ? (

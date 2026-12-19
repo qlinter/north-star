@@ -13,7 +13,10 @@ export default async function Settings() {
   ]);
   return (
     <>
-      <PageHeading title="工作台设置" />
+      <PageHeading
+        title="工作台设置"
+        description="查看行情覆盖和采集记录，管理本机备份与来源复核。"
+      />
       <SourceStatus initial={getDataDiagnostics()} />
       <StoragePanel initial={storage} />
       <ContentMaintenance report={maintenance} />

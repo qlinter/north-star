@@ -8,6 +8,7 @@ import type { IndustryFeed } from './use-industry-news';
 import { useNewsReading } from './news-reading';
 import { dateLabel as time } from './format';
 import { ExternalLink } from '../external-link';
+import { Icon } from '../icon';
 
 const pageSize = 8;
 
@@ -55,7 +56,10 @@ export function IndustryNews({
       aria-labelledby="research-news-title"
     >
       <header className="module-heading">
-        <h2 id="research-news-title">加密行业新闻</h2>
+        <h2 id="research-news-title">
+          <Icon name="news" size={19} />
+          加密行业新闻
+        </h2>
         <span className="module-meta" aria-live="polite">
           {data
             ? visible.length > limit

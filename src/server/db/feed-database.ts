@@ -1,4 +1,5 @@
 import 'server-only';
+import { isDeepStrictEqual } from 'node:util';
 import Database from 'better-sqlite3';
 import { mkdirSync } from 'node:fs';
 import path from 'node:path';
@@ -6,8 +7,9 @@ import { randomUUID } from 'node:crypto';
 import { feedBindings, jobs, sources } from '../../config/feeds.ts';
 import { guideJobIds, isGuideJob } from '../../config/guide-policy.ts';
 import { readStorageConfig } from '../config.ts';
+import { checkRequestRecords } from './request-records.ts';
 import { backupDatabase } from './backup.ts';
-import { schemaVersion, marketTables } from './schema.ts';
+import { schemaVersion, hasSchema } from './schema.ts';
 import { migrateResearch } from './research-schema.ts';
 import { migrateWorkspace } from './workspace.ts';
 import { migrateSourceReviews } from './source-reviews.ts';
@@ -20,29 +22,45 @@ const marketIndexes = `
   CREATE INDEX IF NOT EXISTS feed_runs_recent ON feed_runs(finished_at DESC);
 `;
 
-function bindingsChanged(db: Database.Database) {
+type StoredBinding = { source: string; definition: string };
+function assertCompatible(existing: StoredBinding, binding: (typeof feedBindings)[number]) {
+  if (existing.source === binding.source && existing.definition === JSON.stringify(binding)) return;
+  let prior;
+  try {
+    prior = { ...JSON.parse(existing.definition), label: binding.label, url: binding.url };
+  } catch {
+    prior = null;
+  }
+  if (existing.source !== binding.source || !isDeepStrictEqual(prior, binding))
+    throw new Error('Binding changed without a version increment');
+}
+function checkBindings(db: Database.Database, allowNew = false) {
   const rows = db
-    .prepare(`SELECT id, definition FROM feed_bindings WHERE id IN (${marketBindingParameters})`)
-    .all(...marketBindingIds) as { id: string; definition: string }[];
-  const definitions = new Map(rows.map((row) => [row.id, row.definition]));
-  return marketBindings.some((binding) => definitions.get(binding.id) !== JSON.stringify(binding));
+    .prepare(
+      `SELECT id, source, definition FROM feed_bindings WHERE id IN (${marketBindingParameters})`,
+    )
+    .all(...marketBindingIds) as (StoredBinding & { id: string })[];
+  const definitions = new Map(rows.map((row) => [row.id, row]));
+  let changed = false;
+  for (const binding of marketBindings) {
+    const existing = definitions.get(binding.id);
+    if (!existing && !allowNew) throw new Error('Market bindings incomplete');
+    if (existing) assertCompatible(existing, binding);
+    if (existing?.definition !== JSON.stringify(binding)) changed = true;
+  }
+  return changed;
 }
 
 function registerBindings(db: Database.Database, definitions: typeof feedBindings) {
   const addedJobs = new Set<string>();
-  const read = db.prepare('SELECT definition FROM feed_bindings WHERE id = ?');
+  const read = db.prepare('SELECT source, definition FROM feed_bindings WHERE id = ?');
   const write = db.prepare(
     'INSERT INTO feed_bindings VALUES (?, ?, ?) ON CONFLICT(id) DO UPDATE SET definition=excluded.definition WHERE definition<>excluded.definition',
   );
   for (const binding of definitions) {
-    const existing = read.get(binding.id) as { definition: string } | undefined;
-    // Copy and public-link repairs cannot change published metric semantics.
-    const prior = existing
-      ? { ...JSON.parse(existing.definition), label: binding.label, url: binding.url }
-      : null;
-    if (prior && JSON.stringify(prior) !== JSON.stringify(binding))
-      throw new Error('Binding changed without a version increment');
-    if (!existing) addedJobs.add(binding.job);
+    const existing = read.get(binding.id) as StoredBinding | undefined;
+    if (existing) assertCompatible(existing, binding);
+    else addedJobs.add(binding.job);
     write.run(binding.id, binding.source, JSON.stringify(binding));
   }
   return addedJobs;
@@ -56,17 +74,22 @@ function configureDatabase(db: Database.Database) {
 
 function readSchemaVersion(db: Database.Database) {
   const version = db.pragma('user_version', { simple: true }) as number;
-  if (version > schemaVersion) throw new Error('Unsupported database version');
+  if (version < 0 || version > schemaVersion) throw new Error('Unsupported database version');
   return version;
 }
 
 export function migrate(db: Database.Database) {
-  configureDatabase(db);
   migrateSchema(db, readSchemaVersion(db));
 }
 
 function migrateSchema(db: Database.Database, version: number) {
-  if (version > 0 && version < schemaVersion) backupDatabase(db);
+  if (!hasSchema(db, version)) throw new Error('Database schema incomplete');
+  if (version > 0) checkBindings(db, true);
+  if (version > 0 && version < schemaVersion) {
+    checkRequestRecords(db, version);
+    backupDatabase(db);
+  }
+  configureDatabase(db);
   db.transaction(() => {
     db.exec(`
       CREATE TABLE IF NOT EXISTS feed_meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);
@@ -134,19 +157,20 @@ export function openFeedDatabase() {
 // A v4 market read only needs the quote schema. Research/profile compatibility is
 // checked by the legacy routes, never on each homepage request or worker restart.
 export function prepareMarketDatabase(db: Database.Database) {
-  configureDatabase(db);
   const version = readSchemaVersion(db);
   if (version < schemaVersion) {
     migrateSchema(db, version);
     return;
   }
   validateMarketTables(db);
+  const changed = checkBindings(db, true);
+  configureDatabase(db);
   db.exec(marketIndexes);
   // A new display asset adds quote definitions to v4 without touching archived
   // profiles, observations or schema versions. Existing rows stay immutable.
   // Most opens only read existing quotes; avoid acquiring a write lock for an
   // unchanged catalog. Recheck inside the transaction when registration is needed.
-  if (bindingsChanged(db))
+  if (changed)
     db.transaction(() => {
       const addedJobs = registerBindings(db, marketBindings);
       const now = new Date().toISOString();
@@ -156,28 +180,20 @@ export function prepareMarketDatabase(db: Database.Database) {
            AND NOT EXISTS (SELECT 1 FROM feed_meta WHERE key='source_after:'||feed_jobs.source AND value>?)`,
         ).run(now, job, now);
     }).immediate();
-  validateMarketSchema(db);
+  if (changed) validateMarketSchema(db);
 }
 
 // Diagnostics use this read-only check without migration or journal-mode changes.
 export function validateMarketSchema(db: Database.Database) {
   validateMarketTables(db);
-  const bindingCount = db
-    .prepare(`SELECT count(*) AS count FROM feed_bindings WHERE id IN (${marketBindingParameters})`)
-    .get(...marketBindingIds) as { count: number };
-  if (bindingCount.count !== marketBindings.length) throw new Error('Market bindings incomplete');
+  checkBindings(db);
 }
 
 function validateMarketTables(db: Database.Database) {
   const version = readSchemaVersion(db);
   if (version > 0 && version < schemaVersion) throw new Error('Market upgrade required');
   if (version !== schemaVersion) throw new Error('Market schema incomplete');
-  const rows = db
-    .prepare(
-      `SELECT name FROM sqlite_master WHERE type='table' AND name IN (${marketTables.map(() => '?').join(',')})`,
-    )
-    .all(...marketTables) as { name: string }[];
-  if (rows.length !== marketTables.length) throw new Error('Market schema incomplete');
+  if (!hasSchema(db, version, true)) throw new Error('Market schema incomplete');
   const activeJobs = db
     .prepare(`SELECT id FROM feed_jobs WHERE id IN (${guideJobIds.map(() => '?').join(',')})`)
     .all(...guideJobIds) as { id: string }[];

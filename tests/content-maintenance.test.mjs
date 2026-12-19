@@ -6,6 +6,8 @@ import {
   contentMaintenanceList,
   readContentMaintenance,
 } from '../src/server/content-maintenance.ts';
+import { assetEvents } from '../src/config/asset-events.ts';
+import { isPendingEvent } from '../src/shared/asset-events.ts';
 import { sourceMaintenanceReport } from '../src/shared/source-maintenance.ts';
 
 test('content tasks merge URL contexts and reasons, sort overdue events first and share CLI counts', () => {
@@ -103,7 +105,15 @@ test('settings reads current records without writing or fetching and degrades cl
     );
     const report = await readContentMaintenance(new Date('2099-01-01T05:00:00Z'), root);
     assert.equal(report.state, 'ready');
-    assert.deepEqual(report.data.counts, { total: 3, due: 1, manual: 1, events: 2 });
+    const pending = Object.values(assetEvents)
+      .flat()
+      .filter((event) => isPendingEvent(event.status));
+    assert.deepEqual(report.data.counts, {
+      total: 1 + new Set(pending.map((event) => event.source.url)).size,
+      due: 1,
+      manual: 1,
+      events: pending.length,
+    });
     assert.ok(!JSON.stringify(report).includes(root));
     for (let i = 0; i < names.length; i++) {
       assert.equal(await readFile(path.join(directory, names[i]), 'utf8'), before[i].text);

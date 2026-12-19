@@ -23,6 +23,10 @@ export const SnapshotWrite = WriteRequest.extend({
     .max(125),
 });
 export const JournalWrite = NoteWrite.extend({ note_id: z.uuid(), snapshot_id: z.uuid() });
+export const JournalDraft = JournalWrite.omit({ request_id: true }).extend({
+  title: z.string().max(200),
+  pending_request_id: z.uuid().optional(),
+});
 export const JournalRead = NoteRead.extend({ snapshot_id: z.uuid() });
 export type JournalNote = z.infer<typeof JournalRead>;
 export type SnapshotEntry = {

@@ -6,6 +6,8 @@
 
 资料与供给的逐项证据见 [public-content-links.json](public-content-links.json)，核对周期见[分级规则](source-maintenance.md#当前复核规则)。
 
+2026-12-19 按基础资料所需的身份与用途复核了四个入口。[以太坊浏览器目录](https://ethereum.org/developers/docs/data-and-analytics/block-explorers/)列出 Etherscan，[BNB Chain 官方站](https://www.bnbchain.org/en)列出 BscScan，[Solana 集群说明](https://solana.com/developers/docs/references/clusters)列出 Solana Explorer。[Aave 代币文档](https://aave.com/docs/ecosystem/aave)的 Ethereum Mainnet 合约链接与配置地址一致。浏览器首页统计及合约实时数值此次未验收。
+
 | 标的 | 一手依据 | 本轮核对的展示事实 |
 | --- | --- | --- |
 | AAVE | [官方代币文档](https://aave.com/docs/ecosystem/aave)、[初始分配](https://governance.aave.com/t/welcome-to-aaves-governance-discussion/7) | AAVE 是 Ethereum ERC-20 治理代币，协议多链部署；初始总量 1600 万含 1300 万迁移与 300 万储备。DAO 回购进入生态储备，不自动销毁；不重复计算跨链桥接量。身份、合约入口与读取限制见[AAVE 接入记录](#aave-接入与示例池)。 |
@@ -48,14 +50,14 @@
 | 事件            | [V4 Ethereum 上线](https://aave.com/blog/aave-v4-live-ethereum)、[V4 Avalanche 上线](https://aave.com/blog/aave-v4-live-avalanche)                                                  | 官方原文明确已上线，分别为 2026-03-30、2026-07-15；不意味着所有 V3 市场已迁移。详见[事件来源](asset-event-sources.md)。                                                       |
 | 本地图标        | [官方品牌页](https://aave.com/brand)提供的 AAVE Avatar SVG                                                                                                                          | 仅将原始图形保存为静态 SVG、补充 xmlns 并整理内部 ID，保留原配色和路径；按原界面等比显示，无运行时外站图标请求。                                                              |
 
-### 2026-10-05 示例池核对
+### Ethereum Core V3 的 USDC 示例池
 
-新增的“资金利用率与可用流动性”和“存借利率与利率曲线”限定于 Ethereum V3 Core 的 USDC 示例池。
+2026-10-05 新增“资金利用率与可用流动性”和“存借利率与利率曲线”，两项都限定于这个示例池。
 
-- 官方 markets 页匿名呈现市场规模、总可用量、总借款及各资产利率；从该页的 USDC Details 打开 [Reserve overview](https://app.aave.com/reserve-overview/?underlyingAsset=0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48&marketName=proto_mainnet_v3)，可读取 Available liquidity、Utilization rate、Supply / Variable Borrow APY、历史 APR 图及 Interest rate model。
+- 2026-12-19，直接打开 [Reserve overview](https://app.aave.com/reserve-overview/?underlyingAsset=0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48&marketName=proto_mainnet_v3) 在独立会话出现客户端异常。经 [Markets](https://app.aave.com/markets/) → Core V3 → USDC → Details 进入同一地址，匿名核实流动性、利用率、存借 APY、历史曲线和利率模型当前 / 目标利用率。列表即时可借额与单池可用流动性分列。历史曲线按实际标签阅读。
 - 未登录、未连接钱包。个人信息区单独要求钱包，公共字段可读；没有保存私人头寸，也不将本次动态值写进页面或文档。
 - [市场字段文档](https://aave.com/docs/aave-v3/markets/data)与[存入机制](https://aave.com/help/supplying/supply-tokens)分别说明数据范围和利率因素。APY 与 APR、当前与目标利用率、资产池与协议整体明确区分。
 
-新增三个 URL 的证据记于 [指标来源记录](public-guide-links.json)，完整指南日期保持 2026-09-24。
+示例池、市场列表与机制说明的核对方法和日期见[指标来源记录](public-guide-links.json)。
 
 同期复查两条 V4 公告和 DefiLlama Combined 的 TVL、Active Loans、清算抵押品、费用收入与财库分类。运营费用仍是 2024 年数据，未采用。单池字段不能代表全协议，V3 与 V4 分开记录。

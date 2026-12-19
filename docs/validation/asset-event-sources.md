@@ -1,6 +1,8 @@
 # 事件与新闻来源
 
-核对日期：2026-10-05，11 条记录重新读取官方原文，具体来源与证据在 [public-content-links.json](public-content-links.json)。维护配置为 [asset-events.ts](../../src/config/asset-events.ts)，页面使用 [asset-events.tsx](../../src/components/guide/asset-events.tsx)。本轮按匿名页面内容核对，不把传输成功或搜索摘要单独作为发生证据；静态原文复核不等于外站交互验收。
+2026-12-19 复核了 Hoodi 测试网的执行记录和 Solana 的更新说明。Hoodi 已按事后证据确认，Rotor 保留为计划中、日期待定。下文的逐次记录保留各次核对时的状态。
+
+2026-10-05，11 条记录重新读取官方原文，具体来源与证据在 [public-content-links.json](public-content-links.json)。维护配置为 [asset-events.ts](../../src/config/asset-events.ts)，页面使用 [asset-events.tsx](../../src/components/guide/asset-events.tsx)。本轮按匿名页面内容核对，不把传输成功或搜索摘要单独作为发生证据；静态原文复核不等于外站交互验收。
 
 10-15 增量：重新读取 Alpenglow、Aave V4 Ethereum 与两篇 Hyper Foundation 原文。Alpenglow 官方已明确预期为 **10-21 约 15:00 UTC、epoch 1064**，主网状态仍为 Not activated；更新日期及核对日，保留计划中。另三条既有事件的日期与状态仍有原文支持；其余事件保留 10-05 核对日。下文 10-05 的日期待定描述是当时证据，不作为当前计划。
 
@@ -12,9 +14,9 @@
 
 | 标的 / 事项              | 页面时间与状态               | 官方依据及核对说明                                                                                                                                                                                                                                  |
 | ------------------------ | ---------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| ETH · Hoodi Glamsterdam | 2026-12-16，计划日期，计划中 | [基金会重新排期公告](https://blog.ethereum.org/2026/12/01/glamsterdam-hoodi-reschedule)将测试网激活安排在 epoch 143616，12 月 15 日 19:12:24 UTC，北京时间 12 月 16 日 03:12:24。主网日期未定。12-14 核对。 |
+| ETH · Hoodi Glamsterdam | 2026-12-16，发生日期，已确认 | [重排公告](https://blog.ethereum.org/2026/12/01/glamsterdam-hoodi-reschedule)排期为北京时间 12 月 16 日 03:12:24。[官方记录](https://pq.ethereum.org/library/)于 12 月 17 日确认分叉周期已最终确定，[epoch 143616](https://dora.hoodi.ethpandaops.io/api/v1/epoch/143616) 的 finalized 为 true。12-19 核对，仅限测试网。 |
 | BNB · 第 37 次季度销毁   | 2026-10-19，发生日期，已确认 | [官方公告](https://www.bnbchain.org/en/blog/37th-bnb-burn)确认完成；数量为 1,646,196.44 BNB，不把美元估值当回购买单；10-28 核对。                                                                                                                   |
-| SOL · Rotor 后续阶段 | 日期待定，计划日期，计划中 | [Solana 官方状态页](https://solana.com/upgrades/alpenglow)仍未给出 Rotor 排期。Votor 已上线的结论独立保留。12-14 核对。 |
+| SOL · Rotor 后续阶段 | 日期待定，计划日期，计划中 | [Solana 官方状态页](https://solana.com/upgrades/alpenglow)仍未给出 Rotor 排期。Votor 已上线的结论独立保留。12-19 核对。 |
 | AAVE · V4 Ethereum 上线  | 2026-03-30，发生日期，已确认 | [官方上线公告](https://aave.com/blog/aave-v4-live-ethereum)明确 Ethereum 主网已启用，介绍 Hub / Spoke 架构；不将上线理解为所有 V3 市场自动迁移。                                                                                                    |
 | AAVE · V4 Avalanche 上线 | 2026-07-15，发生日期，已确认 | [官方上线公告](https://aave.com/blog/aave-v4-live-avalanche)明确 V4 已上线 Avalanche，是 V4 首次部署于 Ethereum 之外；采用正文确认与事件日，不推断其他网络已经启用。                                                                                |
 | BTC · Bitcoin Core 31.0  | 2026-04-19，发生日期，已确认 | [发布公告](https://bitcoincore.org/en/2026/04/19/release-31.0/)明确可下载；[维护周期](https://bitcoincore.org/en/lifecycle/)列出发布日期。该记录不是“最新客户端版本”标签，也不代表协议硬分叉。                                                      |
@@ -27,7 +29,7 @@
 | HYPE · 验证者开放注册    | 2025-04-21，发生日期，已确认 | [基金会回顾](https://hyperfnd.medium.com/hyperliquids-permissionless-validator-network-secured-by-the-community-ad0057cfad71)发表于 05-14，正文明确 04-21 became permissionless。只记录开放注册的历史变化，不采用旧文当时的验证者数量作为当前集合。 |
 | HYPE · 创世分配公告      | 2024-11-28，公告日期，已公告 | [基金会公告](https://hyperfnd.medium.com/hype-genesis-1830a4dc2e3f)发表于 11-28，创世计划另写 11-29；页面明确这行记录的是公告发布，不把 11-28 写成分配发生日，也不将锁定一年推出逐月解锁表。                                                        |
 
-简表共 14 条记录，展示 12 个唯一官方 URL / 14 处来源引用；上表另保留辅助依据。已纳入全部产品外链的统一离线校验、到期提醒和手动传输巡检，指标单独计数为 44 URL / 61 链接。HYPE 选取机制里程碑，不冒充最近完整更新；记录不构成全部历史或未来事项清单。
+简表共 14 条记录，展示 12 个唯一官方 URL / 14 处来源引用；上表另保留辅助依据。已纳入全部产品外链的统一离线校验、到期提醒和手动传输巡检。指标来源的统计见[来源维护](source-maintenance.md)。HYPE 选取机制里程碑，不冒充最近完整更新；记录不构成全部历史或未来事项清单。
 
 10-05 当时未取得 Alpenglow 已启用证据，保留计划中与日期待定；该历史结论已被 10-28 的实际官方上线说明更新，不能继续当当前状态。`sources:due` 和扫描报告分别列出待定 / 延期事件，不因最近复核而从跟进清单消失；每周优先查看，发现新的官方启用证据再改状态。
 

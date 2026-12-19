@@ -14,7 +14,7 @@ export type GuideMetric = {
 
 // Anonymous access review, not the data timestamp or an uptime guarantee.
 // Each URL is recorded in docs/validation/public-guide-links.json.
-export const guideReviewedAt = '2026-09-24';
+export const guideReviewedAt = '2026-12-19';
 const link = (label: string, url: string, note: string, steps?: readonly string[]): GuideLink => ({
   label,
   url,
@@ -143,11 +143,11 @@ const chainFees = (chain: string, slug: string): GuideMetric => ({
   links: [
     link(
       `DefiLlama · ${chain} 链费用`,
-      `https://defillama.com/chain/${slug}?chainFees=true&events=false&tvl=false`,
-      '链费用入口；顶部核对 Chain Fees / Chain Revenue 的 USD 数值，应用协议费用排名不代替链手续费。',
+      `https://defillama.com/chain/${slug}`,
+      '链费用入口；在链总览核对 Chain Fees / Chain Revenue 的 USD 数值，应用协议费用排名不代替链手续费。',
       [
-        `确认 ${chain}，顶部 Key Metrics 分别读取 Chain Fees (24h) 与 Chain Revenue (24h)。`,
-        '链接携带 Chain Fees 入口参数；仍需检查图例。在 Add Metrics 保留 Chain Fees，并选择 Chain Revenue（若提供），关闭 TVL 和 App Fees。',
+        `确认 ${chain}，链总览 分别读取 Chain Fees (24h) 与 Chain Revenue (24h)。`,
+        '与 TVL 共用链总览，请先核对图例。在 Add Metrics 保留 Chain Fees，并选择 Chain Revenue（若提供），关闭 TVL 和 App Fees。',
         '费用与收入使用同一 USD 单位、时间范围和日 / 周粒度；若没有链收入选线，就用顶部同一窗口字段比较，不用下方应用排名替代。',
       ],
     ),
@@ -243,11 +243,20 @@ export const metricGuides: Record<AssetSlug, GuideMetric[]> = {
         link(
           'Aave · Ethereum V3 USDC 池',
           'https://app.aave.com/reserve-overview/?underlyingAsset=0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48&marketName=proto_mainnet_v3',
-          '顶部查看 Available liquidity / Utilization rate；当前入口限定 Ethereum V3 Core 的 USDC 池，无需连接钱包查看公共字段。',
+          '顶部查看 Available liquidity / Utilization rate；当前入口限定 Ethereum V3 Core 的 USDC 池，直接访问出错时请从下方 Markets 进入。',
           [
             '确认市场为 Ethereum V3 Core、资产为 USDC；顶部读取 Available liquidity 与 Utilization rate。',
-            '在 Supply Info / Borrow info 分别核对总存入、总借款及供给 / 借款上限；Reserve size 图不是利用率曲线。',
+            '在 Supply / Borrow 分别核对总存入、总借款和上限；Reserve size 图不是利用率曲线。',
             '若没有利用率历史选线，只采用当前百分比和流动性，不以 APY / APR 图代替需求走势；换资产或网络后重新核对口径。',
+          ],
+        ),
+        link(
+          'Aave Markets · 从市场进入单池',
+          'https://app.aave.com/markets/',
+          '直达失败时，从 USDC 行进入详情核对池内可用流动性。',
+          [
+            '选择 Ethereum Core V3，找到 USD Coin（USDC）并点击 Details，无需连接钱包。',
+            '在详情页读 Available liquidity 和 Utilization rate。列表的 Instant Borrow Liquidity 是即时可借额度，不能替代池内可用流动性。',
           ],
         ),
         link(
@@ -272,11 +281,20 @@ export const metricGuides: Record<AssetSlug, GuideMetric[]> = {
         link(
           'Aave · USDC 池利率与模型',
           'https://app.aave.com/reserve-overview/?underlyingAsset=0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48&marketName=proto_mainnet_v3',
-          'Supply Info / Borrow info 查看 APY，历史图标注 APR，页面底部查看 Interest rate model。',
+          '查看存借 APY 和利率模型。直达出错时请从下方 Markets 进入。',
           [
-            '先确认 Ethereum V3 Core 的 USDC 池，在 Supply Info 和 Borrow info 分别读 Supply APY、Variable Borrow APY。',
+            '先确认 Ethereum V3 Core 的 USDC 池，在 Supply 和 Borrow 分别读取 APY。',
             '打开各自利率历史图，选择相同时间范围；图例若标 APR 就按 APR 读，不能与顶部 APY 直接相减。',
             '向下找到 Interest rate model，比较借款利率曲线上的当前与目标利用率；横轴是利用率而非日期，这张模型图不是历史收益。',
+          ],
+        ),
+        link(
+          'Aave Markets · 存借利率入口',
+          'https://app.aave.com/markets/',
+          '选择 Ethereum Core V3，用 USDC 行的利率检查详情是否对应同一市场。',
+          [
+            '查看 USD Coin 行的 Supply APY 和 Borrow APY, Variable，记录读取时间。',
+            '点击 Details，在 Interest rate model 核对 Current 和 Optimal，区分实际利率和模型曲线。',
           ],
         ),
         link(
@@ -610,15 +628,15 @@ export const metricGuides: Record<AssetSlug, GuideMetric[]> = {
       title: 'L2 规模、使用与安全成熟度',
       purpose: '在整个扩容生态中观察主网的价值捕获。',
       definition:
-        'L2BEAT 列出扩容网络的 Value Secured、活动、Stage 与风险信息；不同分类的安全假设不同。',
+        'ETHBEAT（原 L2BEAT）列出扩容网络的 Value Secured、活动、Stage 与风险信息；不同分类的安全假设不同。',
       reading:
         '先选择 Rollups 比较规模、活动及 Stage，再打开项目了解证明、数据可用性与升级权限，并与 blob 付费对照。',
       caution:
         'TVS 不是 DeFi TVL，不能与 L1 TVL 直接相加；Stage 不是收益评级，L2 活跃也不必然同步提升 ETH 销毁。',
       links: [
         link(
-          'L2BEAT · 扩容总览',
-          'https://l2beat.com/layer2s/summary',
+          'ETHBEAT · 扩容总览',
+          'https://ethbeat.org/layer2s/summary',
           '公开规模、活动与 Stage 列表，等待动态加载完成。',
         ),
       ],
@@ -646,7 +664,7 @@ export const metricGuides: Record<AssetSlug, GuideMetric[]> = {
           'https://defillama.com/chain/bsc',
           '在 Key Metrics 查看 App Fees / App Revenue；与 Chain Fees / Chain Revenue 分开阅读。',
           [
-            '确认 BSC，顶部 Key Metrics 读取 App Fees (24h) 与 App Revenue (24h)，不能选 Chain Fees 当本指标。',
+            '确认 BSC，链总览 读取 App Fees (24h) 与 App Revenue (24h)，不能选 Chain Fees 当本指标。',
             '若 Add Metrics 提供应用费用 / 收入选线，分别启用 App Fees、App Revenue 并关闭 TVL 和 Chain Fees；若无该项，只读顶部汇总。',
             '下方 Protocol rankings 切 Fees / Revenue，保持同一 1d / 7d / 1m 窗口查看头部应用；应用合计不与链费用直接相加。',
           ],
@@ -793,7 +811,7 @@ export const metricGuides: Record<AssetSlug, GuideMetric[]> = {
         '合约同时有多空双方，OI 上升不直接代表看多；美元数值随标的价格变化，也不是实际保证金。',
       links: [
         perps('HYPE 未平仓量', '在 Key Metrics 查看 Open Interest；与成交额默认图分开。', [
-          '确认 Hyperliquid Perps，顶部 Key Metrics 读取 Open Interest 的 USD 时点规模。',
+          '确认 Hyperliquid Perps，链总览 读取 Open Interest 的 USD 时点规模。',
           '在 Add Metrics 找 Open Interest，启用后关闭 Perp Volume、Liquidation Volume 和费用线；核对图例后再读历史点。',
           '若选单未提供 OI 历史，使用顶部当前值，不把默认 Perp Volume 图当 OI；余额不能按日 / 周相加成流量。',
         ]),
@@ -865,21 +883,20 @@ export const metricGuides: Record<AssetSlug, GuideMetric[]> = {
       title: 'HYPE 质押规模与服务商分布',
       purpose: '观察经济安全参与规模及已覆盖服务商的质押分布。',
       definition:
-        'Staking Rewards 的 Total Staked（HYPE）、Active Validators，以及 Providers 列表的 Staked Tokens、Fee；服务商可能合并多个验证者。',
+        'Staking Rewards 列出质押比例、活跃验证者数量，以及原生质押服务商的 Rate 和 AuM。服务商可能合并多个验证者。',
       reading:
-        '优先比较 HYPE 数量，核对各字段更新时间与列表覆盖；USD 估值和原生数量分开。阅读官方 HyperCore 机制，区分已委托、解除委托和转回现货的过程。',
+        '核对统计日期和质押比例的分母。在 Native staking 内比较服务商，区分年化率、管理规模和实际质押代币数量。阅读官方 HyperCore 机制，区分已委托、解除委托和转回现货的过程。',
       caution:
-        'Providers 不是完整的共识投票权分布，服务商、验证者和独立控制实体不能互换；不将列表求和当全网总量。Staking Ratio 的分母需另查方法，不拼接本地流通量计算比例。奖励来自预留发行，退出不等于卖出，估算收益率不保证实际收益。',
+        '服务商列表无法反映完整的共识投票权分布，服务商、验证者和独立控制实体不能互换；不将列表求和当全网总量。Staking Ratio 的分母需另查方法，不拼接本地流通量计算比例。奖励来自预留发行，退出不等于卖出，估算收益率不保证实际收益。',
       links: [
         link(
           'Staking Rewards · HYPE 质押总览',
           'https://www.stakingrewards.com/asset/hyperliquid',
-          '公开查看 Total Staked、Active Validators 与字段更新时间；未采集项显示缺失，不当作零。',
-        ),
-        link(
-          'Staking Rewards · 服务商列表',
-          'https://www.stakingrewards.com/asset/hyperliquid/providers',
-          '查看 Staked Tokens、Fee 和合并验证者标注；该列表不承诺完整的网络控制分布。',
+          '先看 Network，再看 Native staking。Rate 表示收益率，AuM 表示管理规模，不能分别当作手续费和质押代币数量。',
+          [
+            '在 Network 记录 Staking ratio 与 Validators 的活跃数和总数，核对日期。',
+            '在 Earn options 选择 Native staking，查看 Provider、Rate 和 AuM。其他质押方式分开比较。',
+          ],
         ),
         link(
           'Hyperliquid Docs · HyperCore 质押',

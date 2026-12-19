@@ -1,9 +1,12 @@
+import { rejectNonlocalRead } from '../../../server/data/request-guard.ts';
 import { getDataDiagnostics } from '../../../server/data-diagnostics.ts';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
 export function GET(request: Request) {
+  const denied = rejectNonlocalRead(request);
+  if (denied) return denied;
   const report = getDataDiagnostics();
   const headers: Record<string, string> = {
     'Cache-Control': 'no-store',

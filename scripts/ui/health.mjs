@@ -118,6 +118,11 @@ export default async function health({
     },
     body: JSON.stringify({ request_id: crypto.randomUUID() }),
   });
-  assert.equal(refreshed.status, 202);
+  assert.equal(refreshed.status, 200);
+  const paused = await refreshed.json();
+  assert.equal(paused.paused, true);
+  assert.equal(paused.created, false);
+  assert.equal(registrations(), pausedBefore);
+  checks.push('paused API rejects scheduling even with a valid local token');
   assert.deepEqual(errors, []);
 }

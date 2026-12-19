@@ -22,9 +22,9 @@ function seedPublishedProfile(db, question, alter = () => {}) {
   profile.modules.find((m) => m.id === 'hype:question:v1').description = question;
   alter(profile);
   const content = JSON.stringify(profile);
-  db.exec(`PRAGMA user_version = 4;
-    CREATE TABLE asset_profiles (asset TEXT NOT NULL, version INTEGER NOT NULL, content TEXT NOT NULL, PRIMARY KEY(asset, version));`);
-  db.prepare('INSERT INTO asset_profiles VALUES (?, ?, ?)').run('hype', 1, content);
+  migrate(db);
+  db.exec('DROP TRIGGER asset_profiles_no_update');
+  db.prepare("UPDATE asset_profiles SET content=? WHERE asset='hype' AND version=1").run(content);
   return content;
 }
 
@@ -170,6 +170,7 @@ test('unchanged v4 market registration needs no write transaction and still prot
       JSON.stringify({ ...binding, label: 'Old label', url: 'https://example.com/' }),
       binding.id,
     );
+    validateMarketSchema(db);
     prepareMarketDatabase(db);
     assert.equal(
       db.prepare('SELECT definition FROM feed_bindings WHERE id=?').get(binding.id).definition,
@@ -177,6 +178,7 @@ test('unchanged v4 market registration needs no write transaction and still prot
     );
     write.run(JSON.stringify({ ...binding, unit: 'wrong-unit' }), binding.id);
     const before = db.prepare('SELECT total_changes() AS n').get().n;
+    assert.throws(() => validateMarketSchema(db), /Binding changed/);
     assert.throws(() => prepareMarketDatabase(db), /Binding changed without a version increment/);
     assert.equal(db.prepare('SELECT total_changes() AS n').get().n, before);
   });

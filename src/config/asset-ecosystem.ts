@@ -81,10 +81,10 @@ export const assetEcosystem: Record<AssetConfig['slug'], EcosystemEntry[]> = {
   bnb: [
     {
       id: 'pancakeswap',
-      name: 'PancakeSwap',
+      name: 'Pancake（原 PancakeSwap）',
       category: '去中心化交易',
       purpose: '在 BNB Chain 等网络提供代币兑换与流动性池。',
-      url: 'https://pancakeswap.finance/',
+      url: 'https://pancake.xyz/',
     },
     {
       id: 'venus',
@@ -121,7 +121,7 @@ export const assetEcosystem: Record<AssetConfig['slug'], EcosystemEntry[]> = {
       name: 'Raydium',
       category: '去中心化交易',
       purpose: '在 Solana 提供代币兑换与流动性池。',
-      url: 'https://raydium.io/',
+      url: 'https://raydium.io/swap/',
     },
     {
       id: 'marinade',

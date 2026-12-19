@@ -34,7 +34,7 @@ export function ContentMaintenance({ report }: { report: Report }) {
               {report.data.counts.due} 项到期 · {report.data.counts.manual} 项补查 ·{' '}
               {report.data.counts.events} 条事件待确认
             </p>
-            <p>同一入口可有多种原因；待核对不代表链接失效，计划日期已过也不代表事件已完成。</p>
+            <p>同一入口可有多种原因，待核对不代表链接失效。事件需要另查执行结果。</p>
             {!report.data.tasks.length ? (
               <p>暂无到期、补查或待确认事项。</p>
             ) : (

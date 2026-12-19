@@ -33,36 +33,44 @@ function waitForUpdate(signal: AbortSignal) {
 // Both automatic supply checks and the overview use the same guarded scheduler.
 // The server retains source intervals, active leases and rate-limit backoff.
 export async function updateMarketData(
-  signal: AbortSignal,
+  parent: AbortSignal,
   onRead: (data: Dashboard) => void,
   transport: typeof fetch = fetch,
   options: { startup?: boolean } = {},
 ) {
+  const timeout = AbortSignal.timeout(45000);
+  const signal = AbortSignal.any([parent, timeout]);
   const initial = await readMarketData(signal, transport);
   signal.throwIfAborted();
   onRead(initial.dashboard);
   if (initial.dashboard.worker_disabled) return { data: initial.dashboard, pending: false };
   signal.throwIfAborted();
-  const response = await transport('/api/data/refresh', {
-    method: 'POST',
-    headers: { 'content-type': 'application/json', 'x-northstar-token': initial.token },
-    body: JSON.stringify({ request_id: crypto.randomUUID() }),
-    signal: AbortSignal.any([signal, AbortSignal.timeout(10000)]),
-  });
-  if (!response.ok) throw new Error('更新登记失败');
-  let latest = (await readMarketData(signal, transport)).dashboard;
-  signal.throwIfAborted();
-  onRead(latest);
-  const deadline = Date.now() + 45000;
-  const waiting = () => {
-    const coverage = marketCoverage(latest.values);
-    return refreshPending(latest) && (!options.startup || coverage.fresh < coverage.total);
-  };
-  while (waiting() && Date.now() < deadline) {
-    await waitForUpdate(signal);
+  let latest = initial.dashboard;
+  try {
+    const response = await transport('/api/data/refresh', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', 'x-northstar-token': initial.token },
+      body: JSON.stringify({ request_id: crypto.randomUUID() }),
+      signal: AbortSignal.any([signal, AbortSignal.timeout(10000)]),
+    });
+    if (!response.ok) throw new Error('更新登记失败');
     latest = (await readMarketData(signal, transport)).dashboard;
     signal.throwIfAborted();
     onRead(latest);
+
+    const waiting = () => {
+      const coverage = marketCoverage(latest.values);
+      return refreshPending(latest) && (!options.startup || coverage.fresh < coverage.total);
+    };
+    while (waiting()) {
+      await waitForUpdate(signal);
+      latest = (await readMarketData(signal, transport)).dashboard;
+      signal.throwIfAborted();
+      onRead(latest);
+    }
+    return { data: latest, pending: waiting() };
+  } catch (error) {
+    if (timeout.aborted && !parent.aborted) return { data: latest, pending: true };
+    throw error;
   }
-  return { data: latest, pending: waiting() };
 }

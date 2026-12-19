@@ -1,7 +1,6 @@
 import Database from 'better-sqlite3';
 import { constants } from 'node:fs';
-import { copyFile, mkdir, readFile, stat, writeFile } from 'node:fs/promises';
-import { randomUUID } from 'node:crypto';
+import { copyFile, mkdir, mkdtemp, readFile, stat, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { migrate } from '../src/server/db/feed-database.ts';
@@ -150,8 +149,7 @@ export async function verifyStorageBackup(
   )
     throw new BackupError('BACKUP_CHECKSUM_FAILED');
   await mkdir(restoreRoot, { recursive: true });
-  const directory = path.resolve(restoreRoot, `restore-${randomUUID()}`);
-  await mkdir(directory);
+  const directory = await mkdtemp(path.resolve(restoreRoot, 'restore-'));
   const target = path.join(directory, 'northstar.sqlite');
   await copyFile(source, target, constants.COPYFILE_EXCL);
   // A live database with WAL or a concurrent change cannot silently become a valid restored copy.

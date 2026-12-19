@@ -4,7 +4,8 @@ import Link from 'next/link';
 import { assets } from '../config/assets';
 import { researchTopics } from '../config/research-topics';
 import { useLibrary, matchesMetric } from './guide/library';
-import { AssetIdentity } from './ui';
+import { AssetIdentity, AssetIcon, PageHeading } from './ui';
+import { SourceReview } from './guide/source-links';
 import { ExternalLink } from './external-link';
 import { Icon } from './icon';
 
@@ -44,12 +45,17 @@ export function Research() {
   return (
     <>
       <div className="section-bar">
-        <h1>研究</h1>
+        <PageHeading
+          title="主题研究"
+          description={researchTopics.length + ' 个主题 · ' + items.length + ' 项指标'}
+        />
         <div className="segmented">
           <button aria-pressed={!followed} onClick={() => change({ view: '', topic: '' })}>
+            <Icon name="stack" size={15} />
             按主题
           </button>
           <button aria-pressed={followed} onClick={() => change({ view: 'followed', topic: '' })}>
+            <Icon name="follow" size={15} />
             我的关注 · {items.filter((i) => progress[i.slug].followed.includes(i.key)).length}
           </button>
         </div>
@@ -59,30 +65,34 @@ export function Research() {
           <button aria-pressed={!selected.length} onClick={() => change({ assets: '', topic: '' })}>
             全部
           </button>
-          {assets.map(({ slug, symbol }) => (
-            <button
-              key={slug}
-              aria-pressed={selected.includes(slug)}
-              onClick={() =>
-                change({
-                  assets: (selected.includes(slug)
-                    ? selected.filter((s) => s !== slug)
-                    : [...selected, slug]
-                  ).join(','),
-                  topic: '',
-                })
-              }
-            >
-              {symbol}
-            </button>
-          ))}
+          {assets.map((asset) => {
+            const { slug, symbol } = asset;
+            return (
+              <button
+                key={slug}
+                aria-pressed={selected.includes(slug)}
+                onClick={() =>
+                  change({
+                    assets: (selected.includes(slug)
+                      ? selected.filter((s) => s !== slug)
+                      : [...selected, slug]
+                    ).join(','),
+                    topic: '',
+                  })
+                }
+              >
+                <AssetIcon asset={asset} size={18} />
+                {symbol}
+              </button>
+            );
+          })}
         </div>
         <label className="search-field">
           <Icon name="search" size={17} />
           <input
             aria-label="筛选指标"
             type="search"
-            placeholder="指标、术语或来源"
+            placeholder="筛选指标、术语或来源"
             value={query}
             onChange={(e) => change({ q: e.target.value, topic: '' })}
           />
@@ -123,11 +133,13 @@ export function Research() {
             </div>
           ) : (
             <>
-              <div className="topic-intro">
+              <div className="topic-intro" aria-live="polite">
                 <small>
                   {showAll ? '我的关注' : current?.name} · {visible.length} 项指标
                 </small>
-                {!showAll && (
+                {showAll ? (
+                  <h2>已关注的指标</h2>
+                ) : (
                   <>
                     <h2>{current?.question}</h2>
                     <p>{current?.focus}</p>
@@ -140,7 +152,10 @@ export function Research() {
                   if (!metrics.length) return null;
                   return (
                     <article className="panel topic-group" key={asset.slug}>
-                      <Link href={'/assets/' + asset.slug}>
+                      <Link
+                        href={'/assets/' + asset.slug}
+                        aria-label={'查看 ' + asset.symbol + ' 完整指南'}
+                      >
                         <AssetIdentity asset={asset} />
                         <Icon name="arrow" size={17} />
                       </Link>
@@ -151,9 +166,10 @@ export function Research() {
                           </h3>
                           <p>{item.purpose}</p>
                           {item.links.map((l) => (
-                            <ExternalLink href={l.url} key={l.url}>
-                              {l.label}
-                            </ExternalLink>
+                            <div className="topic-source" key={l.url}>
+                              <ExternalLink href={l.url}>{l.label}</ExternalLink>
+                              <SourceReview url={l.url} compact />
+                            </div>
                           ))}
                         </div>
                       ))}

@@ -36,8 +36,11 @@ export default async function research({
   assert.equal(await evaluate("document.querySelectorAll('.topic-metric').length"), 4);
   assert.ok(
     await evaluate(
-      "[...document.querySelectorAll('.topic-metric>a')].every(a=>a.target==='_blank'&&a.rel.includes('noopener'))",
+      "[...document.querySelectorAll('.topic-metric .topic-source>a')].every(a=>a.nextElementSibling?.querySelector('time')&&a.target==='_blank'&&a.rel.includes('noopener'))",
     ),
+  );
+  assert.ok(
+    await evaluate("document.querySelectorAll('.topic-metric .source-review time').length>=4"),
   );
   await screenshot('topics.png', false);
   const type = (selector, text) =>

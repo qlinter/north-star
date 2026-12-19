@@ -1,5 +1,6 @@
 import 'server-only';
 import type Database from 'better-sqlite3';
+import { checkRequestRecords } from '../db/request-records.ts';
 import { createHash, randomUUID } from 'node:crypto';
 import {
   JournalRead,
@@ -34,6 +35,7 @@ function idempotent<T>(
   if (prior) {
     if (prior.operation !== operation || prior.payload_hash !== digest)
       throw new JournalError('CONFLICT', '该请求标识已用于不同内容，请重新发起操作。');
+    checkRequestRecords(db, 2, requestId);
     return JSON.parse(prior.response);
   }
   const response = action();
@@ -113,7 +115,9 @@ export function captureSnapshot(db: Database.Database, input: unknown): Research
               !row ||
               row.binding_id !== binding.id ||
               row.revision !== selection.revision ||
-              row.available_at > cutoff
+              row.available_at > cutoff ||
+              row.observed_at > cutoff ||
+              (row.source_published_at && row.source_published_at > cutoff)
             )
               throw new JournalError(
                 'INVALID_REQUEST',
@@ -124,9 +128,9 @@ export function captureSnapshot(db: Database.Database, input: unknown): Research
             // A gap must really have been a gap at the selected knowledge cutoff.
             const exists = db
               .prepare(
-                'SELECT 1 FROM feed_observations WHERE binding_id=? AND available_at<=? LIMIT 1',
+                'SELECT 1 FROM feed_observations WHERE binding_id=? AND available_at<=? AND observed_at<=? AND (source_published_at IS NULL OR source_published_at<=?) LIMIT 1',
               )
-              .get(binding.id, cutoff);
+              .get(binding.id, cutoff, cutoff, cutoff);
             if (exists)
               throw new JournalError('CONFLICT', '该缺口已有可用观测，请刷新后重新选择。');
           }

@@ -272,7 +272,7 @@ const lessons: Record<string, MetricLesson> = {
   },
   l2: {
     calculation:
-      'L2BEAT 的 TVS 表示按其方法由扩容系统保障的价值，DeFi TVL 则统计应用锁仓，两者范围不同。Stage 描述去中心化与安全机制成熟程度，不是收益或无风险等级。',
+      'ETHBEAT 的 TVS 表示按其方法由扩容系统保障的价值，DeFi TVL 则统计应用锁仓，两者范围不同。Stage 描述去中心化与安全机制成熟程度，不是收益或无风险等级。',
     example:
       '同一资产先桥接至 L2，再存入借贷协议，可能同时出现在该 L2 的 TVS 与应用 TVL 中；将两者相加会重复计算。',
     checks: [
@@ -446,11 +446,11 @@ const specific: Partial<Record<AssetSlug, Record<string, MetricLesson>>> = {
   hype: {
     staking: {
       calculation:
-        'Total Staked 表示原生 HYPE 质押规模；Providers 按服务商汇总，可能包含多个验证者。质押比例要核对分母，不能随意除以另一个来源的流通量。',
+        '质押规模需要原生 HYPE 数量。服务商可能包含多个验证者，美元管理规模不能直接替代质押数量。质押比例要核对分母，不能随意除以另一个来源的流通量。',
       example:
         '一个服务商运行 3 个验证者，合计 100 万 HYPE；服务商列表中的一行不能解读成只有一个验证者，更不能解读成一个最终持有人。',
       checks: [
-        '先核对总质押 HYPE、活跃验证者和服务商字段各自更新时间及覆盖范围。',
+        '核对质押比例、活跃验证者和服务商数据的日期与覆盖范围。没有代币数量时保留缺口。',
         '阅读已委托、解除委托和转回现货的不同流程，区分操作状态与实际可交易余额。',
       ],
       crosscheck:

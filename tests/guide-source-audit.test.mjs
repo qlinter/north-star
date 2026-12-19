@@ -237,13 +237,13 @@ test('network-unavailable scans are not baselines for false source recoveries', 
 
 test('every current guide link has a dated source review and affected metrics', () => {
   const sources = inventory(manifest);
-  assert.equal(sources.length, 44);
+  assert.equal(sources.length, 41);
   assert.equal(
     sources.reduce((sum, source) => sum + source.uses.length, 0),
-    61,
+    62,
   );
   assert.ok(sources.every((source) => source.checked_at >= manifest.reviewed_at));
-  assert.equal(sources.filter((source) => source.replaces).length, 5);
+  assert.equal(sources.filter((source) => source.replaces).length, 6);
 
   assert.throws(() => inventory({ ...manifest, sources: manifest.sources.slice(1) }), /no review/);
   assert.throws(
@@ -311,9 +311,11 @@ test('transport scan reports hints without certifying data access', async () => 
 });
 
 test('review queue distinguishes new page failures, network failures, recovery and due dates', () => {
-  const picked = inventory(manifest)
-    .slice(0, 3)
-    .map((source) => ({ ...source, checked_at: '2026-09-24' }));
+  const picked = ['first', 'second', 'third'].map((name) => ({
+    url: 'https://example.com/' + name,
+    checked_at: '2026-09-24',
+    uses: [{ asset: 'btc', category: 'metric', metric: name }],
+  }));
   const previous = {
     scanned_at: '2026-09-29T00:00:00.000Z',
     sources: [

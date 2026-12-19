@@ -1,325 +1,306 @@
 {
-  "reviewed_at": "2026-09-24",
-  "scope": "六个标的 55 项核心指标入口；基础数据与机制文档分别核验，仅要求所选内容公开可读。AAVE 两项资产池指标及部分异常数据入口复核于 2026-10-05；未登录、未订阅、未连接钱包，整份指南日期未推进。",
+  "reviewed_at": "2026-12-19",
+  "scope": "六个标的 55 项核心指标，逐项检查 41 个公开入口。匿名核对网页字段或机制说明，未登录、未订阅、未连接钱包。",
   "limitations": "一次人工复核不保证未来可用性或所有地区访问。网站可出现付费功能广告，但所选指标不能以登录、订阅为读取前提。纯 HTTP 200、空图或说明文本不算动态数据已验证。",
   "sources": [
     {
+      "url": "https://app.aave.com/markets/",
+      "access": "public",
+      "checked_at": "2026-12-19",
+      "method": "anonymous-browser-render",
+      "evidence": "Core V3 的 USDC 行可见总存入、总借款、存借 APY 及 Instant Borrow Liquidity。实测 Details 链接指向 Ethereum USDC 合约及 proto_mainnet_v3。"
+    },
+    {
       "url": "https://app.aave.com/reserve-overview/?underlyingAsset=0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48&marketName=proto_mainnet_v3",
       "access": "public",
-      "checked_at": "2026-10-05",
+      "checked_at": "2026-12-19",
       "method": "anonymous-browser-render",
-      "evidence": "未登录、未连接钱包的官方界面呈现 Ethereum V3 Core 的 USDC Reserve size、Available liquidity、Utilization rate、Supply APY、Variable Borrow APY、历史 APR 图及 Interest rate model 当前 / 目标利用率。数据位于公共区域，只有 Your info 提示连接钱包；不使用私人头寸，不在产品保存本次数值。字段限定网络、版本和单池，不能替代全协议利用率。"
+      "evidence": "直达链接在无会话环境报客户端异常。从官方 Markets → Core V3 → USD Coin → Details 匿名进入相同地址，实际呈现 Available liquidity、Utilization rate、存借 APY 与图表、Interest rate model 的 Current 和 Optimal。当前可借余额另列；不连接钱包，不读取个人头寸。"
     },
     {
       "url": "https://aave.com/docs/aave-v3/markets/data",
       "access": "public",
-      "checked_at": "2026-11-09",
+      "checked_at": "2026-12-19",
       "method": "anonymous-page-content",
-      "evidence": "官方文档正文列出资产池 supply / borrow APY、可用流动性、利用率及上限等字段；只证明字段口径，不作为实时单池报表。"
+      "evidence": "Aave V3 的 Reserve 部分列出存借 APY、可用流动性、利用率及存借上限。核对的是字段定义，单池实际读数另查 Details。"
     },
     {
       "url": "https://aave.com/help/supplying/supply-tokens",
       "access": "public",
-      "checked_at": "2026-11-09",
+      "checked_at": "2026-12-19",
       "method": "anonymous-page-content",
-      "evidence": "官方正文说明供应利率取决于借款利用率、治理参数和链上输入；当前年化率不作为未来收益承诺。"
+      "evidence": "官方说明供应利率随资金利用率及池内存借变化而更新。仅核对机制。"
     },
     {
       "url": "https://defillama.com/protocol/aave",
       "access": "public",
-      "checked_at": "2026-10-15",
+      "checked_at": "2026-12-19",
       "method": "anonymous-page-content",
-      "evidence": "匿名正文实际读取 Aave (Combined) TVL、Active Loans、Collateral Liquidated 24h/7d/30d、Fees/Revenue、Treasury 资产分类；方法区分 V2/V3/V4，清算字段为被收取抵押品美元额。保留 Combined 与单池利用率区别，未将文本验收称为全部动态图验证。"
+      "evidence": "Aave (Combined) 正文可读 TVL 及分链数据、Active Loans、Collateral Liquidated 的 24h、7d 和 30d 数据；总协议数据不能替代某个资产池的利用率。"
     },
     {
       "url": "https://aave.com/docs/ecosystem/aave",
       "access": "public",
-      "checked_at": "2026-10-15",
+      "checked_at": "2026-12-19",
       "method": "anonymous-page-content",
-      "evidence": "匿名官方正文读取 AAVE 的 Ethereum ERC-20 治理身份、投票/委托、流动性池及回购程序：购得代币进入 DAO Ecosystem Reserve，由治理批准使用而非销毁。预算与周期可调整，不当作已成交量；此页不是实时回购报表。"
+      "evidence": "官方文档说明治理代币、委托及回购计划。购得代币进入生态储备，后续用途由治理决定，不能直接计为销毁。"
     },
     {
       "url": "https://aave.com/docs/ecosystem/governance",
       "access": "public",
-      "checked_at": "2026-10-15",
+      "checked_at": "2026-12-19",
       "method": "anonymous-page-content",
-      "evidence": "匿名官方正文读取 Governance v3 的提案、投票、委托、Core/Voting/Execution Networks 与跨链执行流程；Ethereum 主网保存权力与结算，较低费率网络承载投票。机制说明不当实时参与率，讨论或通过不代替执行。"
+      "evidence": "官方治理文档区分提案流程、委托、投票权及执行。Ethereum 主网为核心网络，投票网络负责表决，执行网络运行获批提案。通过和执行需分开核实。"
     },
     {
       "url": "https://www.coingecko.com/en/coins/aave",
       "access": "public",
-      "checked_at": "2026-10-15",
+      "checked_at": "2026-12-19",
       "method": "anonymous-page-content",
-      "evidence": "匿名正文 Stats 区实际读取 aave 对应代币的市值、FDV、Circulating Supply、Total Supply 和 Max Supply 字段。区分供应商口径与项目规则，不采用未验收的解锁日历；正文可读与本机 403 提示并列保留，不承诺所有地区访问。"
+      "evidence": "对应币种页面可读市值、流通量与总供给，有单位缩写。估值与代币数量分开核对。"
     },
     {
       "url": "https://blobscan.com/",
       "access": "public",
-      "checked_at": "2026-10-28",
+      "checked_at": "2026-12-19",
       "method": "anonymous-browser-render",
-      "evidence": "独立匿名 Chrome 实际呈现 Blob Gas Price、最近区块的 B. Gas Used、blob 数量与使用量，以及交易的 B. Base Fee、数量与大小；未登录。两次检查的平均价格 / Total Blobs 汇总图均为 No Chart Data，不验收区间汇总，不以最近几块代替日总量。首页 IPFS 迁移公告只作存储方式提示。"
+      "evidence": "Blobscan 实际显示 Blob Gas Price、近期区块 B. Gas Used、交易与 blob 个数和大小。页面提示迁移 IPFS，测试网历史存储保证与主网不同。"
     },
     {
       "url": "https://bnbburn.info/",
       "access": "public",
-      "checked_at": "2026-10-15",
+      "checked_at": "2026-12-19",
       "method": "anonymous-browser-render",
-      "evidence": "匿名浏览器实际读到非零的 Real-Time Burn 近期/累计量、区块记录，以及季度 Auto-Burn 的 Q3 等待执行和 Q4 估计面板。公式明确 N 为原 3 秒等价区块，跨区块时间分段换算取整；未将正文占位零或等待执行金额当真实已销毁。"
+      "evidence": "实际呈现 Real-Time Burn 的七日及累计数量、Auto-Burn 的季度记录与区块数归一化说明；区分已执行与估算。"
     },
     {
       "url": "https://defillama.com/chain/bsc",
       "access": "public",
-      "checked_at": "2026-10-15",
+      "checked_at": "2026-12-19",
       "method": "anonymous-page-content",
-      "evidence": "匿名正文实际呈现对应网络的 TVL、Chain Fees/Revenue、App Fees/Revenue、Active Addresses 和 Transactions 的 24h 字段及协议表。核对链与应用范围、美元估值和地址数口径，不将 TPS 或地址数直接等同用户数；未重新验收全部图表控件。"
-    },
-    {
-      "url": "https://defillama.com/chain/bsc?chainFees=true&events=false&tvl=false",
-      "access": "public",
-      "checked_at": "2026-10-15",
-      "method": "anonymous-page-content",
-      "evidence": "匿名正文在此完整参数 URL 实际呈现 Chain Fees、Chain Revenue、Chain REV、App Fees/Revenue 的 24h 字段及网络标识；链与应用口径分开，未将参数存在视为动态图已预选成功，也不比较不同抓取时点的数值。",
-      "replaces": "BSC 链费用卡的通用总览入口",
-      "change_reason": "使用链费用入口参数并明确字段，保留链费用与应用费用、REV 的原有口径区别；不改用协议费用排名。"
+      "evidence": "链总览正文实际列出 TVL、24h 活跃地址、交易数、Chain Fees 和 Chain Revenue。另核对 App Fees 与 App Revenue，和链级字段分开。自动探测可能受限。",
+      "replaces": "https://defillama.com/chain/bsc?chainFees=true&events=false&tvl=false",
+      "change_reason": "参数页不能保证预选费用图层，改用已核对费用与收入的链总览并提供字段定位步骤。"
     },
     {
       "url": "https://defillama.com/chain/ethereum",
       "access": "public",
-      "checked_at": "2026-10-15",
+      "checked_at": "2026-12-19",
       "method": "anonymous-page-content",
-      "evidence": "匿名正文实际呈现对应网络的 TVL、Chain Fees/Revenue、App Fees/Revenue、Active Addresses 和 Transactions 的 24h 字段及协议表。核对链与应用范围、美元估值和地址数口径，不将 TPS 或地址数直接等同用户数；未重新验收全部图表控件。"
-    },
-    {
-      "url": "https://defillama.com/chain/ethereum?chainFees=true&events=false&tvl=false",
-      "access": "public",
-      "checked_at": "2026-10-15",
-      "method": "anonymous-page-content",
-      "evidence": "匿名正文在此完整参数 URL 实际呈现 Chain Fees、Chain Revenue、Chain REV、App Fees/Revenue 的 24h 字段及网络标识；链与应用口径分开，未将参数存在视为动态图已预选成功，也不比较不同抓取时点的数值。",
-      "replaces": "Ethereum 链费用卡的通用总览入口",
-      "change_reason": "沿用来源网站提供的链费用入口，标签明确链费用；不以应用协议费用合计代替 Ethereum 链手续费。"
+      "evidence": "链总览正文实际列出 TVL、24h 活跃地址、交易数、Chain Fees 和 Chain Revenue。自动探测可能受限。",
+      "replaces": "https://defillama.com/chain/ethereum?chainFees=true&events=false&tvl=false",
+      "change_reason": "参数页不能保证预选费用图层，改用已核对费用与收入的链总览并提供字段定位步骤。"
     },
     {
       "url": "https://defillama.com/chain/hyperliquid-l1",
       "access": "public",
-      "checked_at": "2026-10-15",
+      "checked_at": "2026-12-19",
       "method": "anonymous-page-content",
-      "evidence": "匿名正文实际呈现对应网络的 TVL、Chain Fees/Revenue、App Fees/Revenue、Active Addresses 和 Transactions 的 24h 字段及协议表。核对链与应用范围、美元估值和地址数口径，不将 TPS 或地址数直接等同用户数；未重新验收全部图表控件。"
+      "evidence": "链总览正文实际列出 TVL、24h 活跃地址、交易数、Chain Fees 和 Chain Revenue。自动探测可能受限。"
     },
     {
       "url": "https://defillama.com/chain/solana",
       "access": "public",
-      "checked_at": "2026-10-15",
+      "checked_at": "2026-12-19",
       "method": "anonymous-page-content",
-      "evidence": "匿名正文实际呈现对应网络的 TVL、Chain Fees/Revenue、App Fees/Revenue、Active Addresses 和 Transactions 的 24h 字段及协议表。核对链与应用范围、美元估值和地址数口径，不将 TPS 或地址数直接等同用户数；未重新验收全部图表控件。"
-    },
-    {
-      "url": "https://defillama.com/chain/solana?chainFees=true&events=false&tvl=false",
-      "access": "public",
-      "checked_at": "2026-10-15",
-      "method": "anonymous-page-content",
-      "evidence": "匿名正文在此完整参数 URL 实际呈现 Chain Fees、Chain Revenue、Chain REV、App Fees/Revenue 的 24h 字段及网络标识；链与应用口径分开，未将参数存在视为动态图已预选成功，也不比较不同抓取时点的数值。",
-      "replaces": "Solana 链费用卡的通用总览入口",
-      "change_reason": "使用链费用入口参数并明确字段，维持链费用和含 MEV 的 REV 区别；不将协议费用排名当作链手续费。"
+      "evidence": "链总览正文实际列出 TVL、24h 活跃地址、交易数、Chain Fees 和 Chain Revenue。自动探测可能受限。",
+      "replaces": "https://defillama.com/chain/solana?chainFees=true&events=false&tvl=false",
+      "change_reason": "参数页不能保证预选费用图层，改用已核对费用与收入的链总览并提供字段定位步骤。"
     },
     {
       "url": "https://defillama.com/dexs/chain/bsc",
       "access": "public",
-      "checked_at": "2026-10-15",
+      "checked_at": "2026-12-19",
       "method": "anonymous-page-content",
-      "evidence": "匿名正文实际呈现对应网络的 DEX Volume 24h/30d、Weekly Change 和协议表 24h/7d/30d 列。核对现货范围，协议父子层不重复相加，不与永续合并；没有将文本字段验收扩大到所有历史选线。"
+      "evidence": "对应链 DEX 页面可读 24h、7d 和 30d 成交额，协议排名列出各窗口和七日变化。仅用于现货口径。"
     },
     {
       "url": "https://defillama.com/dexs/chain/ethereum",
       "access": "public",
-      "checked_at": "2026-10-15",
+      "checked_at": "2026-12-19",
       "method": "anonymous-page-content",
-      "evidence": "匿名正文实际呈现对应网络的 DEX Volume 24h/30d、Weekly Change 和协议表 24h/7d/30d 列。核对现货范围，协议父子层不重复相加，不与永续合并；没有将文本字段验收扩大到所有历史选线。"
+      "evidence": "对应链 DEX 页面可读 24h、7d 和 30d 成交额，协议排名列出各窗口和七日变化。仅用于现货口径。"
     },
     {
       "url": "https://defillama.com/dexs/chain/hyperliquid-l1",
       "access": "public",
-      "checked_at": "2026-10-15",
+      "checked_at": "2026-12-19",
       "method": "anonymous-page-content",
-      "evidence": "匿名正文实际呈现对应网络的 DEX Volume 24h/30d、Weekly Change 和协议表 24h/7d/30d 列。核对现货范围，协议父子层不重复相加，不与永续合并；没有将文本字段验收扩大到所有历史选线。"
+      "evidence": "对应链 DEX 页面可读 24h、7d 和 30d 成交额，协议排名列出各窗口和七日变化。仅用于现货口径。"
     },
     {
       "url": "https://defillama.com/dexs/chain/solana",
       "access": "public",
-      "checked_at": "2026-10-15",
+      "checked_at": "2026-12-19",
       "method": "anonymous-page-content",
-      "evidence": "匿名正文实际呈现对应网络的 DEX Volume 24h/30d、Weekly Change 和协议表 24h/7d/30d 列。核对现货范围，协议父子层不重复相加，不与永续合并；没有将文本字段验收扩大到所有历史选线。"
+      "evidence": "对应链 DEX 页面可读 24h、7d 和 30d 成交额，协议排名列出各窗口和七日变化。仅用于现货口径。"
     },
     {
       "url": "https://defillama.com/protocol/hyperliquid-perps",
       "access": "public",
-      "checked_at": "2026-10-15",
+      "checked_at": "2026-12-19",
       "method": "anonymous-page-content",
-      "evidence": "匿名正文实际读取 Perp Volume、Liquidation Volume 的 24h/7d/30d、Open Interest、Fees/Revenue/Holders Revenue。方法覆盖 crypto 与 HIP-3 永续且排除现货，清算为名义仓位金额；AF 分配方法不作为已执行回购证明，未宣称全部历史图交互通过。"
+      "evidence": "Hyperliquid Perps 页面列示永续成交、强制平仓金额、未平仓量及多窗口 Fees、Revenue、Holders Revenue。各项独立，未据此推断持有人实收。"
     },
     {
       "url": "https://defillama.com/stablecoins/bsc",
       "access": "public",
-      "checked_at": "2026-10-15",
+      "checked_at": "2026-12-19",
       "method": "anonymous-page-content",
-      "evidence": "匿名正文实际呈现对应网络的稳定币总市值、1d/7d/30d 变化及主要币种；这是存量而非净流入。保留原网络入口，不将美元估值或桥接迁移直接当成新增资金，未验收全部图表交互。"
+      "evidence": "对应链稳定币页面可读总市值、主要币种、价格偏离及 1d、7d、30d 变化。转账量与持有存量分开。"
     },
     {
       "url": "https://defillama.com/stablecoins/ethereum",
       "access": "public",
-      "checked_at": "2026-10-15",
+      "checked_at": "2026-12-19",
       "method": "anonymous-page-content",
-      "evidence": "匿名正文实际呈现对应网络的稳定币总市值、1d/7d/30d 变化及主要币种；这是存量而非净流入。保留原网络入口，不将美元估值或桥接迁移直接当成新增资金，未验收全部图表交互。"
+      "evidence": "对应链稳定币页面可读总市值、主要币种、价格偏离及 1d、7d、30d 变化。转账量与持有存量分开。"
     },
     {
       "url": "https://defillama.com/stablecoins/hyperliquid-l1",
       "access": "public",
-      "checked_at": "2026-10-15",
+      "checked_at": "2026-12-19",
       "method": "anonymous-page-content",
-      "evidence": "匿名正文实际呈现对应网络的稳定币总市值、1d/7d/30d 变化及主要币种；这是存量而非净流入。保留原网络入口，不将美元估值或桥接迁移直接当成新增资金，未验收全部图表交互。"
+      "evidence": "对应链稳定币页面可读总市值、主要币种、价格偏离及 1d、7d、30d 变化。转账量与持有存量分开。"
     },
     {
       "url": "https://defillama.com/stablecoins/solana",
       "access": "public",
-      "checked_at": "2026-10-15",
+      "checked_at": "2026-12-19",
       "method": "anonymous-page-content",
-      "evidence": "匿名正文实际呈现对应网络的稳定币总市值、1d/7d/30d 变化及主要币种；这是存量而非净流入。保留原网络入口，不将美元估值或桥接迁移直接当成新增资金，未验收全部图表交互。"
+      "evidence": "对应链稳定币页面可读总市值、主要币种、价格偏离及 1d、7d、30d 变化。转账量与持有存量分开。"
     },
     {
       "url": "https://farside.co.uk/bitcoin-etf-flow-all-data/",
       "access": "public",
-      "checked_at": "2026-10-15",
+      "checked_at": "2026-12-19",
       "method": "anonymous-page-content",
-      "evidence": "匿名正文读到 Bitcoin ETF 完整日期表、各基金列和 Total，包含 2026-10-14 行；页面单位 US$m，括号负数、零及未披露符号分开。交易日净流量不是自然日余额，不保存本次数值或把未报齐视为零。"
+      "evidence": "Bitcoin ETF Flow 全表含日期、逐基金列和合计，读到 12 月 18 日行。单位为百万美元，空缺与零分开。"
     },
     {
       "url": "https://farside.co.uk/eth/",
       "access": "public",
-      "checked_at": "2026-10-15",
+      "checked_at": "2026-12-19",
       "method": "anonymous-page-content",
-      "evidence": "匿名正文读到 Ethereum ETF 的日期、基金列和 Total，包含 2026-10-14 行；US$m、括号负数、零及未披露符号分开。只验证公开表，不将基金 AUM 当净流量或把交易日序列当完整自然日。"
+      "evidence": "Ethereum ETF Flow 表含日期、逐基金与合计，读到 12 月 18 日行。按百万美元阅读，括号值与空缺分开。"
     },
     {
       "url": "https://hypurrscan.io/address/0xfefefefefefefefefefefefefefefefefefefefe",
       "access": "public",
-      "checked_at": "2026-10-28",
+      "checked_at": "2026-12-19",
       "method": "anonymous-browser-render",
-      "evidence": "独立匿名 Chrome 呈现完整地址、Assistance Fund 标记、余额类别及 Transactions 表的 Method、Age、Amount、Token、Price 与美元估值；实际存在 Buy / HYPE 行，也有 Transfer / 其他币种。未连接钱包，指引改为 Transactions 中核对 Buy 与 HYPE，不使用余额变化估计买入，不把最近分页当完整日汇总。"
+      "evidence": "实际读到完整地址、Assistance Fund 标记、余额分类和包含交易方向、数量、价格的流水。地址流水不等于全协议收入。"
     },
     {
-      "url": "https://l2beat.com/layer2s/summary",
+      "url": "https://ethbeat.org/layer2s/summary",
       "access": "public",
-      "checked_at": "2026-10-15",
+      "checked_at": "2026-12-19",
       "method": "anonymous-browser-render",
-      "evidence": "匿名浏览器实际呈现非零的 Value Secured、UOPS 图表及项目的 TVS/7D、Past Day UOPS、Stage 和风险说明。Rollups、Validiums/Optimiums 与 Others 分开；Stage 不是安全保证，TVS 不是 DeFi TVL，不采用正文通道的零占位。"
+      "evidence": "原入口跳转至 ETHBEAT。匿名页面呈现 Rollups、Value secured、UOPS、Stage 和风险列，区分项目类型。更名说明见 https://ethbeat.org/l2beat-is-now-ethbeat 。",
+      "replaces": "https://l2beat.com/layer2s/summary",
+      "change_reason": "使用更名后的正式地址。"
     },
     {
       "url": "https://mempool.space/",
       "access": "public",
-      "checked_at": "2026-11-09",
+      "checked_at": "2026-12-19",
       "method": "anonymous-browser-render",
-      "evidence": "收尾回看原匿名页签时，首页按语言跳转 /zh/，实际呈现 Mainnet、手续费优先级及聪/字节、未确认交易数、内存使用、最近区块与相对时间。初次超时单独保留；不将估算等待当确认承诺，也不以首页替代 Mining 的独立验收。"
+      "evidence": "首页按语言进入中文视图，可读不同优先级费率、待确认交易与区块信息。"
     },
     {
       "url": "https://mempool.space/mining",
       "access": "public",
-      "checked_at": "2026-11-09",
+      "checked_at": "2026-12-19",
       "method": "anonymous-browser-render",
-      "evidence": "收尾回看独立匿名 Chrome 原页签时，已实际呈现 Mainnet、近一周哈希率与难度、矿池份额饼图及图例、矿池数量与区块窗口，以及近 144 区块奖励、平均区块费和交易费字段。算力单位 EH/s、难度 T、奖励 BTC 与 USD 分开；份额是所选窗口出块归属，不作为矿工实体完整集中度。初次空白与较早超时记录保留，未登录或以搜索摘要代替实际字段。"
+      "evidence": "挖矿仪表盘显示近一周区块量、哈希率、矿池信息、难度和调整记录。窗口与实时估计分开。"
     },
     {
       "url": "https://status.solana.com/",
       "access": "public",
-      "checked_at": "2026-10-15",
-      "method": "anonymous-page-content",
-      "evidence": "匿名正文实际读取 All Systems Operational、主网及 RPC 等组件、可用性和历史事件区；状态页记录的是公开服务状态，不是 TPS 或去投票交易量，也不等于独立链上可用性认证。"
+      "checked_at": "2026-12-19",
+      "method": "anonymous-browser-render",
+      "evidence": "状态页实际列出 Mainnet Beta 集群、RPC Nodes、Explorer 和近 90 天可用性。页面状态不能替代独立节点观测。"
     },
     {
       "url": "https://ultrasound.money/",
       "access": "public",
-      "checked_at": "2026-10-28",
+      "checked_at": "2026-12-19",
       "method": "anonymous-browser-render",
-      "evidence": "独立匿名 Chrome 实际呈现 7d / ETH 下的 Supply Change、ETH burned、ETH issued、Current Supply 与更新时间，SIMULATE PoW 为关闭；供给曲线及 Blob Fees、Blob Fee Burn 专区有实际字段。区分净变化、发行、总销毁与 Blob 专项，不重复相加；未验证所有时间窗、模拟功能或长期投影，不将本次数值写入静态产品。"
+      "evidence": "7d 视图呈现 ETH Supply Change、burned、issued、当前供应及相对更新时间。年化展示与七日绝对额分开。"
     },
     {
       "url": "https://www.coingecko.com/en/coins/hyperliquid",
       "access": "public",
-      "checked_at": "2026-10-15",
+      "checked_at": "2026-12-19",
       "method": "anonymous-page-content",
-      "evidence": "匿名正文 Stats 区实际读取 hyperliquid 对应代币的市值、FDV、Circulating Supply、Total Supply 和 Max Supply 字段。区分供应商口径与项目规则，不采用未验收的解锁日历；正文可读与本机 403 提示并列保留，不承诺所有地区访问。"
+      "evidence": "对应币种页面可读市值、流通量与总供给，有单位缩写。估值与代币数量分开核对。"
     },
     {
       "url": "https://www.coingecko.com/en/coins/solana",
       "access": "public",
-      "checked_at": "2026-10-15",
+      "checked_at": "2026-12-19",
       "method": "anonymous-page-content",
-      "evidence": "匿名正文 Stats 区实际读取 solana 对应代币的市值、FDV、Circulating Supply、Total Supply 和 Max Supply 字段。区分供应商口径与项目规则，不采用未验收的解锁日历；正文可读与本机 403 提示并列保留，不承诺所有地区访问。"
+      "evidence": "对应币种页面可读市值、流通量与总供给，有单位缩写。估值与代币数量分开核对。"
     },
     {
       "url": "https://www.lookintobitcoin.com/charts/hodl-waves/",
       "access": "public",
-      "checked_at": "2026-10-28",
+      "checked_at": "2026-12-19",
       "method": "anonymous-browser-render",
-      "evidence": "独立匿名 Chrome 首次约 10 秒仍 Loading，延长等待后实际呈现 0–100% 堆叠币龄曲线、十二个币龄图例及 BTC Price (USD)；匿名无需登录。沿可见曲线 / 色带边缘悬停，实际读取日期、BTC 美元价格及 24h、1d-1w、1m-3m 等币龄占比。仅验收此基础图，不将 UTXO 年龄当实体调整 LTH，也不认证付费告警或快更新服务。",
+      "evidence": "匿名等待加载后，图表呈现时间轴、0–100% 占比轴、价格轴与多组币龄区间。仅核对可见图表。",
       "replaces": "BGeometrics HODL 图",
       "change_reason": "原图区在匿名复核时未正常加载，改用已渲染的公开基础图；币龄图不等同于实体调整 LTH。"
     },
     {
       "url": "https://www.lookintobitcoin.com/charts/mvrv-zscore/",
       "access": "public",
-      "checked_at": "2026-10-28",
+      "checked_at": "2026-12-19",
       "method": "anonymous-browser-render",
-      "evidence": "独立匿名 Chrome 实际呈现 Realized Cap、Market Cap、MVRV、Z-Score 图例及金额 / Z 分数曲线；沿可见曲线悬停读到日期、Market Cap / Realized Cap (USD) 与 Z-Score。实际点击 MVRV 并关闭 Z-Score 后显示比率曲线；纵轴标题仍沿用 MVRV Z-Score，不能仅凭轴标题判定所看口径。基础图无需登录，不验收付费告警或更快更新。",
+      "evidence": "匿名渲染出现 Bitcoin MVRV Z-Score 图，含 Z-Score、MVRV、时间轴和市值刻度。不承诺导出权限。",
       "replaces": "BGeometrics capitalization / MVRV 图",
       "change_reason": "原图区在匿名复核时未正常加载，改用已渲染的公开基础图；沿用已核对的指标口径。"
     },
     {
       "url": "https://www.validatorqueue.com/",
       "access": "public",
-      "checked_at": "2026-10-15",
-      "method": "anonymous-page-content",
-      "evidence": "匿名正文实际读取 Entry / Exit Queue 的 ETH 数量、Wait、Churn / epoch、Sweep Delay，以及 Active Validators、Staked ETH 和 APR。当前队列单位为 ETH，不把它称为验证者人数；APR 不当 APY，退出等待与 sweep 分开，Consolidation Queue 外链不当本页完整统计。未登录、未连接钱包，数值未写入产品。"
+      "checked_at": "2026-12-19",
+      "method": "anonymous-browser-render",
+      "evidence": "可读 Entry Queue、Exit Queue、ETH 数量、Wait、Churn 和 Sweep Delay，页面有相对更新时间。"
     },
     {
       "url": "https://www.bnbchain.org/en/bnb-staking",
       "access": "public",
-      "checked_at": "2026-11-09",
+      "checked_at": "2026-12-19",
       "method": "anonymous-browser-render",
-      "evidence": "独立匿名浏览器实际呈现 MAINNET、Total BNB Staked 的非零 BNB 数量、Validators 计数及验证者列表的委托 / 佣金字段；未连接钱包或操作委托，不作为完整集中度证据。"
+      "evidence": "MAINNET 页面呈现 Total BNB Staked 非零数量、Validators、验证者质押数量与占比、佣金和 APY。列表不表示独立控制主体。"
     },
     {
       "url": "https://docs.bnbchain.org/bnb-smart-chain/staking/overview/",
       "access": "public",
-      "checked_at": "2026-11-09",
+      "checked_at": "2026-12-19",
       "method": "anonymous-page-content",
-      "evidence": "官方正文可读 PoSA、验证者选举、委托与系统合约职责；这是质押机制说明，不作为当前质押总量。"
+      "evidence": "官方 BSC 质押说明列出 PoSA 共识、验证者选举和委托，并单列系统合约。实际质押量和验证者分布另查主网。"
     },
     {
       "url": "https://www.stakingrewards.com/asset/hyperliquid",
       "access": "public",
-      "checked_at": "2026-11-09",
+      "checked_at": "2026-12-19",
       "method": "anonymous-browser-render",
-      "evidence": "独立匿名浏览器实际读取 Total Staked、Active Validators 与字段相对更新时间，Inflation 标为 LIMITED DATA；说明段落的固定验证者数量与动态字段不同，不混用分母或当作本地实时观测。"
-    },
-    {
-      "url": "https://www.stakingrewards.com/asset/hyperliquid/providers",
-      "access": "public",
-      "checked_at": "2026-11-09",
-      "method": "anonymous-browser-render",
-      "evidence": "独立匿名浏览器实际呈现服务商名称、地址、Staked Tokens、Fee 与实际数值；按服务商合并的列表不当作独立验证者全量分布或推荐。"
+      "evidence": "Network 可读质押比例及活跃与总验证者数，Native staking 表格可读 Provider、Rate、AuM。原 /providers 跳转到同一页。未把收益率当手续费或管理规模当代币数量。"
     },
     {
       "url": "https://hyperliquid.gitbook.io/hyperliquid-docs/hypercore/staking",
       "access": "public",
-      "checked_at": "2026-11-09",
+      "checked_at": "2026-12-19",
       "method": "anonymous-page-content",
-      "evidence": "官方正文可读 HyperCore 委托质押、自委托要求、锁定与退出等待；机制文档不作为当前全网质押统计。"
+      "evidence": "HyperCore 官方说明委托锁定、解除委托和转回现货的七日队列；不据此推断实时质押量。"
     },
     {
       "url": "https://www.validators.app/validators?locale=en&network=mainnet",
       "access": "public",
-      "checked_at": "2026-10-15",
-      "method": "anonymous-page-content",
-      "evidence": "匿名正文的 mainnet 列表呈现 Name/Commission、Active Stake 与占比、Software Version、Root/Vote Distance、Skipped Slot 和延迟列；更新时间单独展示。默认评分排序不能当质押排序，不据部分列表计算完整控制实体集中度，也不作委托推荐。"
+      "checked_at": "2026-12-19",
+      "method": "anonymous-browser-render",
+      "evidence": "主网验证者页面显示更新时间、名称、佣金、Active Stake 数量和占比、跳过槽位比例与投票延迟。仅描述当前列表覆盖。"
     }
   ],
   "excluded": [
@@ -358,6 +339,7 @@
     "HYPE 不展示未验证的未来 30 日解锁及 7 日供给差分；增加 OI、清算、生态资金与应用。",
     "2026-10-05：新增 AAVE 两项 Ethereum V3 Core USDC 资产池指引，增加 3 个 URL；另复核 Aave Combined、ETH / SOL 稳定币、BTC / ETH ETF 五个既有入口。逐项记录实际内容证据，完整指南日期保持不变。",
     "2026-10-05：继续复核 17 个既有指标 URL，覆盖 DEX、稳定币、链费用 / TVL、HYPE 永续与三币供给统计；连同前五个共复核 22 个既有指标入口。仅更新实际读取的字段证据，不推进整份指南日期或动态图验收结论。",
-    "2026-10-05：匿名浏览器读取 mempool 主网费用与拥堵字段，关闭其动态内容跟进；其他基础浏览器证据另记内容清单。正文为空 / HTTP 提示仍保留，完整指南日期不前移。"
+    "2026-10-05：匿名浏览器读取 mempool 主网费用与拥堵字段，关闭其动态内容跟进；其他基础浏览器证据另记内容清单。正文为空 / HTTP 提示仍保留，完整指南日期不前移。",
+    "2026-12-19，完成 41 个指标入口的字段或文档复核。合并跳转和重复链接，L2 数据使用更名后的 ETHBEAT。HYPE 质押指引区分验证者与服务商，Aave USDC 补充经 Markets 进入 Details 的路径。"
   ]
 }

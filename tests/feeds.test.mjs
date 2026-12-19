@@ -455,3 +455,25 @@ test('write guard rejects cross-origin, missing token, remote hosts and Unicode 
   );
   assert.equal(validLocalWrite(req(undefined, 'éééé'), token), false);
 });
+
+test('clock skew never publishes quotes early and rejects either timestamp over one minute ahead', async () => {
+  for (const delta of [30000, 60000, 60001])
+    await withTestDatabase((db) => {
+      migrate(db);
+      const job = claim(db, 'skew', at, ['cmc-quotes']);
+      const observed = new Date(Date.parse(at) + delta).toISOString();
+      const input = result();
+      input.readings[0].source_published_at = observed;
+      const commit = () => finish(db, job.id, 'skew', input, at, at);
+      if (delta > 60000) {
+        assert.throws(commit, /Future observation/);
+        return;
+      }
+      input.readings[0].observed_at = observed;
+      commit();
+      const current = (now) =>
+        dashboard(db, now).values.find((v) => v.id === input.readings[0].binding_id);
+      assert.equal(current(at).value, null);
+      assert.equal(current(observed).value, '123.456');
+    });
+});

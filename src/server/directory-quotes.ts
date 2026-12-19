@@ -8,8 +8,9 @@ import { dayMs } from '../shared/calendar.ts';
 
 function publicValue(input?: FeedValue) {
   if (!input) return undefined;
-  const { metric, asset, unit, value, source, source_published_at, observed_at } = input;
-  return { metric, asset, unit, value, source, source_published_at, observed_at };
+  const { metric, asset, unit, value, source, source_published_at, observed_at, maxAgeSeconds } =
+    input;
+  return { metric, asset, unit, value, source, source_published_at, observed_at, maxAgeSeconds };
 }
 export function directoryQuotes(
   db: Database.Database,
@@ -20,7 +21,7 @@ export function directoryQuotes(
     const rows = selectMarketRows(snapshot.values);
     // Bound the read to the latest available revision in each six-hour interval.
     const read = db.prepare(`SELECT observed_at,value FROM feed_observations
- WHERE binding_id=? AND observed_at>? AND observed_at<=? AND available_at<=?
+ WHERE binding_id=? AND observed_at>? AND observed_at<=? AND available_at<=? AND (source_published_at IS NULL OR source_published_at<=?)
  ORDER BY observed_at DESC, revision DESC LIMIT 1`);
     const end = Date.parse(now);
     const start = end - 7 * dayMs;
@@ -31,11 +32,13 @@ export function directoryQuotes(
         const points = price
           ? Array.from({ length: 28 }, (_, i) => {
               const from = start + (i * dayMs) / 4;
+              const until = new Date(from + dayMs / 4).toISOString();
               const point = read.get(
                 price.id,
                 new Date(from).toISOString(),
-                new Date(from + dayMs / 4).toISOString(),
-                now,
+                until,
+                until,
+                until,
               ) as { observed_at: string; value: string } | undefined;
               return point
                 ? {

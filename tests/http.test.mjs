@@ -106,3 +106,61 @@ test('refresh rejects an oversized chunked body before registering work', async 
     }
   });
 });
+
+test('paused refresh validates the token without registering requests, rescheduling jobs or starting a worker', async () => {
+  await withTestDatabase(async (_, directory) => {
+    const db = new Database(path.join(directory, 'northstar.sqlite'));
+    const previous = { ...process.env };
+    try {
+      process.env.NORTHSTAR_DATA_DIR = directory;
+      process.env.NORTHSTAR_DISABLE_WORKER = '1';
+      migrate(db);
+      db.exec("UPDATE feed_jobs SET state='failed',next_run='2099-01-01T00:00:00.000Z'");
+      const jobs = () => db.prepare('SELECT * FROM feed_jobs').all();
+      const before = jobs();
+      const post = (token) =>
+        POST(
+          new Request('http://localhost/api/data/refresh', {
+            method: 'POST',
+            headers: { origin: 'http://localhost', 'x-northstar-token': token },
+            body: JSON.stringify({ request_id: crypto.randomUUID() }),
+          }),
+        );
+      assert.equal((await post('invalid')).status, 403);
+      const res = await post(csrfToken(db));
+      assert.equal(res.status, 200);
+      const result = await res.json();
+      assert.equal(result.paused, true);
+      assert.equal(result.created, false);
+      assert.deepEqual(jobs(), before);
+      assert.equal(db.prepare('SELECT count(*) n FROM feed_refresh_requests').get().n, 0);
+      assert.equal(
+        db.prepare("SELECT value FROM feed_meta WHERE key='worker_heartbeat'").get(),
+        undefined,
+      );
+    } finally {
+      db.close();
+      for (const key of ['NORTHSTAR_DATA_DIR', 'NORTHSTAR_DISABLE_WORKER'])
+        if (previous[key] === undefined) delete process.env[key];
+        else process.env[key] = previous[key];
+    }
+  });
+});
+test('guard rejects malformed authorities and cross-site reads before opening storage', async () => {
+  for (const host of [
+    'localhost@localhost',
+    'localhost/path',
+    'localhost#fragment',
+    '[::1]@localhost',
+  ])
+    assert.equal(validLocalRead(new Request('http://localhost/', { headers: { host } })), false);
+  for (const route of ['health', 'assets/quotes', 'assets/[id]/supply', 'diagnostics']) {
+    const { GET } = await import('../src/app/api/' + route + '/route.ts');
+    const req = new Request('http://localhost/api/' + route, {
+      headers: { 'sec-fetch-site': 'cross-site' },
+    });
+    const res = await GET(req);
+    assert.equal(res.status, 403);
+    assert.equal((await res.json()).error.code, 'INVALID_REQUEST');
+  }
+});

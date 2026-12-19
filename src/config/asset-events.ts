@@ -37,17 +37,17 @@ export const assetEvents: Record<AssetConfig['slug'], AssetEvent[]> = {
   eth: [
     {
       id: 'glamsterdam-hoodi',
-      title: 'Hoodi 测试网重新安排 Glamsterdam 升级',
+      title: 'Hoodi 测试网完成 Glamsterdam 分叉',
       date: '2026-12-16',
-      dateKind: 'expected',
-      status: 'planned',
+      dateKind: 'occurred',
+      status: 'confirmed',
       summary:
-        '原计划延期后，基金会重新排定 Hoodi 测试网升级，预计北京时间 12 月 16 日 03:12:24（12 月 15 日 19:12:24 UTC），epoch 143616。主网时间待定。',
+        'Hoodi 测试网的分叉周期 143616 已最终确定，激活时间为北京时间 12 月 16 日 03:12:24（12 月 15 日 19:12:24 UTC）。此记录仅涉及测试网。',
       source: {
-        label: 'Ethereum Foundation · 重新排期公告',
-        url: 'https://blog.ethereum.org/2026/12/01/glamsterdam-hoodi-reschedule',
+        label: 'Ethereum · 分叉确认记录',
+        url: 'https://pq.ethereum.org/library/',
       },
-      reviewedAt: '2026-12-14',
+      reviewedAt: '2026-12-19',
     },
     {
       id: 'fusaka',
@@ -132,7 +132,7 @@ export const assetEvents: Record<AssetConfig['slug'], AssetEvent[]> = {
         label: 'Solana · 升级状态',
         url: 'https://solana.com/upgrades/alpenglow',
       },
-      reviewedAt: '2026-12-14',
+      reviewedAt: '2026-12-19',
     },
     {
       id: 'alpenglow-rotor',
@@ -146,7 +146,7 @@ export const assetEvents: Record<AssetConfig['slug'], AssetEvent[]> = {
         label: 'Solana · 升级状态',
         url: 'https://solana.com/upgrades/alpenglow',
       },
-      reviewedAt: '2026-12-14',
+      reviewedAt: '2026-12-19',
     },
     {
       id: 'transaction-v1',
@@ -159,7 +159,7 @@ export const assetEvents: Record<AssetConfig['slug'], AssetEvent[]> = {
         label: 'Solana · 主网启用说明',
         url: 'https://solana.com/upgrades/larger-transaction-sizes',
       },
-      reviewedAt: '2026-11-09',
+      reviewedAt: '2026-12-19',
     },
   ],
   hype: [

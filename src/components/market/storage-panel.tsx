@@ -1,4 +1,5 @@
 'use client';
+import { Icon } from '../icon';
 import { useState } from 'react';
 import type { StorageOverview } from '../../shared/storage';
 import { readMarketData } from './market-request';
@@ -31,16 +32,36 @@ export function StoragePanel({ initial }: { initial: StorageOverview }) {
   return (
     <section className="panel storage-panel" aria-labelledby="storage-title">
       <header className="module-heading">
-        <h2 id="storage-title">本地存储与备份</h2>
-        <button type="button" disabled={busy || !info?.database} onClick={create}>
+        <h2 className="status-title" id="storage-title">
+          <Icon name="database" size={20} />
+          本地存储与备份
+        </h2>
+        <button
+          type="button"
+          className="button primary"
+          disabled={busy || !info?.database}
+          onClick={create}
+        >
+          <Icon name="save" size={16} />
           {busy ? '正在备份…' : '创建备份'}
         </button>
       </header>
       {info ? (
         <>
-          <p>
-            数据库 {size(info.database)} · 写入日志 {size(info.wal)} · 共享内存 {size(info.shared)}
-          </p>
+          <dl className="storage-sizes">
+            <div>
+              <dt>数据库</dt>
+              <dd>{size(info.database)}</dd>
+            </div>
+            <div>
+              <dt>写入日志</dt>
+              <dd>{size(info.wal)}</dd>
+            </div>
+            <div>
+              <dt>共享内存</dt>
+              <dd>{size(info.shared)}</dd>
+            </div>
+          </dl>
           <p>
             {info.backup?.created ? (
               <>
@@ -54,9 +75,13 @@ export function StoragePanel({ initial }: { initial: StorageOverview }) {
               '暂无手动备份'
             )}
           </p>
-          {info.overdue && info.backup && <p>近 30 天无有效备份，建议升级前备份。</p>}
+          {info.overdue && info.backup && (
+            <p className="storage-warning">近 30 天无有效备份，建议升级前备份。</p>
+          )}
           {(info.database >= 100 * 1048576 || info.wal >= 16 * 1048576) && (
-            <p>本地文件较大，请检查磁盘可用空间。请勿直接删除写入日志。</p>
+            <p className="storage-warning">
+              本地文件较大，请检查磁盘可用空间。请勿直接删除写入日志。
+            </p>
           )}
         </>
       ) : (

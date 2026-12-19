@@ -60,10 +60,10 @@ export function DataProvider({
         setError(null);
       }
       try {
-        const signal = onStartup
-          ? AbortSignal.any([controller.signal, AbortSignal.timeout(45000)])
-          : controller.signal;
-        await updateMarketData(signal, accept, fetch, { startup: onStartup });
+        const result = await updateMarketData(controller.signal, accept, fetch, {
+          startup: onStartup,
+        });
+        if (result.pending && mounted.current) setError('更新仍在进行，已保留本机缓存与原始时间。');
       } catch {
         if (mounted.current) {
           setError(

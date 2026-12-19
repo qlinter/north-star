@@ -1,9 +1,12 @@
+import { rejectNonlocalRead } from '../../../../../server/data/request-guard.ts';
 import { csrfToken, withFeedDatabase } from '../../../../../server/db/feed-database';
 import { readWorkspace, saveLayout } from '../../../../../server/db/workspace';
 import { journalBody, journalFailure, journalResponse } from '../../../../../server/research/http';
 export const runtime = 'nodejs';
 type Context = { params: Promise<{ id: string }> };
-export async function GET(_request: Request, context: Context) {
+export async function GET(request: Request, context: Context) {
+  const denied = rejectNonlocalRead(request);
+  if (denied) return denied;
   try {
     const { id } = await context.params;
     return journalResponse(

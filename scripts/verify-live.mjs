@@ -19,7 +19,21 @@ import settings from './ui/settings.mjs';
 import responsive from './ui/responsive.mjs';
 import health from './ui/health.mjs';
 import research from './ui/research.mjs';
-const scenarios = { market, news, order, guides, supply, research, settings, responsive, health };
+import journal from './ui/journal.mjs';
+import appearance from './ui/appearance.mjs';
+const scenarios = {
+  market,
+  news,
+  order,
+  guides,
+  supply,
+  research,
+  journal,
+  settings,
+  responsive,
+  health,
+  appearance,
+};
 const only = process.argv[2]?.replace(/^--scenario=/, '');
 if (only && !Object.hasOwn(scenarios, only))
   throw Error('Choose: ' + Object.keys(scenarios).join(', '));
@@ -78,13 +92,15 @@ function cdp(method, params = {}) {
     socket.send(JSON.stringify({ id, method, params }));
   });
 }
-async function evaluate(expression) {
+async function evaluate(expression, userGesture = false) {
   const result = await cdp('Runtime.evaluate', {
     expression,
+    userGesture,
     returnByValue: true,
     awaitPromise: true,
   });
-  if (result.exceptionDetails) throw new Error(result.exceptionDetails.text);
+  if (result.exceptionDetails)
+    throw new Error(result.exceptionDetails.exception?.description ?? result.exceptionDetails.text);
   return result.result.value;
 }
 async function screenshot(name, captureBeyondViewport = true) {
@@ -188,6 +204,13 @@ try {
       else request.resolve(message.result);
     } else if (message.method === 'Network.requestWillBeSent')
       requests.push({ ...message.params.request, documentURL: message.params.documentURL });
+    else if (
+      message.method === 'Page.javascriptDialogOpening' &&
+      message.params.type === 'beforeunload'
+    )
+      void cdp('Page.handleJavaScriptDialog', { accept: true }).catch((e) =>
+        errors.push(e.message),
+      );
     else if (message.method === 'Fetch.requestPaused') pausedRequests.push(message.params);
     else if (message.method === 'Network.loadingFailed' && message.params.canceled)
       cancelledRequests.push(message.params.requestId);
@@ -376,6 +399,14 @@ try {
     target,
     { touch = false, cancel = false, outside = false, shot = null } = {},
   ) {
+    // Startup notices and quote labels can shift all rows during hydration.
+    await until(
+      () =>
+        evaluate(
+          "!document.querySelector('.feed-panel') || (!!document.querySelector('.refresh-button:enabled') && /首次查看|上次查看/.test(document.querySelector('.market-visit-baseline')?.textContent ?? ''))",
+        ),
+      'stable market rows before drag',
+    );
     const points = await evaluate(`(() => {
       const item = document.querySelector('[data-order-id="${id}"]');
       const source = (item.matches('.asset-drag-surface') ? item : item.querySelector('.asset-drag-surface')).getBoundingClientRect();
@@ -411,7 +442,7 @@ try {
     await until(() => evaluate("!!document.querySelector('[data-dragging]')"), 'drag visual');
     if (!outside)
       assert.equal(
-        await evaluate("document.querySelector('[data-drop-position]').dataset.orderId"),
+        await evaluate("document.querySelector('[data-drop-position]')?.dataset.orderId"),
         target,
       );
     if (cancel && !touch) await keyPress('Escape');
@@ -434,6 +465,7 @@ try {
     if (shot) await screenshot(shot, false);
   }
   const context = {
+    fullRun: !only,
     base,
     root,
     output,

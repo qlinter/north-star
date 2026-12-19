@@ -16,7 +16,12 @@ export function AssetGuide({ asset }: { asset: AssetConfig }) {
     <>
       <div className="guide-heading">
         <div className="guide-heading-row">
-          <AssetIdentity asset={asset} />
+          <div className="guide-identity">
+            <AssetIdentity asset={asset} />
+            <span>
+              {asset.category} · {metrics.length} 项指标
+            </span>
+          </div>
           <Link
             className="asset-back-link"
             href="/assets"
@@ -55,7 +60,9 @@ export function AssetGuide({ asset }: { asset: AssetConfig }) {
                   <div>
                     <h2 id={`group-title-${i + 1}`}>{group}</h2>
                   </div>
-                  <span className="subtle-label">0{i + 1}</span>
+                  <span className="subtle-label" aria-hidden="true">
+                    0{i + 1}
+                  </span>
                 </div>
                 <div className="guide-grid">
                   {metrics

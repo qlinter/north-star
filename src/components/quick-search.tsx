@@ -58,7 +58,7 @@ export function QuickSearch({ dialog }: { dialog: RefObject<HTMLDialogElement | 
             <Icon name="close" size={17} />
           </button>
         </div>
-        <div className="search-results">
+        <div className="search-results" key={search}>
           {!results.length && <p>未找到相关内容，请更换关键词。</p>}
           {results.map((r) => (
             <Link
@@ -68,9 +68,22 @@ export function QuickSearch({ dialog }: { dialog: RefObject<HTMLDialogElement | 
               onClick={() => dialog.current?.close()}
             >
               <small>{r.kind}</small>
-              {r.label}
+              <span>{r.label}</span>
+              <Icon name="enter" size={16} />
             </Link>
           ))}
+        </div>
+        <div className="search-hints">
+          <span role="status">{results.length} 个结果</span>
+          <span>
+            <kbd>↑</kbd> <kbd>↓</kbd> 选择
+          </span>
+          <span>
+            <kbd>Enter</kbd> 打开
+          </span>
+          <span>
+            <kbd>Esc</kbd> 关闭
+          </span>
         </div>
       </div>
     </dialog>

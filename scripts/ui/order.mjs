@@ -61,14 +61,6 @@ export default async function order({
     await evaluate("document.querySelectorAll('.asset-order-controls,.asset-drag-handle').length"),
     0,
   );
-  // The quote rows move when the visit baseline and startup gaps appear after hydration.
-  await until(
-    () =>
-      evaluate(
-        "!!document.querySelector('.refresh-button:enabled') && /首次查看|上次查看/.test(document.querySelector('.market-visit-baseline')?.textContent ?? '')",
-      ),
-    'startup and visit labels visible before measuring drag coordinates',
-  );
   await dragAsset('eth', 'btc', { cancel: true });
   assert.deepEqual(await evaluate(marketOrder), defaultOrder);
   await dragAsset('eth', 'btc', { outside: true });
@@ -225,6 +217,13 @@ export default async function order({
     'ordinary Enter opens details',
   );
   await navigate('/overview', '.feed-panel');
+  await until(
+    () =>
+      evaluate(
+        `performance.getEntriesByType('resource').some(r=>new URL(r.name).pathname==='/api/dashboard'&&r.responseEnd>0) && !!document.querySelector('.refresh-button:enabled')`,
+      ),
+    'initial cache read completed',
+  );
   const payload = await fetch(base + '/api/dashboard').then((r) => r.json());
   assert.deepEqual(payload.dashboard.jobs.map((j) => j.id).sort(), ['cg-quotes', 'cmc-quotes']);
   assert.ok(payload.dashboard.values.every((v) => ['cg-quotes', 'cmc-quotes'].includes(v.job)));

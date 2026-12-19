@@ -1,6 +1,8 @@
 # 生态入口来源与维护
 
-核对日期：2026-10-05。维护配置为 [asset-ecosystem.ts](../../src/config/asset-ecosystem.ts)，页面使用 [asset-ecosystem.tsx](../../src/components/guide/asset-ecosystem.tsx)。本轮采用匿名官方页面内容（`anonymous-page-content`）核对项目身份、用途、关联网络与域名；没有连接钱包、执行交易或验证外站动态图表。
+2026-12-19 核对了 PancakeSwap 的新域名和 Raydium 的兑换页地址。当前链接与核对方式见下表，原始日期和后续更新分别记录。
+
+2026-10-05 首次核对。维护配置为 [asset-ecosystem.ts](../../src/config/asset-ecosystem.ts)，页面使用 [asset-ecosystem.tsx](../../src/components/guide/asset-ecosystem.tsx)。本轮采用匿名官方页面内容（`anonymous-page-content`）核对项目身份、用途、关联网络与域名；没有连接钱包、执行交易或验证外站动态图表。
 
 11-09 增量：重新读取 BTCPay、Sparrow、Lido、Jupiter、Marinade、Hyperbeat、Aave 产品入口及相关官方文档。Uniswap、PancakeSwap、Venus、HyperLend、Felix 继续仅核对官方文档支持的域名 / 用途，应用空壳不作为报价或交易验收；逐项方法与日期见 [public-content-links.json](public-content-links.json)，没有推进其余入口日期。
 
@@ -13,10 +15,10 @@
 | ETH · Uniswap        | [官方应用](https://app.uniswap.org/)               | `uniswap.org` 跳转该域名；[官方协议说明](https://support.uniswap.org/hc/en-us/articles/8671577468813-How-does-the-Uniswap-protocol-work)说明 Ethereum 合约、兑换和流动性池。应用正文依赖 JavaScript，本轮不声称匿名报价或交易已经验证。                                                                                                                 |
 | ETH · Lido           | [项目网站](https://lido.fi/)                       | 官网介绍 Ethereum 流动性质押及 stETH；保留机制用途，不收录实时质押收益率或投资判断。                                                                                                                                                                                                                                                                    |
 | ETH · Aave           | [项目网站](https://aave.com/)                      | [官方 V3 概览](https://aave.com/docs/aave-v3/overview)说明存入、借款与市场，官方资料包含 Ethereum 及多链部署；不将 Aave 称为 ETH 独占应用。                                                                                                                                                                                                             |
-| BNB · PancakeSwap    | [项目网站](https://pancakeswap.finance/)           | [官方产品概览](https://docs.pancakeswap.finance/)说明兑换、流动性与包含 BNB Chain 的多链覆盖；官网正文依赖 JavaScript，功能依据采用官方文档，未验证实时兑换。                                                                                                                                                                                           |
+| BNB · Pancake（原 PancakeSwap） | [项目网站](https://pancake.xyz/) | [官方更名公告](https://blog.pancakeswap.finance/articles/pancake)与旧域名跳转一致，12-19 实测 Trade 和 Pools 入口。未连接钱包。 |
 | BNB · Venus          | [项目网站](https://venus.io/)                      | [官方概览](https://docs-v4.venus.io/)说明 BNB Chain 上的借贷市场；官网正文依赖 JavaScript，功能依据采用官方文档，不宣称所有网络或全部产品均已验证。                                                                                                                                                                                                     |
 | SOL · Jupiter        | [项目网站](https://jup.ag/)                        | 官网说明 Solana 应用；[官方 Swap 文档](https://developers.jup.ag/docs/swap)介绍多路线与聚合引擎。页面只概括代币兑换聚合，不将某条路线称为保证最优。                                                                                                                                                                                                     |
-| SOL · Raydium        | [项目网站](https://raydium.io/)                    | 网站跳转 `/swap/`；[项目文档](https://docs.raydium.io/)介绍 Solana 上 AMM / CPMM / CLMM 的兑换与流动性池，[项目 SDK](https://github.com/raydium-io/raydium-sdk-V2)核对 Solana 钱包与池接口。应用正文未呈现，本轮不声称兑换报价已验证。                                                                                                                  |
+| SOL · Raydium        | [项目网站](https://raydium.io/swap/)                    | 网站跳转 `/swap/`；[项目文档](https://docs.raydium.io/)介绍 Solana 上 AMM / CPMM / CLMM 的兑换与流动性池，[项目 SDK](https://github.com/raydium-io/raydium-sdk-V2)核对 Solana 钱包与池接口。应用正文未呈现，本轮不声称兑换报价已验证。                                                                                                                  |
 | SOL · Marinade       | [项目网站](https://marinade.finance/)              | 官网说明 SOL 原生与流动性质押、mSOL 和验证者委托管理；未采用实时 APY、验证者数量或保护效果作为页面事实。                                                                                                                                                                                                                                                |
 | HYPE · HyperLend     | [项目网站](https://hyperlend.finance/)             | [官方介绍](https://docs.hyperlend.finance/)说明 Hyperliquid 生态借贷；[资产存入指南](https://docs.hyperlend.finance/how-to/how-to-hyperlend/how-to-lend-on-hyperlend)与[架构](https://docs.hyperlend.finance/architecture/architecture)说明存入和抵押借款。网站正文未呈现，功能依据采用文档，不声称当前市场参数已核验。                                 |
 | HYPE · Hyperbeat     | [项目网站](https://hyperbeat.org/)                 | 官网当前介绍基于 HyperEVM 的链上账户、资产管理与支付等功能；按本轮页面更新概括，不沿用仅有收益策略金库的旧描述，也不把产品品牌称为受监管银行。未注册账户或验证地区服务可用性。                                                                                                                                                                          |
@@ -27,7 +29,7 @@
 
 2026-10-05 初始清单共 16 个入口，分布为 BTC 2、ETH 3、BNB 2、SOL 3、HYPE 3、AAVE 3。AAVE 使用协议产品及模块，其他标的使用相关应用；多链项目不意味着与某标的专属绑定。这是精选入口，不是完整目录、排名或收益推荐。官网、产品介绍、应用与模块文档均统一标为“官方入口”，避免将文档误称为可直接交易的应用。
 
-用途与网络事实仍由本清单维护；产品上的 16 个 URL 已逐条归入 [public-content-links.json](public-content-links.json)，与指标、基础资料、供给、事件和治理开发一同由 `sources:check / sources:due / sources:scan` 校验和手动巡检。导入保留原核对日期与本文件依据，标为 `documented-reference`，不冒充本轮重新浏览；应用外壳仍不作为报价或交易验收。指标当前为 44 URL / 61 链接，整份指南日期保持 2026-09-24。
+产品展示 27 个生态入口，对应的域名、用途和核对方式记于 [public-content-links.json](public-content-links.json)。使用 `sources:check`、`sources:due`、`sources:scan` 校验和巡检。标注 `documented-reference` 的记录只依据所列资料确认身份和用途，不代表实测报价或交易。分项统计见[来源维护](source-maintenance.md)。
 
 ## 2026-10-15：按使用场景补齐代表性
 
@@ -41,7 +43,7 @@
 | [ENS](https://ens.domains/)                                  | 补充域名身份；官网与 Ethereum 应用目录说明名称、地址与资料关联。                                                                                                         |
 | [Lista DAO](https://lista.org/)                              | 补充 BNB 流动性质押与抵押稳定币；[官方介绍](https://docs.bsc.lista.org/introduction)核对 slisBNB / lisUSD。官网动态外壳不作为交易验收。                                  |
 | [BNB Chain Staking](https://www.bnbchain.org/en/bnb-staking) | 补充原生委托，与 Lista 的流动性质押区分；官方页面核对产品用途，不采纳实时数量或 APY。                                                                                    |
-| [Kamino](https://kamino.com/)                                | 补充 Solana 借贷；[官方文档](https://kamino.com/docs)说明存入、借款和金库，旧文档域名已跳转。                                                                            |
+| [Kamino](https://kamino.com/)                                | 2026-12-19 复核[官方文档](https://kamino.com/docs)的借贷市场、存款与金库说明。仅查域名与用途，未测试交易。                                                                            |
 | [Jito](https://www.jito.network/)                            | 补充 JitoSOL 与交易执行基础设施；官网明确 Liquid Staking 与 Solana 关联，区别于 Marinade 的原生委托管理。                                                                |
 | [Hyperliquid](https://app.hyperliquid.xyz/)                  | 补回核心业务入口；[官方入门文档](https://hyperliquid.gitbook.io/hyperliquid-docs/onboarding/how-to-start-trading)明确链接应用域名并解释现货 / 永续。应用外壳未验证成交。 |
 | [Kinetiq](https://kinetiq.xyz/)                              | 补充 HYPE 流动性质押；[官方文档](https://kinetiq.xyz/docs)核对 HYPE、kHYPE 与委托机制，不采用营销收益或安全承诺。                                                        |

@@ -3,7 +3,13 @@ import Image from 'next/image';
 import { Icon } from './icon';
 import type { AssetConfig } from '../config/assets';
 
-export function PageHeading({ title, description }: { title: string; description?: string }) {
+export function PageHeading({
+  title,
+  description,
+}: {
+  title: string;
+  description?: React.ReactNode;
+}) {
   return (
     <div className="page-heading">
       <div>
@@ -13,11 +19,16 @@ export function PageHeading({ title, description }: { title: string; description
     </div>
   );
 }
+export function AssetIcon({ asset, size = 42 }: { asset: AssetConfig; size?: number }) {
+  return (
+    <Image className="coin-image" src={asset.icon} alt="" width={size} height={size} unoptimized />
+  );
+}
 export function AssetIdentity({ asset }: { asset: AssetConfig }) {
   return (
     <span className="asset-identity">
       <span className="coin">
-        <Image className="coin-image" src={asset.icon} alt="" width={42} height={42} unoptimized />
+        <AssetIcon asset={asset} />
       </span>
       <span>
         <strong>{asset.symbol}</strong>
@@ -42,7 +53,7 @@ export function EmptyState({
       <div className="empty-symbol">
         <Icon name="grid" size={24} />
       </div>
-      <h3>{title}</h3>
+      <h1>{title}</h1>
       <p>{description}</p>
       {href && (
         <Link className="text-link" href={href}>

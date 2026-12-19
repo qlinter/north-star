@@ -8,7 +8,7 @@ export function localIssue(error: unknown): LocalIssue {
   if (message === 'Market upgrade required') return 'SCHEMA_UPGRADE_REQUIRED';
   if (message === 'Unsupported database version') return 'SCHEMA_UNSUPPORTED';
   if (
-    /^(Market (schema|jobs|bindings) incomplete|Asset profile changed|Binding changed)/.test(
+    /^(Missing (research|layout) record|Database schema incomplete|Market (schema|jobs|bindings) incomplete|Asset profile changed|Binding changed)/.test(
       message,
     )
   )

@@ -53,7 +53,7 @@ export function MetricExplanation({ asset, metric }: { asset: AssetSlug; metric:
             </ul>
           </dd>
         </div>
-        <div>
+        <div className="reading-caution">
           <dt>容易误读的地方</dt>
           <dd>{metric.caution}</dd>
         </div>

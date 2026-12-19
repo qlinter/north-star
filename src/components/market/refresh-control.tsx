@@ -14,10 +14,12 @@ export function RefreshControl() {
         aria-label={checking ? '刷新中' : label}
         onClick={() => void refresh()}
       >
-        <Icon name="refresh" size={20} />
+        <Icon name="refresh" size={17} />
+        <span>{checking ? '检查中' : data?.worker_disabled ? '重读缓存' : '刷新行情'}</span>
       </button>
       <span
         className={error || notice ? 'refresh-feedback' : 'sr-only'}
+        data-error={!!error}
         role="status"
         aria-live="polite"
       >

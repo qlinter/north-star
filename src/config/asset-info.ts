@@ -25,7 +25,7 @@ export const assetInfo: Record<AssetConfig['slug'], AssetInfo> = {
     role: '原生资产 · BTC',
     uses: '转账结算、支付交易费',
     links: [
-      { label: '项目网站', url: 'https://bitcoin.org/' },
+      { label: '项目网站', url: 'https://bitcoin.org/en/' },
       { label: '开发文档', url: 'https://developer.bitcoin.org/' },
       { label: '区块浏览器 · mempool', url: 'https://mempool.space/' },
     ],

@@ -52,6 +52,7 @@ export default async function responsive({
       '/settings',
       '/assets',
       '/topics',
+      '/research',
       '/assets/btc',
       '/assets/eth',
       '/assets/bnb',
@@ -69,7 +70,9 @@ export default async function responsive({
               ? '.asset-grid'
               : route === '/topics'
                 ? '.topic-grid'
-                : '.guide-card',
+                : route === '/research'
+                  ? '.journal-workspace'
+                  : '.guide-card',
       );
       const dimensions = await evaluate(
         '({content:document.documentElement.scrollWidth,viewport:innerWidth})',
@@ -244,7 +247,7 @@ export default async function responsive({
     'automatic registration is limited to market startup and explicit supply expansion',
   );
   checks.push(
-    'single settings entry, no legacy sections, ten pages including focused exact values and manual-copy fallbacks at five widths; static guides never register updates',
+    'single settings entry, eleven pages including the journal, focused exact values and manual-copy fallbacks at five widths; static guides never register updates',
   );
   for (const width of [320, 390, 768, 1024, 1440]) {
     await cdp('Emulation.setDeviceMetricsOverride', {
@@ -258,7 +261,7 @@ export default async function responsive({
       () => evaluate("!document.querySelector('.refresh-button').disabled"),
       'responsive comparison startup',
     );
-    if (width < 1080) {
+    if (width < 1024) {
       const sticky = await evaluate(`(() => {
         const scroller=document.querySelector('.feed-panel .table-scroll');
         const cell=scroller.querySelector('tbody tr td');
@@ -271,6 +274,16 @@ export default async function responsive({
         'asset identity stays visible at ' + width,
       );
       await evaluate("document.querySelector('.feed-panel .table-scroll').scrollLeft=0");
+    } else {
+      assert.ok(
+        await evaluate(`(() => {
+          const scroller = document.querySelector('.feed-panel .table-scroll');
+          const end = scroller.querySelector('thead tr th:last-child').getBoundingClientRect();
+          return scroller.scrollWidth <= scroller.clientWidth + 1 &&
+            end.right <= scroller.getBoundingClientRect().right + 1;
+        })()`),
+        'all market columns fit without horizontal scrolling at ' + width,
+      );
     }
     await evaluate("document.querySelector('.market-changes > summary').click()");
     assert.equal(

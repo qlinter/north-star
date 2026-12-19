@@ -97,6 +97,9 @@ export function finish(
           throw new Error('Invalid historical boundary');
         if (
           Date.parse(row.observed_at) > Date.parse(finished) + 60000 ||
+          (isGuideJob(jobId) &&
+            row.source_published_at &&
+            Date.parse(row.source_published_at) > Date.parse(finished) + 60000) ||
           (row.period_end && row.period_end > finished)
         )
           throw new Error('Future observation');
@@ -130,7 +133,16 @@ export function finish(
           row.period_start,
           row.period_end,
           finished,
-          finished,
+          // Tolerate up to a minute of provider clock skew without exposing future prices.
+          isGuideJob(jobId)
+            ? new Date(
+                Math.max(
+                  Date.parse(finished),
+                  Date.parse(row.observed_at),
+                  Date.parse(row.source_published_at ?? row.observed_at),
+                ),
+              ).toISOString()
+            : finished,
           (old?.revision ?? 0) + 1,
           old?.id ?? null,
           result.hash ?? '',
@@ -203,6 +215,7 @@ export function finish(
     .immediate();
 }
 export function requestRefresh(db: Database.Database, id: string, now: string) {
+  if (process.env.NORTHSTAR_DISABLE_WORKER === '1') return false;
   return db
     .transaction(() => {
       const created =

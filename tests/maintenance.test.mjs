@@ -129,7 +129,10 @@ test('health leaves legacy databases untouched and local backups require a valid
       const token = csrfToken(db);
       try {
         db.pragma('user_version=3');
-        assert.equal((await GET().json()).storage.issue, 'SCHEMA_UPGRADE_REQUIRED');
+        assert.equal(
+          (await GET(new Request('http://localhost/api/health')).json()).storage.issue,
+          'SCHEMA_UPGRADE_REQUIRED',
+        );
         assert.equal(db.pragma('user_version', { simple: true }), 3);
         db.pragma('user_version=4');
       } finally {

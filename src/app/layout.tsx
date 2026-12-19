@@ -8,7 +8,8 @@ import { researchIndex } from '../config/research-index';
 import { LibraryProvider } from '../components/guide/library';
 
 export const metadata: Metadata = {
-  title: { default: 'NorthStar · Personal Crypto Research OS', template: '%s · NorthStar' },
+  title: { default: 'NorthStar · 个人研究工作台', template: '%s · NorthStar' },
+  icons: { icon: '/northstar.svg' },
   description: '查看标的行情，按核心指标寻找外部数据来源与阅读说明。',
 };
 export const runtime = 'nodejs';
