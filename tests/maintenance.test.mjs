@@ -12,7 +12,7 @@ import {
 import { compareMarketNumbers } from '../src/shared/market-policy.ts';
 import { withTestDatabase } from './helpers/database.mjs';
 import { csrfToken, openMarketDatabase, migrate } from '../src/server/db/feed-database.ts';
-import { guideDashboard } from '../src/server/db/feeds.ts';
+import { guideDashboard, guideValues, marketStatus } from '../src/server/db/feeds.ts';
 import { readStorageOverview } from '../src/server/storage.ts';
 import { POST } from '../src/app/api/storage/backup/route.ts';
 import { GET } from '../src/app/api/health/route.ts';
@@ -109,7 +109,13 @@ test('snapshot counts exclude future values and indexed range lookup is availabl
     );
     for (const time of [at, '2030-01-02T00:00:00.000Z'])
       insert.run(time, binding, '0', time, time, time, time, 'f'.repeat(64), 'sample');
-    assert.equal(guideDashboard(db, at).observation_count, 1);
+    const snapshot = guideDashboard(db, at);
+    assert.equal(snapshot.observation_count, 1);
+    assert.deepEqual(marketStatus(db, at), {
+      observation_count: 1,
+      worker_online: snapshot.worker_online,
+      worker_disabled: snapshot.worker_disabled,
+    });
     assert.equal(guideDashboard(db, '2031-01-01T00:00:00.000Z').observation_count, 2);
     assert.match(
       db
@@ -119,6 +125,35 @@ test('snapshot counts exclude future values and indexed range lookup is availabl
     );
   });
 });
+
+test('selective market reads keep the dashboard cutoff, job issues and missing bindings', () =>
+  withTestDatabase((db) => {
+    migrate(db);
+    const at = '2026-12-21T12:00:00.000Z';
+    const old = '2026-12-21T11:30:00.000Z';
+    const late = '2026-12-21T12:01:00.000Z';
+    const binding = 'coinmarketcap:btc:circulating:v1';
+    const add = db.prepare(
+      'INSERT INTO feed_observations (id,binding_id,value,observed_at,fetched_at,available_at,revision,response_sha256,adapter_version) VALUES (?,?,?,?,?,?,?,?,?)',
+    );
+    add.run('initial', binding, '0', old, old, old, 1, 'a'.repeat(64), 'read-test');
+    add.run('revision', binding, '1', old, late, late, 2, 'b'.repeat(64), 'read-test');
+    db.prepare("UPDATE feed_jobs SET state='partial', last_attempt=? WHERE id='cmc-quotes'").run(
+      at,
+    );
+    db.pragma('query_only=ON');
+    const include = (item) =>
+      item.asset === 'btc' && ['circulating', 'totalSupply'].includes(item.metric);
+    const values = guideValues(db, at, include);
+    assert.deepEqual(values, guideDashboard(db, at).values.filter(include));
+    assert.equal(values.length, 4);
+    assert.equal(values.filter((value) => value.value === null).length, 3);
+    const circulating = values.find((value) => value.id === binding);
+    assert.equal(circulating.value, '0');
+    assert.equal(circulating.stale, true);
+    assert.equal(circulating.issue, '本轮未取得该指标');
+    assert.equal(guideValues(db, late, include).find((value) => value.id === binding).value, '1');
+  }));
 
 test('health leaves legacy databases untouched and local backups require a valid origin, token and empty body', async () => {
   await withTestDatabase(async (_, directory) => {

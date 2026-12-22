@@ -136,6 +136,26 @@ test('directory reads sparse weekly prices from one binding and does not write',
     assert.deepEqual(quotes.find((q) => q.slug === 'aave').points, []);
   }));
 
+test('directory source selection still accounts for market fields outside the three displayed columns', () =>
+  withTestDatabase((db) => {
+    prepareMarketDatabase(db);
+    const now = '2026-12-14T00:00:00.000Z';
+    const insert = db.prepare(
+      'INSERT INTO feed_observations (id,binding_id,value,observed_at,fetched_at,available_at,revision,response_sha256,adapter_version) VALUES (?,?,?,?,?,?,1,?,?)',
+    );
+    for (const [id, value] of [
+      ['coinmarketcap:btc:price:v1', '100'],
+      ['coingecko:btc:price:v1', '101'],
+      ['coingecko:btc:volume24h:v1', '0'],
+    ])
+      insert.run(id, id, value, now, now, now, 'a'.repeat(64), 'directory-test');
+    db.pragma('query_only=ON');
+    const btc = directoryQuotes(db, now).quotes.find((quote) => quote.slug === 'btc');
+    assert.equal(btc.price.source, 'coingecko');
+    assert.equal(btc.price.value, '101');
+    assert.deepEqual(btc.points.filter(Boolean), [{ x: 1, y: 101 }]);
+  }));
+
 test('price captions combine only one source and one displayed minute without changing quote times', () => {
   const first = { source: 'coinmarketcap', source_published_at: '2026-12-10T05:00:01.000Z' };
   const second = { ...first, source_published_at: '2026-12-10T05:00:59.999Z' };

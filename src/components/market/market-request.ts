@@ -58,17 +58,17 @@ export async function updateMarketData(
     signal.throwIfAborted();
     onRead(latest);
 
-    const waiting = () => {
-      const coverage = marketCoverage(latest.values);
-      return refreshPending(latest) && (!options.startup || coverage.fresh < coverage.total);
-    };
-    while (waiting()) {
+    while (refreshPending(latest)) {
+      if (options.startup) {
+        const coverage = marketCoverage(latest.values);
+        if (coverage.fresh === coverage.total) break;
+      }
       await waitForUpdate(signal);
       latest = (await readMarketData(signal, transport)).dashboard;
       signal.throwIfAborted();
       onRead(latest);
     }
-    return { data: latest, pending: waiting() };
+    return { data: latest, pending: false };
   } catch (error) {
     if (timeout.aborted && !parent.aborted) return { data: latest, pending: true };
     throw error;

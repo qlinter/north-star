@@ -33,6 +33,10 @@ export function readDataDiagnostics(
   now = new Date().toISOString(),
 ): DataDiagnostics {
   validateMarketSchema(db);
+  return collectDiagnostics(db, now);
+}
+
+function collectDiagnostics(db: Database.Database, now: string): DataDiagnostics {
   return db.transaction((): DataDiagnostics => {
     const data = guideDashboard(db, now);
     const selected = selectMarketRows(data.values);
@@ -163,7 +167,8 @@ export function readDataDiagnostics(
 // Read-only, no worker start, migration, token creation, request registration or external traffic.
 export function getDataDiagnostics(now = new Date().toISOString()): DataDiagnostics {
   try {
-    return withReadonlyMarketDatabase((db) => readDataDiagnostics(db, now));
+    // Opening the read-only connection already validated the schema and bindings.
+    return withReadonlyMarketDatabase((db) => collectDiagnostics(db, now));
   } catch (error) {
     return {
       format_version: 1,

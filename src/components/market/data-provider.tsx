@@ -28,11 +28,10 @@ export function DataProvider({
   initial: Dashboard | null;
 }) {
   const [data, setData] = useState(initial);
-  const startupRequired = startupUpdateNeeded(initial);
-  const startup = useRef(startupRequired);
-  const [starting, setStarting] = useState(startupRequired);
+  const [starting, setStarting] = useState(() => startupUpdateNeeded(initial));
+  const startup = useRef(starting);
   const [error, setError] = useState<string | null>(null);
-  const [checking, setChecking] = useState(startupRequired);
+  const [checking, setChecking] = useState(starting);
   const notice = checking
     ? starting
       ? '正在更新启动行情…'

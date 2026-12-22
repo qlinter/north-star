@@ -3,6 +3,7 @@ import type { Binding } from '../shared/dashboard.ts';
 import { historyBindings, historyJobs } from './history.ts';
 import { btcCoreBindings, BTC_CORE_JOB } from './btc-core.ts';
 import { feedAssets } from './market-catalog.ts';
+import { isGuideJob } from './guide-policy.ts';
 export { feedAssets, sources } from './market-catalog.ts';
 export type JobSpec = { id: string; source: string; seconds: number };
 export const jobs: JobSpec[] = [
@@ -74,3 +75,4 @@ for (const asset of feedAssets) {
 export type RegisterBinding = typeof add;
 registerResearchBindings(add);
 export const feedBindings = [...bindings, ...historyBindings, ...btcCoreBindings];
+export const marketBindings = feedBindings.filter((binding) => isGuideJob(binding.job));

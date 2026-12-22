@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtemp, mkdir, writeFile, rm } from 'node:fs/promises';
+import { createHash } from 'node:crypto';
+import { mkdtemp, mkdir, writeFile, rm, symlink } from 'node:fs/promises';
 import path from 'node:path';
 import ts from 'typescript';
 import tsconfig from '../tsconfig.json' with { type: 'json' };
@@ -117,4 +118,25 @@ test('build fingerprint tracks changed, added and removed inputs, but not unrela
   await rm(path.join(root, 'src', 'extra.ts'));
   assert.equal(await fingerprint(root, ['src', 'public']), initial);
   await assert.rejects(fingerprint(root, ['../outside']), /Invalid input path/);
+});
+
+test('batched file reads keep existing fingerprints, including empty files and absent inputs', async (t) => {
+  const root = await launcherDirectory(t);
+  const expected = createHash('sha256').update('missing:missing\0');
+  await mkdir(path.join(root, 'src'));
+  for (let i = 0; i < 19; i++) {
+    const name = `src/${String(i).padStart(2, '0')}.ts`;
+    const contents = '行情'.repeat(i * 17);
+    await writeFile(path.join(root, name), contents);
+    expected.update(name).update('\0').update(contents).update('\0');
+  }
+  assert.equal(await fingerprint(root, ['src', 'missing']), expected.digest('hex'));
+});
+
+test('a top-level link cannot redirect the launcher to a different input directory', async (t) => {
+  const root = await launcherDirectory(t);
+  const target = path.join(root, 'real');
+  await mkdir(target);
+  await symlink(target, path.join(root, 'alias'), 'junction');
+  await assert.rejects(fingerprint(root, ['alias']), /Symbolic links/);
 });

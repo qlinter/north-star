@@ -5,14 +5,13 @@ import { statSync } from 'node:fs';
 import path from 'node:path';
 import { readStorageConfig } from './config.ts';
 import { withReadonlyMarketDatabase } from './db/feed-database.ts';
-import { guideDashboard } from './db/feeds.ts';
+import { marketStatus } from './db/feeds.ts';
 import { reportLocalFailure } from './diagnostics.ts';
 import type { LocalIssue } from '../shared/storage.ts';
-import type { Dashboard } from '../shared/dashboard.ts';
 
 export function getHealth() {
   let available = false;
-  let data: Dashboard | null = null;
+  let data: ReturnType<typeof marketStatus> | null = null;
   let cold = false;
   let issue: LocalIssue | null = null;
   try {
@@ -22,7 +21,7 @@ export function getHealth() {
     if (parent && !parent.isDirectory()) throw Object.assign(new Error(), { code: 'ENOTDIR' });
     const file = path.join(directory, 'northstar.sqlite');
     cold = !statSync(file, { throwIfNoEntry: false });
-    if (!cold) data = withReadonlyMarketDatabase(guideDashboard);
+    if (!cold) data = withReadonlyMarketDatabase(marketStatus);
   } catch (error) {
     issue = reportLocalFailure('health', error);
   }

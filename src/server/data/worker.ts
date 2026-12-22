@@ -2,13 +2,19 @@ import 'server-only';
 import { randomUUID } from 'node:crypto';
 import type Database from 'better-sqlite3';
 import { claim, finish, heartbeat } from '../db/feed-jobs.ts';
-import { guideDashboard } from '../db/feeds.ts';
+import { guideValues } from '../db/feeds.ts';
 import { readDataKeys } from '../config.ts';
 import { fetchFeed, SourceError, sourceFailureMessage } from './adapters.ts';
 import { needsMarketFallback } from '../../shared/market-policy.ts';
 import { isHistoryJob } from '../../config/history.ts';
 import { BTC_CORE_JOB } from '../../config/btc-core.ts';
 import { guideJobIds } from '../../config/guide-policy.ts';
+
+function primaryQuotesReady(db: Database.Database) {
+  const now = new Date().toISOString();
+  const primary = guideValues(db, now, (binding) => binding.source === 'coinmarketcap');
+  return !needsMarketFallback(primary);
+}
 
 export async function workOnce(
   db: Database.Database,
@@ -26,7 +32,7 @@ export async function workOnce(
       (history &&
         job.id.startsWith('history-cb-btc-') &&
         !history.needsHistoryFallback(db, started)) ||
-      (job.id === 'cg-quotes' && !needsMarketFallback(guideDashboard(db).values));
+      (job.id === 'cg-quotes' && primaryQuotesReady(db));
     if (standby) {
       finish(
         db,

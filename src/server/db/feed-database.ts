@@ -4,8 +4,8 @@ import Database from 'better-sqlite3';
 import { mkdirSync } from 'node:fs';
 import path from 'node:path';
 import { randomUUID } from 'node:crypto';
-import { feedBindings, jobs, sources } from '../../config/feeds.ts';
-import { guideJobIds, isGuideJob } from '../../config/guide-policy.ts';
+import { feedBindings, jobs, marketBindings, sources } from '../../config/feeds.ts';
+import { guideJobIds } from '../../config/guide-policy.ts';
 import { readStorageConfig } from '../config.ts';
 import { checkRequestRecords } from './request-records.ts';
 import { backupDatabase } from './backup.ts';
@@ -14,7 +14,6 @@ import { migrateResearch } from './research-schema.ts';
 import { migrateWorkspace } from './workspace.ts';
 import { migrateSourceReviews } from './source-reviews.ts';
 
-const marketBindings = feedBindings.filter((binding) => isGuideJob(binding.job));
 const marketBindingIds = marketBindings.map((binding) => binding.id);
 const marketBindingParameters = marketBindingIds.map(() => '?').join(',');
 const marketIndexes = `

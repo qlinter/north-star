@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { readFile, readdir } from 'node:fs/promises';
+import { lstat, readFile, readdir } from 'node:fs/promises';
 import path from 'node:path';
 import { stripVTControlCharacters } from 'node:util';
 
@@ -21,32 +21,47 @@ export function shouldRetryBuild(exitCode, output) {
 }
 
 export async function fingerprint(root, inputs) {
-  const hash = createHash('sha256');
-  async function visit(relative) {
+  const files = [];
+  async function visit(relative, entry) {
     const absolute = path.resolve(root, relative);
     if (absolute !== root && !absolute.startsWith(root + path.sep))
       throw new Error('Invalid input path');
-    let entries;
-    try {
-      entries = await readdir(absolute, { withFileTypes: true });
-    } catch (error) {
-      if (error.code === 'ENOENT') {
-        hash.update(`${relative}:missing\0`);
-        return;
-      }
-      if (error.code !== 'ENOTDIR') throw error;
-      hash.update(relative.replaceAll(path.sep, '/') + '\0');
-      hash.update(await readFile(absolute));
-      hash.update('\0');
+    // Directory entries already include the file type. Only top-level inputs need a stat.
+    const info =
+      entry ??
+      (await lstat(absolute).catch((error) => {
+        if (error.code !== 'ENOENT') throw error;
+        return null;
+      }));
+    if (!info) {
+      files.push({ prefix: `${relative}:missing\0` });
       return;
     }
-    for (const entry of entries.sort((a, b) => a.name.localeCompare(b.name, 'en'))) {
-      if (entry.isSymbolicLink())
-        throw new Error('Symbolic links in build inputs are not supported');
-      await visit(path.join(relative, entry.name));
+    if (info.isSymbolicLink()) throw new Error('Symbolic links in build inputs are not supported');
+    if (info.isFile()) {
+      files.push({ prefix: relative.replaceAll(path.sep, '/') + '\0', absolute });
+      return;
     }
+    if (!info.isDirectory()) throw new Error('Unsupported build input');
+    const entries = await readdir(absolute, { withFileTypes: true });
+    for (const child of entries.sort((a, b) => a.name.localeCompare(b.name, 'en')))
+      await visit(path.join(relative, child.name), child);
   }
   for (const input of [...inputs].sort()) await visit(input);
+
+  // Bound open files and keep the original hash order regardless of read completion order.
+  const hash = createHash('sha256');
+  const batchSize = 8;
+  for (let offset = 0; offset < files.length; offset += batchSize) {
+    const batch = files.slice(offset, offset + batchSize);
+    const contents = await Promise.all(
+      batch.map(({ absolute }) => (absolute ? readFile(absolute) : null)),
+    );
+    for (const [index, { prefix }] of batch.entries()) {
+      hash.update(prefix);
+      if (contents[index] !== null) hash.update(contents[index]).update('\0');
+    }
+  }
   return hash.digest('hex');
 }
 
