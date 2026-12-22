@@ -6,11 +6,40 @@ import path from 'node:path';
 import ts from 'typescript';
 import tsconfig from '../tsconfig.json' with { type: 'json' };
 import {
+  findLauncherPort,
+  launcherOrigin,
+  serverArgs,
   supportedNode,
   fingerprint,
   ownsProcess,
   shouldRetryBuild,
 } from '../scripts/launcher-core.mjs';
+
+test('launcher uses the first available loopback port for both Next and the browser', async () => {
+  assert.equal(await findLauncherPort(() => true), 3000);
+  assert.equal(launcherOrigin(), 'http://127.0.0.1:3000');
+  const tried = [];
+  const port = await findLauncherPort((candidate) => {
+    tried.push(candidate);
+    return candidate === 3002;
+  });
+  assert.deepEqual(tried, [3000, 3001, 3002]);
+  assert.equal(launcherOrigin(port), 'http://127.0.0.1:3002');
+  assert.deepEqual(serverArgs(port), ['start', '--hostname', '127.0.0.1', '--port', '3002']);
+});
+
+test('launcher stops looking when all ports are unavailable and propagates unexpected errors', async () => {
+  await assert.rejects(
+    findLauncherPort(() => false),
+    /No available port.*3000-3099/,
+  );
+  await assert.rejects(
+    findLauncherPort(async () => {
+      throw new Error('probe failed');
+    }),
+    /probe failed/,
+  );
+});
 
 test('launcher only accepts the supported Node 24 runtime', () => {
   for (const version of ['24.14.0', 'v24.15.1']) assert.equal(supportedNode(version), true);
@@ -56,12 +85,26 @@ test('stop requires matching project, executable, start time, PID and unique com
     command_line: `"${executable}" --title=northstar-${state.run_id} "${entry}" start --hostname 127.0.0.1 --port 3000`,
   };
   assert.equal(ownsProcess(state, observed, root, entry, executable), true);
+  const fallback = { ...state, port: 3001 };
+  const running = { ...observed, command_line: observed.command_line.replace('3000', '3001') };
+  assert.equal(ownsProcess(fallback, running, root, entry, executable), true);
+  assert.equal(ownsProcess(fallback, observed, root, entry, executable), false);
+  assert.equal(ownsProcess(state, running, root, entry, executable), false);
+  for (const port of [0, 2999, 3100, 3001.5, '3001', null]) {
+    const processInfo = {
+      ...observed,
+      command_line: observed.command_line.replace('3000', String(port)),
+    };
+    assert.equal(ownsProcess({ ...state, port }, processInfo, root, entry, executable), false);
+  }
   for (const patch of [
     { pid: 999 },
     { started_at: 'new process' },
     { executable: 'C:\\other.exe' },
     { command_line: observed.command_line.replace(state.run_id, 'another-run') },
     { command_line: observed.command_line.replace(entry, entry + '-other') },
+    { command_line: observed.command_line + '1' },
+    { command_line: observed.command_line.replace('127.0.0.1', '0.0.0.0') },
   ]) {
     assert.equal(ownsProcess(state, { ...observed, ...patch }, root, entry, executable), false);
   }

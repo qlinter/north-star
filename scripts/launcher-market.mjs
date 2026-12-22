@@ -1,9 +1,10 @@
 import { updateMarketData } from '../src/components/market/market-request.ts';
 import { marketCoverage } from '../src/shared/market-policy.ts';
+import { launcherOrigin } from './launcher-core.mjs';
 
 // Prime the same guarded scheduler before the launcher opens the overview.
 export async function prepareMarketStartup(
-  base = 'http://127.0.0.1:3000',
+  base = launcherOrigin(),
   transport = fetch,
   signal = AbortSignal.timeout(45000),
 ) {

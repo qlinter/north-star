@@ -42,6 +42,12 @@
 
 Windows [启动器](../scripts/launcher.mjs)按依赖和构建输入分别判断是否需要安装或重建。[文件指纹](../scripts/launcher-core.mjs)复用目录项的文件类型，每批最多读取 8 个文件，按原有路径顺序计算摘要。正式构建保留源码和生产路由的类型检查，排除 `.next/dev/types`。开始重建时先撤销旧的成功记录，只有构建正常退出并生成 `BUILD_ID` 才记录新指纹。[异常重试](operations.md#常见问题)仅影响第二次构建。
 
+准备完成后，启动器在回环地址试绑定端口。启动参数、健康检查、行情更新、浏览器地址和进程身份核验共用实际端口。再次启动时先核验本目录的进程记录，服务仍在运行时沿用原端口。
+
+启动器为本次 Next 进程预加载[浏览器连接管理](../scripts/launcher-session.mjs)。根布局中的[会话订阅](../src/components/use-launcher-session.ts)通过 Web Locks 在同一来源的标签页间共享一条 [EventSource 连接](../src/app/launcher/session/route.ts)，没有 Web Locks 时各页独立连接。该路由仅接受同源的本机事件流请求，不读取行情库。普通 Next 进程返回 HTTP 204。页面离开时释放连接，恢复时重新订阅。
+
+最后一条连接断开 10 秒后，当前进程取得启停操作锁并核对自身 PID 和本次启动标识，再清理记录并通知 Next 完成在途请求后退出。新连接取消倒计时，正在启动或停止时延后检查。采集进程随 IPC 断开退出。浏览器不能指定待停止的 PID 或端口。
+
 主工作区的 `main` 是日常开发分支。仓库包含多个工作树时先用 `git worktree list` 确认所在目录。构建或改动 Next.js 相关代码前查阅已安装版本的 `node_modules/next/dist/docs/`。发布检查和命令见[运行手册](operations.md#同一版本的发布验收)。
 
 [浏览器验收入口](../scripts/verify-live.mjs)负责启动隔离服务和浏览器。[测试数据](../scripts/lib/ui-fixtures.mjs)将同批行情写入单一事务，[各场景](../scripts/ui/)负责交互与断言。应用接口测试用[隔离库](../tests/helpers/database.mjs)临时切换数据目录，结束后恢复环境。
