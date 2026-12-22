@@ -1,7 +1,41 @@
 import { createHash } from 'node:crypto';
 import { lstat, readFile, readdir } from 'node:fs/promises';
+import { createServer } from 'node:net';
 import path from 'node:path';
 import { stripVTControlCharacters } from 'node:util';
+
+const host = '127.0.0.1';
+export const defaultPort = 3000;
+const lastPort = 3099;
+
+export function launcherOrigin(port = defaultPort) {
+  return `http://${host}:${port}`;
+}
+
+export function serverArgs(port) {
+  return ['start', '--hostname', host, '--port', String(port)];
+}
+
+// Test the exact bind Next will use, without sending requests to another service.
+function canListen(port) {
+  return new Promise((resolve, reject) => {
+    const probe = createServer((socket) => socket.destroy());
+    probe.once('error', (error) => {
+      if (error.code === 'EADDRINUSE' || error.code === 'EACCES') resolve(false);
+      else reject(error);
+    });
+    probe.listen({ host, port, exclusive: true }, () => probe.close(() => resolve(true)));
+  });
+}
+
+export async function findLauncherPort(available = canListen) {
+  for (let port = defaultPort; port <= lastPort; port++) {
+    if (await available(port)) return port;
+  }
+  throw new Error(
+    `No available port on ${host} (${defaultPort}-${lastPort}). Free a port and try again. No service was stopped.`,
+  );
+}
 
 export function supportedNode(version) {
   const match = /^v?(\d+)\.(\d+)\.(\d+)$/.exec(version);
@@ -69,7 +103,13 @@ const normalizePath = (value) =>
   typeof value === 'string' ? path.win32.normalize(value).toLowerCase() : '';
 export function ownsProcess(state, observed, root, entry, executable) {
   if (!state || !observed || !Number.isSafeInteger(state.pid) || state.pid <= 0) return false;
-  if (state.version !== 1 || state.port !== 3000 || !/^[a-f0-9-]{36}$/.test(state.run_id ?? ''))
+  if (
+    state.version !== 1 ||
+    !Number.isInteger(state.port) ||
+    state.port < defaultPort ||
+    state.port > lastPort ||
+    !/^[a-f0-9-]{36}$/.test(state.run_id ?? '')
+  )
     return false;
   if (
     normalizePath(state.root) !== normalizePath(root) ||
@@ -84,6 +124,6 @@ export function ownsProcess(state, observed, root, entry, executable) {
   return (
     new RegExp(`(?:^|[\\s"])${escaped}(?=[\\s"]|$)`, 'i').test(command) &&
     command.includes(`--title=northstar-${state.run_id}`) &&
-    /\bstart --hostname 127\.0\.0\.1 --port 3000(?:\s|$)/.test(command)
+    command.trimEnd().endsWith(` ${serverArgs(state.port).join(' ')}`)
   );
 }

@@ -9,6 +9,7 @@ import { QuickSearch } from './quick-search';
 import { AssetIcon } from './ui';
 import { useLibrary } from './guide/library';
 import { useAssetOrder } from './asset-order/use-order';
+import { useLauncherSession } from './use-launcher-session';
 
 const themes = [
   ['system', '跟随系统'],
@@ -60,6 +61,7 @@ function preference(key: string, value: string) {
   } catch {}
 }
 export function Shell({ children }: { children: React.ReactNode }) {
+  useLauncherSession();
   const pathname = usePathname();
   const dialog = useRef<HTMLDialogElement>(null);
   const [collapsed, setCollapsed] = useState(false);

@@ -1,13 +1,21 @@
 import { spawn, execFile } from 'node:child_process';
 import { promisify } from 'node:util';
-import { createConnection } from 'node:net';
 import { randomUUID } from 'node:crypto';
 import { existsSync, openSync, closeSync } from 'node:fs';
 import { mkdir, open, readFile, unlink } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { setTimeout as delay } from 'node:timers/promises';
-import { fingerprint, ownsProcess, shouldRetryBuild, supportedNode } from './launcher-core.mjs';
+import {
+  defaultPort,
+  findLauncherPort,
+  fingerprint,
+  launcherOrigin,
+  ownsProcess,
+  serverArgs,
+  shouldRetryBuild,
+  supportedNode,
+} from './launcher-core.mjs';
 import { classifyHealth } from './launcher-health.mjs';
 import { prepareMarketStartup } from './launcher-market.mjs';
 import { writeJsonAtomic as saveJson } from './lib/json-file.mjs';
@@ -20,7 +28,6 @@ const lockFile = path.join(local, 'operation.lock');
 const buildFile = path.join(local, 'build.json');
 const dependencyFile = path.join(local, 'dependencies.json');
 const entry = path.join(root, 'node_modules', 'next', 'dist', 'bin', 'next');
-const url = 'http://127.0.0.1:3000/overview';
 const powershell = path.join(
   process.env.SystemRoot || 'C:\\Windows',
   'System32',
@@ -55,21 +62,9 @@ async function processInfo(pid) {
   }
 }
 
-async function portIsOpen() {
-  return new Promise((resolve) => {
-    const socket = createConnection({ host: '127.0.0.1', port: 3000 });
-    const finish = (result) => {
-      socket.destroy();
-      resolve(result);
-    };
-    socket.once('connect', () => finish(true));
-    socket.once('error', () => finish(false));
-    socket.setTimeout(1500, () => finish(true)); // Uncertain ownership is treated as occupied.
-  });
-}
-async function readiness() {
+async function readiness(origin) {
   try {
-    const response = await fetch('http://127.0.0.1:3000/api/health', {
+    const response = await fetch(`${origin}/api/health`, {
       signal: AbortSignal.timeout(2000),
       redirect: 'error',
     });
@@ -79,8 +74,16 @@ async function readiness() {
   }
 }
 
-async function openBrowser() {
+async function openOverview(origin) {
+  log('Checking startup market updates before opening the overview...');
+  const result = await prepareMarketStartup(origin);
+  log(
+    result.state === 'fresh'
+      ? 'Startup update checked: current quotes are ready.'
+      : 'Startup update is incomplete or waiting for a source; cached timestamps remain unchanged.',
+  );
   if (noBrowser) return;
+  const url = `${origin}/overview`;
   try {
     await exec(
       powershell,
@@ -90,16 +93,6 @@ async function openBrowser() {
   } catch {
     log(`Open this address in your browser: ${url}`);
   }
-}
-
-async function updateBeforeOpening() {
-  log('Checking startup market updates before opening the overview...');
-  const result = await prepareMarketStartup();
-  log(
-    result.state === 'fresh'
-      ? 'Startup update checked: current quotes are ready.'
-      : 'Startup update is incomplete or waiting for a source; cached timestamps remain unchanged.',
-  );
 }
 
 async function withLock(run) {
@@ -216,20 +209,16 @@ async function start() {
   const state = await readJson(stateFile);
   const observed = state ? await processInfo(state.pid) : null;
   if (ownsProcess(state, observed, root, entry, process.execPath)) {
-    const current = await readiness();
+    const origin = launcherOrigin(state.port);
+    const current = await readiness(origin);
     if (current.state !== 'ready')
       throw new Error(
         `The managed server is running but ${current.state === 'storage_unavailable' ? `storage is unavailable (${current.issue})` : 'the health endpoint is unreachable'}. Check .local/launcher/server-error.log.`,
       );
-    log(`Already running (PID ${state.pid}; worker ${current.worker}): ${url}`);
-    await updateBeforeOpening();
-    await openBrowser();
+    log(`Already running (PID ${state.pid}; worker ${current.worker}): ${origin}/overview`);
+    await openOverview(origin);
     return;
   }
-  if (await portIsOpen())
-    throw new Error(
-      'Port 3000 is occupied by an unmanaged process. Stop that service first; this launcher will not terminate it.',
-    );
   if (state) await unlink(stateFile);
   await prepare();
   await runCommand(
@@ -240,18 +229,21 @@ async function start() {
     ],
     'storage.log',
   );
-  // Re-check after the potentially long install/build; never take over another service.
-  if (await portIsOpen())
-    throw new Error('Port 3000 became occupied during preparation. No server was started.');
+  // Choose only after the potentially long install/build so a new listener is skipped too.
+  const port = await findLauncherPort();
+  const origin = launcherOrigin(port);
+  if (port !== defaultPort)
+    log(`Port ${defaultPort} is unavailable. Using ${origin} without stopping other services.`);
   const runId = randomUUID();
   const output = openSync(path.join(local, 'server.log'), 'w');
   const errors = openSync(path.join(local, 'server-error.log'), 'w');
   let child;
   let committed = false;
   try {
+    const session = new URL('./launcher-session.mjs', import.meta.url);
     child = spawn(
       process.execPath,
-      [`--title=northstar-${runId}`, entry, 'start', '--hostname', '127.0.0.1', '--port', '3000'],
+      [`--title=northstar-${runId}`, `--import=${session.href}`, entry, ...serverArgs(port)],
       {
         cwd: root,
         windowsHide: true,
@@ -271,7 +263,7 @@ async function start() {
       version: 1,
       root,
       entry,
-      port: 3000,
+      port,
       pid: child.pid,
       run_id: runId,
       started_at: observedStartup.started_at,
@@ -280,7 +272,7 @@ async function start() {
     const deadline = Date.now() + 120000;
     let ready = null;
     while (Date.now() < deadline && child.exitCode === null && child.signalCode === null) {
-      const current = await readiness();
+      const current = await readiness(origin);
       if (current.state === 'storage_unavailable')
         throw new Error(
           `Server started but storage is unavailable (${current.issue}); check .local/launcher/server-error.log.`,
@@ -297,10 +289,11 @@ async function start() {
       throw new Error('Server identity changed during startup.');
     committed = true;
     child.unref();
-    log(`Ready (PID ${child.pid}; worker ${ready.worker}): ${url}`);
-    log('The server runs in the background. Use the stop launcher to close it.');
-    await updateBeforeOpening();
-    await openBrowser();
+    log(`Ready (PID ${child.pid}; worker ${ready.worker}): ${origin}/overview`);
+    log(
+      'The server stops 10 seconds after the last Northstar page closes. Use the stop launcher for an immediate stop.',
+    );
+    await openOverview(origin);
   } finally {
     closeSync(output);
     closeSync(errors);
@@ -361,9 +354,10 @@ async function main() {
       process.execPath,
     );
     if (owned) {
-      const current = await readiness();
+      const origin = launcherOrigin(state.port);
+      const current = await readiness(origin);
       log(
-        `Managed server PID ${state.pid}; ${current.state}${current.issue ? ` (${current.issue})` : ''}${current.worker ? `; worker ${current.worker}` : ''}: ${url}`,
+        `Managed server PID ${state.pid}; ${current.state}${current.issue ? ` (${current.issue})` : ''}${current.worker ? `; worker ${current.worker}` : ''}: ${origin}/overview`,
       );
     } else log('No verified launcher-managed server.');
     return;
