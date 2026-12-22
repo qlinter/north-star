@@ -290,9 +290,7 @@ async function start() {
     committed = true;
     child.unref();
     log(`Ready (PID ${child.pid}; worker ${ready.worker}): ${origin}/overview`);
-    log(
-      'The server stops 10 seconds after the last Northstar page closes. Use the stop launcher for an immediate stop.',
-    );
+    log('After a page connects, the server stops 10 seconds after the last Northstar page closes.');
     await openOverview(origin);
   } finally {
     closeSync(output);
