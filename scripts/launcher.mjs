@@ -7,7 +7,7 @@ import { mkdir, open, readFile, unlink } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { setTimeout as delay } from 'node:timers/promises';
-import { fingerprint, ownsProcess, supportedNode } from './launcher-core.mjs';
+import { fingerprint, ownsProcess, shouldRetryBuild, supportedNode } from './launcher-core.mjs';
 import { classifyHealth } from './launcher-health.mjs';
 import { prepareMarketStartup } from './launcher-market.mjs';
 import { writeJsonAtomic as saveJson } from './lib/json-file.mjs';
@@ -125,28 +125,29 @@ async function withLock(run) {
   }
 }
 
-async function runCommand(args, filename) {
+async function runCommand(args, filename, extraEnv = {}) {
   log(
     `${filename === 'storage.log' ? 'Preparing local storage' : filename === 'install.log' ? 'Installing locked dependencies' : 'Building the application'}... Details: .local/launcher/${filename}`,
   );
   const descriptor = openSync(path.join(local, filename), 'w');
   try {
-    await new Promise((resolve, reject) => {
+    const code = await new Promise((resolve, reject) => {
       const child = spawn(process.execPath, args, {
         cwd: root,
         windowsHide: true,
         stdio: ['ignore', descriptor, descriptor],
-        env: { ...process.env, NEXT_TELEMETRY_DISABLED: '1' },
+        env: { ...process.env, ...extraEnv, NEXT_TELEMETRY_DISABLED: '1' },
       });
       child.once('error', () => reject(new Error(`Could not run ${filename}; check the log.`)));
-      child.once('exit', (code) =>
-        code === 0
-          ? resolve()
-          : reject(
-              new Error(`${filename} failed (exit ${code}). Check .local/launcher/${filename}.`),
-            ),
-      );
+      child.once('exit', resolve);
     });
+    if (code !== 0) {
+      const error = new Error(
+        `${filename} failed (exit ${code}). Check .local/launcher/${filename}.`,
+      );
+      error.exitCode = code;
+      throw error;
+    }
   } finally {
     closeSync(descriptor);
   }
@@ -195,7 +196,16 @@ async function prepare() {
     build?.node !== process.versions.node ||
     !existsSync(path.join(root, '.next', 'BUILD_ID'))
   ) {
-    await runCommand([entry, 'build'], 'build.log');
+    // A failed build can leave a BUILD_ID behind. Only record successful builds.
+    if (build) await unlink(buildFile);
+    try {
+      await runCommand([entry, 'build'], 'build.log');
+    } catch (error) {
+      const output = await readFile(path.join(local, 'build.log'), 'utf8').catch(() => '');
+      if (!shouldRetryBuild(error.exitCode, output)) throw error;
+      log('Build exited unexpectedly. Retrying once without the Turbopack disk cache.');
+      await runCommand([entry, 'build'], 'build-retry.log', { NORTHSTAR_RETRY_BUILD: '1' });
+    }
     if (!existsSync(path.join(root, '.next', 'BUILD_ID')))
       throw new Error('The build did not produce a production application.');
     await saveJson(buildFile, { hash, node: process.versions.node });

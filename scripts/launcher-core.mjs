@@ -1,10 +1,23 @@
 import { createHash } from 'node:crypto';
 import { readFile, readdir } from 'node:fs/promises';
 import path from 'node:path';
+import { stripVTControlCharacters } from 'node:util';
 
 export function supportedNode(version) {
   const match = /^v?(\d+)\.(\d+)\.(\d+)$/.exec(version);
   return Boolean(match && Number(match[1]) === 24 && Number(match[2]) >= 14);
+}
+
+export function shouldRetryBuild(exitCode, output) {
+  if (exitCode !== 1) return false;
+  const details = stripVTControlCharacters(output);
+  if (/error TS\d+|Type error:|Failed to (?:compile|type check)/i.test(details)) return false;
+  // A route table is normally the last output from a successful build. Never
+  // accept it in place of a zero exit code: request a fresh build instead.
+  return (
+    /TurbopackInternalError|unexpected Turbopack error/i.test(details) ||
+    /^\s*Route \(app\)\s*$/m.test(details)
+  );
 }
 
 export async function fingerprint(root, inputs) {

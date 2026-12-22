@@ -2,12 +2,37 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdtemp, mkdir, writeFile, rm } from 'node:fs/promises';
 import path from 'node:path';
-import { supportedNode, fingerprint, ownsProcess } from '../scripts/launcher-core.mjs';
+import ts from 'typescript';
+import tsconfig from '../tsconfig.json' with { type: 'json' };
+import {
+  supportedNode,
+  fingerprint,
+  ownsProcess,
+  shouldRetryBuild,
+} from '../scripts/launcher-core.mjs';
 
 test('launcher only accepts the supported Node 24 runtime', () => {
   for (const version of ['24.14.0', 'v24.15.1']) assert.equal(supportedNode(version), true);
   for (const version of ['22.0.0', '24.13.0', '25.0.0', '24.14.0-rc.1', 'invalid'])
     assert.equal(supportedNode(version), false);
+});
+
+test('only an unexpected build exit after the route table or a Turbopack failure gets a retry', () => {
+  const summary =
+    'Finalizing page optimization ...\r\n\r\n\u001b[1mRoute (app)\u001b[0m\r\n├ ƒ /overview';
+  assert.equal(shouldRetryBuild(1, summary), true);
+  assert.equal(shouldRetryBuild(1, 'Error [TurbopackInternalError]: cache read failed'), true);
+  for (const code of [0, 2, null, undefined]) assert.equal(shouldRetryBuild(code, summary), false);
+  for (const output of [
+    '',
+    'Next.js (Turbopack)\nCreating an optimized production build ...',
+    'Unable to acquire lock',
+    'Failed to compile.',
+    summary + '\nerror TS2307: Cannot find module',
+    'Type error: Invalid props\n' + summary,
+  ]) {
+    assert.equal(shouldRetryBuild(1, output), false);
+  }
 });
 
 test('stop requires matching project, executable, start time, PID and unique command marker', () => {
@@ -47,27 +72,49 @@ test('stop requires matching project, executable, start time, PID and unique com
   assert.equal(ownsProcess(state, null, root, entry, executable), false);
 });
 
-test('build fingerprint tracks changed, added and removed inputs, but not unrelated notes', async () => {
+async function launcherDirectory(t) {
   const parent = path.resolve(import.meta.dirname, '../.local/tests');
   await mkdir(parent, { recursive: true });
   const root = await mkdtemp(path.join(parent, 'launcher-'));
-  try {
-    await mkdir(path.join(root, 'src'));
-    await writeFile(path.join(root, 'src', 'page.tsx'), 'first');
-    const initial = await fingerprint(root, ['src', 'public']);
-    assert.equal(await fingerprint(root, ['public', 'src']), initial);
-    await writeFile(path.join(root, 'notes.md'), 'private notes are not build inputs');
-    assert.equal(await fingerprint(root, ['src', 'public']), initial);
-    await writeFile(path.join(root, 'src', 'page.tsx'), 'changed');
-    assert.notEqual(await fingerprint(root, ['src', 'public']), initial);
-    await writeFile(path.join(root, 'src', 'page.tsx'), 'first');
-    await writeFile(path.join(root, 'src', 'extra.ts'), 'new');
-    assert.notEqual(await fingerprint(root, ['src', 'public']), initial);
-    await rm(path.join(root, 'src', 'extra.ts'));
-    assert.equal(await fingerprint(root, ['src', 'public']), initial);
-    await assert.rejects(fingerprint(root, ['../outside']), /Invalid input path/);
-  } finally {
+  t.after(async () => {
     if (path.dirname(path.resolve(root)) !== parent) throw new Error('Unsafe fixture cleanup');
     await rm(root, { recursive: true, force: true });
+  });
+  return root;
+}
+
+test('production type checking includes current routes and leaves stale dev validators out', async (t) => {
+  const root = await launcherDirectory(t);
+  const page = 'src/app/page.tsx';
+  const production = '.next/types/validator.ts';
+  const dev = '.next/dev/types/validator.ts';
+  for (const file of [page, production, dev]) {
+    const target = path.join(root, file);
+    await mkdir(path.dirname(target), { recursive: true });
+    await writeFile(target, 'export {};');
   }
+  const { fileNames, errors } = ts.parseJsonConfigFileContent(tsconfig, ts.sys, root);
+  assert.deepEqual(errors, []);
+  const files = fileNames.map((file) => path.relative(root, file).replaceAll(path.sep, '/'));
+  assert.ok(files.includes(page));
+  assert.ok(files.includes(production));
+  assert.ok(!files.includes(dev));
+});
+
+test('build fingerprint tracks changed, added and removed inputs, but not unrelated notes', async (t) => {
+  const root = await launcherDirectory(t);
+  await mkdir(path.join(root, 'src'));
+  await writeFile(path.join(root, 'src', 'page.tsx'), 'first');
+  const initial = await fingerprint(root, ['src', 'public']);
+  assert.equal(await fingerprint(root, ['public', 'src']), initial);
+  await writeFile(path.join(root, 'notes.md'), 'private notes are not build inputs');
+  assert.equal(await fingerprint(root, ['src', 'public']), initial);
+  await writeFile(path.join(root, 'src', 'page.tsx'), 'changed');
+  assert.notEqual(await fingerprint(root, ['src', 'public']), initial);
+  await writeFile(path.join(root, 'src', 'page.tsx'), 'first');
+  await writeFile(path.join(root, 'src', 'extra.ts'), 'new');
+  assert.notEqual(await fingerprint(root, ['src', 'public']), initial);
+  await rm(path.join(root, 'src', 'extra.ts'));
+  assert.equal(await fingerprint(root, ['src', 'public']), initial);
+  await assert.rejects(fingerprint(root, ['../outside']), /Invalid input path/);
 });

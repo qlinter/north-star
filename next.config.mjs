@@ -18,6 +18,9 @@ const config = {
     ],
   },
   turbopack: { root: import.meta.dirname },
+  experimental: {
+    turbopackFileSystemCacheForBuild: process.env.NORTHSTAR_RETRY_BUILD !== '1',
+  },
   async redirects() {
     return [
       { source: '/', destination: '/overview', permanent: false },

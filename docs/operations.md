@@ -248,7 +248,8 @@ Lint 递归检查源码、脚本和测试，检查脚本与测试中的未定义
 
 ## 常见问题
 
-- 启动失败：先看 `.local/launcher/install.log`、`build.log`、`server-error.log`。浏览器未打开时可手动访问首页。
+- 启动失败时，在双击启动器所在目录的 `.local/launcher/` 下，按窗口提示查看 `install.log`、`build.log`、`storage.log` 或 `server-error.log`。浏览器未打开时可手动访问首页。
+- 同步代码后，正式构建会检查当前源码和 `.next/types`，跳过开发时遗留的 `.next/dev/types`。如果 Turbopack 报内部错误，或已经列出页面却以代码 1 退出，启动器会停用 Turbopack 磁盘缓存重试一次。首次日志保留在 `build.log`，重试写入 `build-retry.log`。编译和类型错误需按日志排查，构建失败不会启动服务。
 - 健康检查只读。空目录返回 HTTP 503 和 `not_initialized`，启动器显示 `NOT_INITIALIZED`。用启动器或打开总览初始化。旧库返回 `SCHEMA_UPGRADE_REQUIRED`，用启动器完成备份和升级。
 - 存储不可用：`npm run status` 与 `/api/health` 返回脱敏故障类别；`SCHEMA_INCOMPLETE` 表示行情结构不完整，`SCHEMA_UNSUPPORTED` 表示数据库版本高于当前程序。停止服务并保留原库及 WAL，再按上方恢复步骤检查；不要清空运行库来消除报错。后台异常退出的类别写入 `server-error.log`，不含本机路径或凭证。
 - 端口占用：在原终端停止手动服务后再使用启动器，不按端口强杀其他程序。
