@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import { DraftProvider } from '../components/journal/use-journal-draft';
 import { Shell } from '../components/shell';
 import './globals.css';
 import './market.css';
@@ -26,7 +27,9 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       </head>
       <body>
         <LibraryProvider items={researchIndex}>
-          <Shell>{children}</Shell>
+          <DraftProvider>
+            <Shell>{children}</Shell>
+          </DraftProvider>
         </LibraryProvider>
       </body>
     </html>

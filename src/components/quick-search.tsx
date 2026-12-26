@@ -16,6 +16,7 @@ export function QuickSearch({ dialog }: { dialog: RefObject<HTMLDialogElement | 
       href: '/assets/' + a.slug,
     })),
     ...researchTopics.map((t) => ({ label: t.name, kind: '主题', href: '/topics?topic=' + t.id })),
+    { label: '研究笔记与复盘', kind: '工具', href: '/research' },
   ].filter((r) => r.label.toLowerCase().includes(search));
   if (search)
     for (const item of items)
@@ -50,7 +51,7 @@ export function QuickSearch({ dialog }: { dialog: RefObject<HTMLDialogElement | 
             autoFocus
             type="search"
             aria-label="搜索关键词"
-            placeholder="搜索标的、指标、术语、主题或来源"
+            placeholder="搜索标的、指标、术语、主题、来源或笔记入口"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
           />

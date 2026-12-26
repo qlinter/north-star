@@ -17,7 +17,7 @@ function Evidence({ snapshot }: { snapshot: ResearchSnapshot }) {
     <section className="journal-evidence">
       <h3>固定证据</h3>
       <p>
-        数据可知截止 {time(snapshot.data_as_of)} · 保存于 {time(snapshot.created_at)}（北京时间）
+        数据截止 {time(snapshot.data_as_of)} · 证据固定于 {time(snapshot.created_at)}（北京时间）
       </p>
       <p>当前采集不会改写已固定的数值和版本。空项与公开页面不计作事实。</p>
       {snapshot.chart_dataset_id && (
@@ -32,7 +32,7 @@ function Evidence({ snapshot }: { snapshot: ResearchSnapshot }) {
           <summary>
             {entry.binding.asset.toUpperCase()} · {entry.binding.label} ·{' '}
             {entry.observation?.value ?? '缺失'} {entry.binding.unit} · {entry.source.name}
-            {entry.quality === 'stale' ? ' · 保存时已过期' : ''}
+            {entry.quality === 'stale' ? ' · 数据截止时已过期' : ''}
             {entry.quality === 'historical' ? ' · 历史观测' : ''}
           </summary>
           <p>{entry.binding.scope}</p>
@@ -160,6 +160,7 @@ export function SavedNote({
   onRead,
   onEdit,
   onRetry,
+  onReview,
 }: {
   view: JournalNote;
   viewSnapshot: ResearchSnapshot | null;
@@ -168,15 +169,16 @@ export function SavedNote({
   onRead: (revision?: number) => void;
   onEdit: () => void;
   onRetry: () => void;
+  onReview: () => void;
 }) {
   return (
-    <section className="panel journal-panel">
+    <section id="saved-version" className="panel journal-panel saved-detail">
       <h2>
         {view.title} · 第 {view.revision} 版
       </h2>
       <p>
-        保存时间 {time(view.available_at)}
-        {view.next_review_at ? ` · 下次复盘 ${time(view.next_review_at)}` : ''}
+        笔记提交于 {time(view.available_at)}（北京时间）
+        {view.next_review_at ? ` · 下次复盘 ${calendarDate(new Date(view.next_review_at))}` : ''}
       </p>
       <div className="journal-actions">
         <button
@@ -191,6 +193,9 @@ export function SavedNote({
         </button>
         <button className="button primary" disabled={busy || !canStart} onClick={onEdit}>
           基于最新版本编辑
+        </button>
+        <button className="button" disabled={busy || !canStart} onClick={onReview}>
+          用新证据复盘
         </button>
       </div>
       {sections.map(([key, label]) => (

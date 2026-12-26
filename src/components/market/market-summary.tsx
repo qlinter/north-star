@@ -1,5 +1,6 @@
 'use client';
 import Link from 'next/link';
+import { ReviewLink } from './review-link';
 import { VisitBaseline } from './market-changes';
 import { useEffect, useState } from 'react';
 import { z } from 'zod';
@@ -89,6 +90,9 @@ export function MarketSummary({
     news: newsUrls,
   };
   const previous = usePreviousContent(current, ready);
+  const addedEvents = previous
+    ? allEvents.filter((e) => !Object.hasOwn(previous.events, e.href))
+    : [];
   const changed = previous
     ? allEvents.filter(
         (e) => previous.events[e.href] && previous.events[e.href] !== current.events[e.href],
@@ -177,6 +181,7 @@ export function MarketSummary({
             </span>
             <strong>关注 {followed.length} 项</strong>
           </Link>
+          <ReviewLink day={observations.asOf} />
           {resume ? (
             <Link href={resume.href} title={resume.title}>
               <small>
@@ -192,7 +197,11 @@ export function MarketSummary({
       </div>
       <div
         className={
-          comparison.state.baseline || added || changed.length || updated.length
+          comparison.state.baseline ||
+          added ||
+          addedEvents.length ||
+          changed.length ||
+          updated.length
             ? 'visit-digest'
             : 'sr-only'
         }
@@ -222,21 +231,34 @@ export function MarketSummary({
           </button>
         ) : null}
         {added !== null && added > 0 && <a href="#research-news">新增新闻 {added} 条</a>}
-        {changed.length > 0 && (
-          <a
-            href={changed[0]?.href ?? '#recent-events'}
-            title={changed.map((e) => e.title + ' · ' + eventStatusLabels[e.status]).join('、')}
-          >
-            事件变更 {changed.length} 项
-          </a>
+        {[
+          { name: '新增事件', list: addedEvents },
+          { name: '事件变更', list: changed },
+        ].map(
+          ({ name, list }) =>
+            list.length > 0 && (
+              <details className="digest-list" key={name}>
+                <summary>
+                  {name} {list.length} 项
+                </summary>
+                {list.map((e) => (
+                  <Link prefetch={false} href={e.href} key={e.href}>
+                    {e.slug.toUpperCase()} · {e.title} · {eventStatusLabels[e.status]} ·{' '}
+                    {e.date ?? '日期待定'}
+                  </Link>
+                ))}
+              </details>
+            ),
         )}
         {updated.length > 0 && (
-          <Link
-            href={updated[0]?.href ?? '/topics?view=followed'}
-            title={updated.map((m) => m.title).join('、')}
-          >
-            关注来源复核 {updated.length} 项
-          </Link>
+          <details className="digest-list">
+            <summary>关注来源复核 {updated.length} 项</summary>
+            {updated.map((m) => (
+              <Link prefetch={false} key={m.href} href={m.href}>
+                {m.slug.toUpperCase()} · {m.title}
+              </Link>
+            ))}
+          </details>
         )}
       </div>
     </section>

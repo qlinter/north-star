@@ -196,6 +196,12 @@ export default async function settings({
   checks.push(
     'simplified settings: concise states and sources, technical details collapsed, five recent records maximum and full sanitized JSON download',
   );
+  if (fullRun)
+    assert.ok(
+      await evaluate(
+        "document.querySelector('.storage-panel').innerText.includes('尚未备份 3 个笔记版本')",
+      ),
+    );
   await evaluate("document.querySelector('.storage-panel button').click()");
   await until(
     () =>
@@ -203,6 +209,10 @@ export default async function settings({
         "document.querySelector('.storage-panel').innerText.includes('创建时完整性和外键检查通过')",
       ),
     'storage backup',
+  );
+  assert.equal(
+    await evaluate("document.querySelector('.storage-panel').innerText.includes('尚未备份')"),
+    false,
   );
   await promisify(execFile)(
     process.execPath,
@@ -216,7 +226,7 @@ export default async function settings({
   );
   checks.push(
     fullRun
-      ? 'settings backup restores both journal revisions, identical snapshots and fixed observations in isolation'
+      ? 'settings backup restores three journal revisions, identical snapshots and fixed observations in isolation'
       : 'settings backup restores a readable cache and explicitly reports empty note history',
   );
 }

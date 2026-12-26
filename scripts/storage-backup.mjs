@@ -176,6 +176,7 @@ export async function verifyStorageBackup(
     throw new BackupError('BACKUP_CHANGED_DURING_VERIFY');
   const report = {
     format_version: 1,
+    file_sha256: fileHash,
     verified_at: new Date().toISOString(),
     status: 'passed',
     backup_schema: before.schema,
@@ -194,6 +195,15 @@ export async function verifyStorageBackup(
     JSON.stringify(report, null, 2) + '\n',
     { flag: 'wx' },
   );
+  // The index is a convenience for Settings. Never write into the source backup.
+  await writeFile(
+    path.join(restoreRoot, fileHash + '.json'),
+    JSON.stringify({
+      file_sha256: fileHash,
+      verified_at: report.verified_at,
+      status: report.status,
+    }),
+  ).catch(() => {});
   return { directory, report };
 }
 

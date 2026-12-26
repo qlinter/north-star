@@ -1701,3 +1701,61 @@ th[aria-sort='descending'] .quote-sort {
     width: 100%;
   }
 }
+
+.digest-list {
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+.digest-list summary,
+.sampling-help summary {
+  color: var(--accent);
+  cursor: pointer;
+}
+.digest-list[open] {
+  flex-basis: 100%;
+}
+.digest-list a {
+  display: block;
+  padding: 6px 10px;
+  border-left: 2px solid var(--line-strong);
+}
+.swipe-hint {
+  display: none;
+}
+@media (max-width: 800px) {
+  .swipe-hint {
+    display: block;
+    color: var(--accent);
+    font-size: 13px;
+    padding: 6px 12px;
+  }
+}
+.gap-hint {
+  margin: 8px var(--gutter);
+  padding: 8px 12px;
+  border-radius: 8px;
+  color: var(--warning);
+  background: var(--warning-bg);
+  font-size: 13px;
+}
+.gap-hint a {
+  text-decoration: underline;
+}
+#sources {
+  scroll-margin-top: 84px;
+}
+.sampling-help {
+  font-size: 13px;
+  margin: 10px 0;
+  color: var(--muted);
+}
+.sampling-help p {
+  max-width: 60em;
+  margin: 6px 0;
+}
+.asset-quote .sampling-coverage {
+  display: block;
+  white-space: normal;
+  line-height: 1.55;
+}

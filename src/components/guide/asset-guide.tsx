@@ -32,6 +32,13 @@ export function AssetGuide({ asset }: { asset: AssetConfig }) {
             <span>返回全部标的</span>
           </Link>
         </div>
+        <Link
+          className="text-link journal-entry"
+          prefetch={false}
+          href={'/research?asset=' + asset.slug}
+        >
+          记下判断 · {asset.symbol} 笔记 →
+        </Link>
         <h1>
           {asset.question.split(/(?<=，)/).map((phrase, index) => (
             <span className="guide-title-phrase" key={index}>
@@ -90,6 +97,19 @@ export function AssetGuide({ asset }: { asset: AssetConfig }) {
                           <p className="guide-purpose">{metric.purpose}</p>
                         </div>
                         <SourceLinks links={metric.links} />
+                        <Link
+                          href={
+                            '/research?asset=' +
+                            asset.slug +
+                            '&metric=' +
+                            encodeURIComponent(metric.key)
+                          }
+                          prefetch={false}
+                          aria-label={'把「' + metric.title + '」带入笔记'}
+                          className="journal-entry"
+                        >
+                          带入笔记 →
+                        </Link>
                         <MetricExplanation asset={asset.slug} metric={metric} />
                       </article>
                     ))}

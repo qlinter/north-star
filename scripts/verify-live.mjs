@@ -21,6 +21,7 @@ import health from './ui/health.mjs';
 import research from './ui/research.mjs';
 import journal from './ui/journal.mjs';
 import appearance from './ui/appearance.mjs';
+import continuity from './ui/continuity.mjs';
 const scenarios = {
   market,
   news,
@@ -33,6 +34,7 @@ const scenarios = {
   responsive,
   health,
   appearance,
+  continuity,
 };
 const only = process.argv[2]?.replace(/^--scenario=/, '');
 if (only && !Object.hasOwn(scenarios, only))
@@ -67,12 +69,18 @@ async function until(check, description, attempts = 100) {
   for (let i = 0; i < attempts; i++) {
     try {
       if (await check()) return;
-    } catch {}
+    } catch (error) {
+      // Retrying a disconnected session or a stalled CDP command can take 25 minutes.
+      if (socket?.readyState === WebSocket.CLOSED || error?.message?.startsWith('CDP timeout:'))
+        throw error;
+    }
     await delay(200);
   }
   throw new Error(`Timed out: ${description}`);
 }
 function cdp(method, params = {}) {
+  if (socket?.readyState !== WebSocket.OPEN)
+    return Promise.reject(new Error(`Browser disconnected before ${method}`));
   const id = ++serial;
   return new Promise((resolve, reject) => {
     const timeout = setTimeout(() => {
@@ -174,10 +182,22 @@ try {
       .trim();
     return /^\d+$/.test(debugPort);
   }, 'headless browser port');
-  const targets = await fetch(`http://127.0.0.1:${debugPort}/json/list`, {
-    signal: AbortSignal.timeout(10000),
-  }).then((response) => response.json());
-  socket = new WebSocket(targets.find((target) => target.type === 'page').webSocketDebuggerUrl);
+  // Edge may also expose its sync prompt as a page. Only drive the tab we launched.
+  let targetUrl;
+  await until(
+    async () => {
+      const targets = await fetch(`http://127.0.0.1:${debugPort}/json/list`, {
+        signal: AbortSignal.timeout(1000),
+      }).then((response) => response.json());
+      targetUrl = targets.find(
+        (target) => target.type === 'page' && target.url === 'about:blank',
+      )?.webSocketDebuggerUrl;
+      return !!targetUrl;
+    },
+    'blank test tab',
+    20,
+  );
+  socket = new WebSocket(targetUrl);
   await new Promise((resolve, reject) => {
     const finish = (error) => {
       clearTimeout(timeout);

@@ -1,4 +1,7 @@
 import 'server-only';
+import { calendarDate } from '../../shared/calendar.ts';
+import type { ReviewFilter } from '../../shared/journal-review.ts';
+import { z } from 'zod';
 import { sha256 } from '../checksum.ts';
 import type Database from 'better-sqlite3';
 import { JournalError, writeResearchRequest } from './requests.ts';
@@ -229,14 +232,59 @@ export function readNote(db: Database.Database, id: string, revision?: number): 
   return JSON.parse(row.content);
 }
 
-export function listNotes(db: Database.Database, cursor = '') {
+// Select each note's newest revision before applying any calendar or asset filter.
+const latestNotes = `WITH latest AS (
+ SELECT n.*,date(json_extract(n.content,'$.next_review_at'),'+8 hours') AS review_day
+ FROM research_notes n
+ WHERE n.revision=(SELECT max(r.revision) FROM research_notes r WHERE r.note_id=n.note_id)
+)`;
+
+export function dueNotes(db: Database.Database, now = new Date()) {
+  return db
+    .prepare(latestNotes + ' SELECT count(*) FROM latest WHERE review_day<=?')
+    .pluck()
+    .get(calendarDate(now)) as number;
+}
+
+const cursorSchema = z.tuple([z.iso.datetime(), z.uuid()]);
+export function listNotes(
+  db: Database.Database,
+  cursor = '',
+  filter: ReviewFilter = 'all',
+  asset = '',
+  now = new Date(),
+) {
+  const conditions: string[] = [];
+  const params: string[] = [];
+  if (cursor) {
+    const [time, id] = cursorSchema.parse(cursor.split('@'));
+    conditions.push('(available_at,note_id)<(?,?)');
+    params.push(time, id);
+  }
+  if (filter === 'due') {
+    conditions.push('review_day<=?');
+    params.push(calendarDate(now));
+  } else if (filter === 'week') {
+    conditions.push("review_day>? AND review_day<=date(?,'+7 days')");
+    params.push(calendarDate(now), calendarDate(now));
+  } else if (filter === 'unscheduled') conditions.push('review_day IS NULL');
+  if (asset) {
+    conditions.push("EXISTS(SELECT 1 FROM json_each(latest.content,'$.asset_ids') WHERE value=?)");
+    params.push('asset:' + asset);
+  }
+  const where = conditions.length ? ' WHERE ' + conditions.join(' AND ') : '';
   const rows = db
     .prepare(
-      `SELECT n.content FROM research_notes n WHERE n.note_id>?
-    AND n.revision=(SELECT max(r.revision) FROM research_notes r WHERE r.note_id=n.note_id)
-    ORDER BY n.note_id LIMIT 26`,
+      latestNotes +
+        ' SELECT content FROM latest' +
+        where +
+        ' ORDER BY available_at DESC,note_id DESC LIMIT 26',
     )
-    .all(cursor) as { content: string }[];
+    .all(...params) as { content: string }[];
   const items: JournalNote[] = rows.slice(0, 25).map((row) => JSON.parse(row.content));
-  return { items, next_cursor: rows.length > 25 ? items.at(-1)!.note_id : null };
+  const last = items.at(-1);
+  return {
+    items,
+    next_cursor: rows.length > 25 && last ? last.available_at + '@' + last.note_id : null,
+  };
 }

@@ -1,51 +1,52 @@
 'use client';
-import { useEffect, useRef, useState } from 'react';
-import { JournalDraft, type Draft } from '../../shared/contracts/journal';
+import {
+  createContext,
+  createElement,
+  useContext,
+  useEffect,
+  useRef,
+  useState,
+  type ReactNode,
+} from 'react';
+import { JournalDraft, type Draft, type JournalNote } from '../../shared/contracts/journal';
 import { notesUrl, readJson, RejectedWrite } from './client';
 
 const draftKey = 'northstar.research-draft.v1';
 type PendingWrite = { signature: string; request_id: string };
-const writeSignature = (url: string, body: object) => JSON.stringify({ url, body });
+const signatureOf = (url: string, body: object) => JSON.stringify({ url, body });
 
-// Save the write ID with precisely the draft it identifies. An edited draft must not
-// replay an earlier request. Keep this metadata out of the server payload.
-function rememberDraft(body: object, request: PendingWrite | null) {
-  const id = request?.signature === writeSignature(notesUrl, body) ? request.request_id : undefined;
-  sessionStorage.setItem(draftKey, JSON.stringify({ ...body, pending_request_id: id }));
-}
-
-function parseDraft(raw: string) {
-  try {
-    return JournalDraft.parse(JSON.parse(raw));
-  } catch {
-    return null;
-  }
-}
-
-export function useJournalDraft(setMessage: (message: string) => void) {
-  const [draft, setDraft] = useState<Draft | null>(null);
+function useDraftSession() {
+  const [draft, display] = useState<Draft | null>(null);
   const [restored, setRestored] = useState(false);
   const [recovery, setRecovery] = useState<string | null>(null);
   const [storageWarning, setStorageWarning] = useState(false);
+  const [notice, setNotice] = useState('');
+  // Identity changes on every edit, even if the text is changed back to its old value.
+  const current = useRef<Draft | null>(null);
+  const session = useRef(0);
   const pending = useRef<PendingWrite | null>(null);
+  const capture = useRef<PendingWrite | null>(null);
   useEffect(() => {
     const timer = setTimeout(() => {
       try {
         const raw = sessionStorage.getItem(draftKey);
         if (raw === null) return;
-        const stored = parseDraft(raw);
-        if (!stored) {
+        let saved;
+        try {
+          saved = JournalDraft.parse(JSON.parse(raw));
+        } catch {
           setRecovery(raw);
           return;
         }
-        const { pending_request_id, ...restoredDraft } = stored;
+        const { pending_request_id, ...body } = saved;
         if (pending_request_id)
           pending.current = {
+            signature: signatureOf(notesUrl, body),
             request_id: pending_request_id,
-            signature: writeSignature(notesUrl, restoredDraft),
           };
-        setDraft(restoredDraft);
-        setMessage(
+        current.current = body;
+        display(body);
+        setNotice(
           pending_request_id
             ? '上次保存结果待确认。保持原文再次保存可核对结果，修改前请先查看已保存版本。'
             : '已恢复本标签页的未提交草稿，请核对后保存。',
@@ -57,64 +58,124 @@ export function useJournalDraft(setMessage: (message: string) => void) {
       }
     }, 0);
     return () => clearTimeout(timer);
-  }, [setMessage]);
+  }, []);
+  const dirty = !!draft || recovery !== null;
   useEffect(() => {
-    if (!restored || !draft || recovery !== null) return;
-    try {
-      rememberDraft(draft, pending.current);
-    } catch {
-      const id = setTimeout(() => setStorageWarning(true), 0);
-      return () => clearTimeout(id);
-    }
-  }, [draft, restored, recovery]);
-  function clearDraft() {
-    try {
-      sessionStorage.removeItem(draftKey);
-    } catch {
-      setStorageWarning(true);
-    }
-    setDraft(null);
-    setRecovery(null);
-    pending.current = null;
-  }
-  const canStart = restored && !draft && recovery === null;
-  useEffect(() => {
-    if (!draft) return;
+    if (!dirty) return;
     const warn = (event: BeforeUnloadEvent) => {
       event.preventDefault();
+      event.returnValue = true;
     };
     window.addEventListener('beforeunload', warn);
     return () => window.removeEventListener('beforeunload', warn);
-  }, [draft]);
-
-  function persistPending(body: object, request: PendingWrite | null) {
+  }, [dirty]);
+  function persist() {
     try {
-      rememberDraft(body, request);
+      if (current.current)
+        sessionStorage.setItem(
+          draftKey,
+          JSON.stringify({ ...current.current, pending_request_id: pending.current?.request_id }),
+        );
+      else sessionStorage.removeItem(draftKey);
+      setStorageWarning(false);
     } catch {
       setStorageWarning(true);
     }
   }
-
+  function setDraft(body: Draft) {
+    if (!current.current) {
+      session.current++;
+      setNotice('');
+    }
+    current.current = body;
+    pending.current = null;
+    display(body);
+    persist();
+  }
+  function clearDraft() {
+    session.current++;
+    current.current = null;
+    pending.current = null;
+    display(null);
+    setNotice('');
+    setRecovery(null);
+    persist();
+  }
   async function post<T>(url: string, body: object): Promise<T> {
-    const signature = writeSignature(url, body);
-    if (pending.current?.signature !== signature)
-      pending.current = { signature, request_id: crypto.randomUUID() };
+    const note = url === notesUrl;
+    const slot = note ? pending : capture;
+    const signature = signatureOf(url, body);
+    if (note && current.current !== body) throw Error('草稿已变化，请重新核对。');
+    if (slot.current?.signature !== signature)
+      slot.current = { signature, request_id: crypto.randomUUID() };
+    const request = slot.current;
+    const generation = session.current;
+    const matches = () =>
+      current.current === body &&
+      pending.current === request &&
+      request.signature === signatureOf(url, body);
+    if (note) {
+      persist();
+      setNotice('保存结果待确认，请保留本标签页。');
+    }
     const { token } = await readJson<{ token: string }>('/api/dashboard');
-
-    if (url === notesUrl) persistPending(body, pending.current);
+    if (note && !matches()) throw Error('草稿已变化，本次未提交。');
+    let result: T;
     try {
-      return await readJson<T>(url, {
+      result = await readJson<T>(url, {
         method: 'POST',
         headers: { 'content-type': 'application/json', 'x-northstar-token': token },
-        body: JSON.stringify({ ...body, request_id: pending.current.request_id }),
+        body: JSON.stringify({ ...body, request_id: request.request_id }),
       });
     } catch (error) {
-      if (error instanceof RejectedWrite && url === notesUrl) {
-        pending.current = null;
-        persistPending(body, null);
+      if (note && generation === session.current && current.current) {
+        if (matches() && error instanceof RejectedWrite) {
+          pending.current = null;
+          persist();
+          setNotice(error.message);
+        } else if (!matches() && !pending.current) {
+          setNotice('之前的保存未确认，新草稿已保留。请核对已保存版本。');
+        }
       }
       throw error;
     }
+    if (note) {
+      const saved = result as JournalNote;
+      const sent = body as Draft;
+      if (
+        saved?.note_id !== sent.note_id ||
+        saved.revision !== sent.expected_revision + 1 ||
+        saved.snapshot_id !== sent.snapshot_id
+      )
+        throw Error('保存回执不匹配，草稿仍保留。');
+      if (matches()) {
+        clearDraft();
+        setNotice('已保存第 ' + saved.revision + ' 版，证据引用保持固定。');
+      } else if (generation === session.current && current.current) {
+        setNotice(
+          '之前的内容已保存为第 ' + saved.revision + ' 版。新草稿仍保留，请对照已保存版本。',
+        );
+      }
+    } else if (slot.current === request) slot.current = null;
+    return result;
   }
-  return { draft, setDraft, canStart, recovery, storageWarning, clearDraft, post };
+  return {
+    draft,
+    setDraft,
+    canStart: restored && !dirty,
+    recovery,
+    storageWarning,
+    clearDraft,
+    post,
+    notice,
+    dirty,
+  };
+}
+const DraftContext = createContext<ReturnType<typeof useDraftSession> | null>(null);
+export function DraftProvider({ children }: { children: ReactNode }) {
+  const value = useDraftSession();
+  return createElement(DraftContext.Provider, { value }, children);
+}
+export function useJournalDraft() {
+  return useContext(DraftContext)!;
 }

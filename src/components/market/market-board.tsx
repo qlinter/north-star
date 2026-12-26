@@ -226,6 +226,23 @@ export function MarketBoard(props: OverviewData) {
             {data.worker_disabled && !error && <span>自动更新已暂停</span>}
           </div>
         )}
+        {!starting && gaps >= (rows.length * overviewColumns.length) / 2 && (
+          <p className="gap-hint">
+            {!data || error
+              ? '本机行情读取中断。'
+              : data.worker_disabled
+                ? '自动更新已暂停。'
+                : !data.worker_online
+                  ? '采集进程尚未就绪。'
+                  : data.jobs.some((j) => j.error)
+                    ? '部分来源最近采集异常。'
+                    : '部分指标尚无记录或已过有效期。'}{' '}
+            旧值仅供参考。{' '}
+            <Link href="/settings#sources" prefetch={false}>
+              检查来源 →
+            </Link>
+          </p>
+        )}
         <div
           className="table-scroll"
           tabIndex={0}

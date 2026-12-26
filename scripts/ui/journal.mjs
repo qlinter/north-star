@@ -132,14 +132,168 @@ export default async function journal({ navigate, checks, evaluate, until, scree
     'a lost acknowledgement followed by a reload and retry returns the same second revision without a duplicate note',
   );
 
-  await evaluate(`sessionStorage.setItem(${key},'旧格式正文')`);
+  await click('用新证据复盘');
+  await wait("!!document.querySelector('.journal-candidates input:enabled')", 'review candidates');
+  await evaluate(
+    `[...document.querySelectorAll('.journal-candidates label')].find(l=>l.innerText.includes('12345.6789')).querySelector('input').click()`,
+  );
+  await click('固定证据并撰写笔记');
+  await wait("!!document.querySelector('form textarea:enabled')", 'new snapshot for same note');
+  assert.equal(await evaluate(`JSON.parse(${stored}).expected_revision`), 2);
+  await evaluate("document.querySelector('.previous-judgment summary').click()", true);
+  assert.ok(
+    await evaluate(`(() => {
+    const panel = document.querySelector('.previous-judgment');
+    return panel.open && panel.innerText.includes('第 2 版') &&
+      panel.querySelector('a').hash === '#saved-version' &&
+      document.querySelector('#saved-version').innerText.includes('第二版固定观测与复盘记录');
+  })()`),
+  );
+  await type('textarea', '复盘第三版', 'long_term_facts');
+  await evaluate(
+    `(()=>{const d=document.querySelector('input[type=date]');Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(d,'2025-01-02');d.dispatchEvent(new Event('input',{bubbles:true}))})()`,
+    true,
+  );
+  await wait(`!!JSON.parse(${stored}).next_review_at`, 'review date set');
+  const delaySave = async (conflict) => {
+    await evaluate(`(()=>{
+      const original=window.fetch;
+      window.releaseNote=null;
+      window.fetch=async(url,opts)=>{
+        if(String(url)!=='/api/research/notes'||opts?.method!=='POST')return original.call(window,url,opts);
+        window.fetch=original;
+        const response=${conflict} ? Response.json({error:{message:'模拟版本冲突'}},{status:409}) : await original.call(window,url,opts);
+        return new Promise(resolve=>{window.releaseNote=()=>resolve(response)});
+      };
+    })()`);
+    await click('保存笔记版本');
+    await wait('typeof window.releaseNote==="function"', 'server acknowledgement paused');
+    await evaluate('document.querySelector(\'.primary-nav a[href="/assets"]\').click()', true);
+    await wait(
+      "location.pathname==='/assets'&&!!document.querySelector('a.session-notice')",
+      'global draft banner',
+    );
+    assert.equal(
+      await evaluate("!window.dispatchEvent(new Event('beforeunload',{cancelable:true}))"),
+      true,
+    );
+    await evaluate("document.querySelector('a.session-notice').click()", true);
+    await wait(
+      "!!document.querySelector('form textarea:enabled')",
+      'editable after soft navigation',
+    );
+  };
+  await delaySave(false);
+  await type('textarea', '第三版后未提交的正文', 'long_term_facts');
+  await evaluate('window.releaseNote()');
+  await wait(
+    "document.querySelector('.journal-message').innerText.includes('之前的内容已保存')",
+    'late success',
+  );
+  assert.equal(await evaluate(`JSON.parse(${stored}).long_term_facts`), '第三版后未提交的正文');
+  await open();
+  await wait(
+    "document.querySelector('textarea')?.value==='第三版后未提交的正文'",
+    'newer draft survives reload',
+  );
+  await delaySave(true);
+  await type('textarea', '冲突后仍可恢复', 'long_term_facts');
+  await evaluate('window.releaseNote()');
+  await wait(
+    "document.querySelector('.journal-message').innerText.includes('之前的保存未确认')",
+    'late rejection',
+  );
+  await open();
+  await wait(
+    "document.querySelector('textarea')?.value==='冲突后仍可恢复'",
+    'newer draft survives conflict',
+  );
+  await click('核对已保存版本');
+  await wait(
+    "document.querySelector('.saved-detail')?.innerText.includes('复盘第三版')",
+    'compare saved third revision',
+  );
+  await evaluate('window.confirm=()=>true', true);
+  await click('接续第 3 版');
+  await wait(`JSON.parse(${stored}).expected_revision===3`, 'confirmed continuation');
+  await click('放弃草稿');
+  await wait(`${stored}===null`, 'discard retained draft');
+  await click('基于最新版本编辑');
+  await wait("!!document.querySelector('form textarea:enabled')", 'edit before discard');
+  await delaySave(true);
+  await click('放弃草稿');
+  await wait(`${stored}===null`, 'discard during delayed conflict');
+  await click('刷新列表');
+  await wait("!!document.querySelector('.journal-note:enabled')", 'saved notes after discard');
+  await evaluate("document.querySelector('.journal-note').click()");
+  await click('基于最新版本编辑');
+  await wait(
+    "!!document.querySelector('form textarea:enabled')",
+    'start different editing session',
+  );
+  await type('textarea', '重新开始的草稿', 'long_term_facts');
+  await evaluate('window.releaseNote()');
+  await evaluate('new Promise(resolve=>setTimeout(resolve,100))');
+  assert.equal(await evaluate(`JSON.parse(${stored}).long_term_facts`), '重新开始的草稿');
+  await evaluate(
+    `window.originalSet=Storage.prototype.setItem;Storage.prototype.setItem=function(k,v){if(k===${key})throw new Error('quota');return window.originalSet.call(this,k,v)}`,
+  );
+  await evaluate(
+    `(()=>{const el=document.querySelector('form textarea');Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype,'value').set.call(el,'仅内存');el.dispatchEvent(new Event('input',{bubbles:true}))})()`,
+    true,
+  );
+  await wait("!!document.querySelector('.journal-workspace [role=alert]')", 'quota warning');
+  await evaluate('document.querySelector(\'.primary-nav a[href="/assets"]\').click()');
+  await wait(
+    "document.querySelector('a.session-notice')?.innerText.includes('暂存不可用')",
+    'blocked storage banner',
+  );
+  await evaluate("document.querySelector('a.session-notice').click()");
+  await wait(
+    "document.querySelector('form textarea')?.value==='仅内存'",
+    'blocked draft restored in memory',
+  );
+  await evaluate('Storage.prototype.setItem=window.originalSet');
+  await click('放弃草稿');
+  await wait(`${stored}===null`, 'clean memory draft');
+  checks.push(
+    'discarding and restarting isolates late conflicts, blocked session storage preserves in-memory draft across navigation',
+  );
+  await navigate('/overview', '.summary-grid');
+  await wait(
+    "document.querySelector('.review-link')?.innerText.includes('待复盘 1 篇')",
+    'due count on overview',
+  );
+  await evaluate("document.querySelector('.review-link').click()");
+  await wait(
+    "document.querySelector('.journal-filters select:last-child')?.value==='due'&&document.querySelectorAll('.journal-note').length===1",
+    'open due list',
+  );
+  assert.match(
+    await evaluate("document.querySelector('.journal-note small').innerText.trim()"),
+    /复盘 2025-01-02$/,
+  );
+  await evaluate("document.querySelector('.journal-note').click()", true);
+  await wait(
+    "document.querySelector('.saved-detail')?.innerText.includes('下次复盘 2025-01-02')",
+    'date-only review deadline',
+  );
+  checks.push(
+    'review editor links to the original version and due dates display as Beijing calendar days',
+  );
+  checks.push(
+    'new evidence preserves old revisions, late success and 409 never erase subsequent edits, cross-page warnings and due filters',
+  );
+  await evaluate(`sessionStorage.setItem(${key},'旧格式正文')`, true);
   await open();
   await wait(
     `document.querySelector('textarea[readonly]')?.value==='旧格式正文'`,
     'manual draft recovery',
   );
   assert.equal(await evaluate(stored), '旧格式正文');
-  await evaluate(`sessionStorage.removeItem(${key})`);
+  await evaluate('window.confirm=()=>true', true);
+  await click('放弃无法识别的草稿');
+  await wait(`${stored}===null`, 'discard malformed draft');
   assert.equal(
     journalRequests('/api/data/refresh').length,
     0,

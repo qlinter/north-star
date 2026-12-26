@@ -17,5 +17,6 @@ export type StorageOverview = {
   wal: number;
   shared: number;
   overdue: boolean;
-  backup: { created: string | null; bytes: number } | null;
+  extraRevisions: number | null;
+  backup: { created: string | null; bytes: number; verifiedAt: string | null } | null;
 } | null;

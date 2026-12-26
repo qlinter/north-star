@@ -1250,3 +1250,98 @@ tr[data-drop-position='after'] {
     font-size: 12px;
   }
 }
+
+.session-notice {
+  display: block;
+  color: var(--warning);
+  background: var(--warning-bg);
+  font-size: 13px;
+  padding: 8px 14px;
+  border-radius: 10px;
+  margin-bottom: 12px;
+}
+.session-notice a,
+a.session-notice:hover {
+  text-decoration: underline;
+}
+
+.journal-filters,
+.journal-compare {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+.journal-filters select {
+  flex: 1;
+  min-width: 100px;
+  max-width: 100%;
+}
+.journal-panel .journal-hint {
+  color: var(--muted);
+  font-size: 12px;
+  margin: 10px 0;
+}
+.journal-entry,
+.review-link {
+  display: inline-block;
+  color: var(--accent);
+  font-weight: 550;
+  font-size: 13px;
+}
+.journal-entry:hover,
+.review-link:hover {
+  text-decoration: underline;
+}
+.guide-card .journal-entry {
+  align-self: start;
+  padding: 6px 0;
+}
+.saved-detail,
+.journal-create,
+#preferences {
+  scroll-margin-top: 84px;
+}
+#preferences label,
+#preferences input {
+  min-width: 0;
+  max-width: 100%;
+  flex-wrap: wrap;
+}
+
+.section-bar.research-heading > .page-heading {
+  flex: 1 1 auto;
+  min-width: 0;
+  margin-bottom: 0;
+}
+.research-heading > a.button {
+  flex: none;
+  font-size: 14px;
+}
+.previous-judgment {
+  padding: 14px var(--gutter);
+  overflow-wrap: anywhere;
+  font-size: 14px;
+}
+.previous-judgment summary,
+.previous-judgment a {
+  color: var(--accent);
+  cursor: pointer;
+}
+.previous-judgment strong {
+  display: block;
+  margin-top: 12px;
+}
+.previous-judgment p {
+  white-space: pre-wrap;
+  margin: 4px 0 10px;
+}
+@media (max-width: 640px) {
+  .research-heading > a.button {
+    font-size: 13px;
+    padding: 7px 10px;
+  }
+  .research-heading > .segmented {
+    margin-top: 6px;
+  }
+}

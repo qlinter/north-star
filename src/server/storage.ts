@@ -1,10 +1,43 @@
 import 'server-only';
+import Database from 'better-sqlite3';
+
 import { dayMs } from '../shared/calendar.ts';
 import type { StorageOverview } from '../shared/storage.ts';
 import { lstat, readdir, readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { createStorageBackup } from './db/backup.ts';
 import { readStorageConfig } from './config.ts';
+
+async function verificationDate(hash: string) {
+  try {
+    const file = path.resolve('.local/validation/restore-checks', hash + '.json');
+    const bytes = await size(file);
+    if (!bytes || bytes > 1024) return null;
+    const receipt = JSON.parse(await readFile(file, 'utf8'));
+    if (
+      receipt.status === 'passed' &&
+      receipt.file_sha256 === hash &&
+      new Date(receipt.verified_at).toISOString() === receipt.verified_at
+    )
+      return receipt.verified_at as string;
+  } catch {
+    /* No usable receipt. */
+  }
+  return null;
+}
+
+function revisionCount(file: string): number | null {
+  try {
+    const db = new Database(file, { readonly: true, fileMustExist: true, timeout: 250 });
+    try {
+      return db.prepare('SELECT count(*) FROM research_notes').pluck().get() as number;
+    } finally {
+      db.close();
+    }
+  } catch {
+    return null;
+  }
+}
 
 async function size(file: string) {
   try {
@@ -46,12 +79,20 @@ async function latestBackup(root: string) {
         new Date(value.created_at).toISOString() === value.created_at &&
         /^[a-f0-9]{64}$/.test(value.file_sha256)
       )
-        return { created: value.created_at as string, bytes };
+        return {
+          created: value.created_at as string,
+          bytes,
+          verifiedAt: await verificationDate(value.file_sha256),
+          revisions:
+            Number.isSafeInteger(value.records?.research_notes) && value.records.research_notes >= 0
+              ? (value.records.research_notes as number)
+              : null,
+        };
     } catch {
       /* Present interrupted or unreadable backups separately. */
     }
   }
-  return { created: null, bytes };
+  return { created: null, bytes, verifiedAt: null, revisions: null };
 }
 
 export async function readStorageOverview() {
@@ -64,11 +105,18 @@ export async function readStorageOverview() {
       size(file + '-shm'),
       latestBackup(path.join(directory, 'backups')),
     ]);
+    const count = database ? revisionCount(file) : null;
+    const prior = backup ? backup.revisions : 0;
     return {
+      extraRevisions: count !== null && prior !== null && count >= prior ? count - prior : null,
       database,
       wal,
       shared,
-      backup,
+      backup: backup && {
+        created: backup.created,
+        bytes: backup.bytes,
+        verifiedAt: backup.verifiedAt,
+      },
       overdue: !backup?.created || Date.now() - Date.parse(backup.created) > 30 * dayMs,
     };
   } catch {

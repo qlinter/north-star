@@ -1,6 +1,6 @@
 'use client';
 import Link from 'next/link';
-import { commonPriceSource } from './market/format';
+import { commonPriceSource, dateLabel } from './market/format';
 import { useState } from 'react';
 import { AssetIdentity, PageHeading } from './ui';
 import { useAssetOrder } from './asset-order/use-order';
@@ -83,6 +83,15 @@ export function AssetList() {
           )}
         </div>
       )}
+      {!list && data && (
+        <details className="sampling-help">
+          <summary>7 日走势如何采样？</summary>
+          <p>
+            7d 涨跌由行情来源提供。走势图按同一来源的本机记录绘制，每 6
+            小时取一个区间，缺段不连线。工作台未运行、采集失败或来源切换都可能留下空白。最近观测按北京时间显示。
+          </p>
+        </details>
+      )}
       <div className={'asset-grid' + (list ? ' directory-list' : '')} data-asset-sort>
         {list && (
           <div className="directory-labels" aria-hidden="true">
@@ -120,6 +129,14 @@ export function AssetList() {
                 </div>
                 <div className="asset-quote">
                   <DirectoryPrices quote={quote} showTrend={showTrend} />
+                  {!list && quote?.coverage && (
+                    <small className="sampling-coverage">
+                      7 日覆盖 {quote.coverage.filled}/{quote.coverage.total} 段 ·{' '}
+                      {quote.coverage.latest
+                        ? '最近观测 ' + dateLabel(quote.coverage.latest)
+                        : '暂无采样'}
+                    </small>
+                  )}
                   {!sharedPrice && (
                     <small>
                       {data ? priceSource(quote) : data === null ? '行情不可读' : '读取中…'}

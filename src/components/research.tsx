@@ -43,11 +43,18 @@ export function Research() {
   const visible = showAll ? matches : (current?.rows ?? []);
   return (
     <>
-      <div className="section-bar">
+      <div className="section-bar research-heading">
         <PageHeading
           title="主题研究"
           description={researchTopics.length + ' 个主题 · ' + items.length + ' 项指标'}
         />
+        <Link
+          href={selected.length === 1 ? '/research?asset=' + selected[0] : '/research'}
+          className="button"
+          prefetch={false}
+        >
+          研究笔记 →
+        </Link>
         <div className="segmented">
           <button aria-pressed={!followed} onClick={() => change({ view: '', topic: '' })}>
             <Icon name="stack" size={15} />

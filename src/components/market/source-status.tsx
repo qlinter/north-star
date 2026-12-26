@@ -46,7 +46,7 @@ export function SourceStatus({ initial }: { initial: DataDiagnostics }) {
   const hasGaps = coverage && coverage.fresh < coverage.total;
   const recent = history?.recent.slice(0, 5) ?? [];
   return (
-    <section className="panel source-panel">
+    <section id="sources" className="panel source-panel">
       <div className="section-heading">
         <h2 className="status-title">
           <Icon name="activity" size={20} />

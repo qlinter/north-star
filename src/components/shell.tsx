@@ -11,6 +11,36 @@ import { useLibrary } from './guide/library';
 import { useAssetOrder } from './asset-order/use-order';
 import { useLauncherSession } from './use-launcher-session';
 
+import { useJournalDraft } from './journal/use-journal-draft';
+function SessionNotice() {
+  const { dirty, storageWarning } = useJournalDraft();
+  const pathname = usePathname();
+  const [port, setPort] = useState('');
+  useEffect(() => {
+    if (location.port === '3000') return;
+    const frame = requestAnimationFrame(() => setPort(location.port));
+    return () => cancelAnimationFrame(frame);
+  }, []);
+  return (
+    <>
+      {dirty && pathname !== '/research' && (
+        <Link className="session-notice" href="/research" prefetch={false}>
+          有未保存的草稿{storageWarning ? ' · 暂存不可用，请勿关闭标签页' : ''} · 返回草稿 →
+        </Link>
+      )}
+      {port && (pathname === '/settings' || pathname === '/overview') && (
+        <p className="session-notice">
+          当前端口 {port} · 关注、已读和排序与默认端口 3000 分开保存。
+          {pathname === '/overview' && (
+            <Link href="/settings#preferences" prefetch={false}>
+              迁移偏好 →
+            </Link>
+          )}
+        </p>
+      )}
+    </>
+  );
+}
 const themes = [
   ['system', '跟随系统'],
   ['light', '浅色'],
@@ -111,7 +141,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
         </Link>
         <button
           className="search-launch"
-          aria-label="搜索标的、指标和主题"
+          aria-label="搜索标的、指标、主题和笔记入口"
           title="搜索 (Ctrl / ⌘ K)"
           onClick={() => dialog.current?.showModal()}
         >
@@ -126,7 +156,11 @@ export function Shell({ children }: { children: React.ReactNode }) {
               prefetch={false}
               key={href}
               aria-current={pathname === href ? 'page' : undefined}
-              data-section={pathname.startsWith(href + '/') || undefined}
+              data-section={
+                pathname.startsWith(href + '/') ||
+                (href === '/topics' && pathname === '/research') ||
+                undefined
+              }
               title={title}
               aria-label={title}
             >
@@ -176,7 +210,10 @@ export function Shell({ children }: { children: React.ReactNode }) {
       </header>
       <QuickSearch dialog={dialog} />
       <div className="workspace">
-        <main id="main">{children}</main>
+        <main id="main">
+          <SessionNotice />
+          {children}
+        </main>
         <footer>
           <span>NorthStar v{appVersion}</span>
           <a href="#main">

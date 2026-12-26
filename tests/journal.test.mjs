@@ -14,6 +14,7 @@ import {
   writeNote,
   readNote,
   listNotes,
+  dueNotes,
 } from '../src/server/research/journal.ts';
 
 const at = '2026-09-22T01:00:00.000Z';
@@ -231,5 +232,88 @@ test('v1 upgrade backs up before additive migration; restored backup retains not
     } finally {
       restored.close();
     }
+  });
+});
+
+test('latest notes use a stable time and ID cursor across tied timestamps and updates', async () => {
+  await withTestDatabase(async (db) => {
+    migrate(db);
+    const snapshot = capture(db, seed(db));
+    const stamp = '2026-10-01T00:00:00.000Z';
+    const ids = Array.from({ length: 28 }, () => randomUUID())
+      .sort()
+      .reverse();
+    const insert = db.prepare('INSERT INTO research_notes VALUES (?,?,?,?,?)');
+    for (const id of ids) {
+      const { request_id, expected_revision, ...body } = noteInput(snapshot, { note_id: id });
+      assert.ok(request_id && expected_revision === 0);
+      insert.run(
+        id,
+        1,
+        stamp,
+        snapshot.snapshot_id,
+        JSON.stringify({ ...body, available_at: stamp, revision: 1 }),
+      );
+    }
+    const first = listNotes(db);
+    assert.equal(first.items.length, 25);
+    const last = listNotes(db, first.next_cursor);
+    assert.equal(last.next_cursor, null);
+    assert.deepEqual(
+      [...first.items, ...last.items].map((n) => n.note_id),
+      ids,
+    );
+    assert.throws(() => listNotes(db, 'invalid'));
+    const update = writeNote(
+      db,
+      noteInput(snapshot, { note_id: ids.at(-1), expected_revision: 1 }),
+    );
+    const refreshed = listNotes(db);
+    assert.deepEqual(refreshed.items[0], update);
+    assert.equal(
+      new Set(
+        [...refreshed.items, ...listNotes(db, refreshed.next_cursor).items].map((x) => x.note_id),
+      ).size,
+      28,
+    );
+  });
+});
+test('Shanghai calendar review filters and totals only include latest revisions across pages', async () => {
+  await withTestDatabase(async (db) => {
+    migrate(db);
+    const snapshot = capture(db, seed(db));
+    const now = new Date('2026-12-25T16:00:00Z');
+    const add = (date) => writeNote(db, noteInput(snapshot, { next_review_at: date }));
+    const replaced = add('2026-12-20T00:00:00Z');
+    writeNote(db, noteInput(snapshot, { note_id: replaced.note_id, expected_revision: 1 }));
+    for (let i = 0; i < 26; i++) add('2026-12-26T15:59:59.999Z');
+    add('2026-12-26T16:00:00Z');
+    add('2027-01-02T15:59:59Z');
+    add('2027-01-02T16:00:00Z');
+    const query = (filter, asset = 'btc', cursor = '') => listNotes(db, cursor, filter, asset, now);
+    assert.equal(dueNotes(db, now), 26);
+    assert.equal(query('due').items.length, 25);
+    assert.equal(query('due', 'btc', query('due').next_cursor).items.length, 1);
+    assert.equal(query('due', 'eth').items.length, 0);
+    assert.equal(query('week').items.length, 2);
+    assert.equal(query('unscheduled').items[0].revision, 2);
+    assert.equal(query('unscheduled').items.length, 1);
+  });
+});
+test('review appends a different evidence snapshot without changing the earlier note', async () => {
+  await withTestDatabase(async (db) => {
+    migrate(db);
+    const first = capture(db, seed(db));
+    const original = writeNote(db, noteInput(first));
+    const second = capture(db, seed(db, '125', revised), { data_as_of: revised });
+    const review = writeNote(
+      db,
+      noteInput(second, { note_id: original.note_id, expected_revision: 1 }),
+    );
+    assert.equal(readNote(db, original.note_id).snapshot_id, second.snapshot_id);
+    assert.equal(review.revision, 2);
+    assert.deepEqual(readNote(db, original.note_id, 1), original);
+    assert.equal(readSnapshot(db, original.snapshot_id).entries[0].observation.value, '100');
+    assert.equal(second.entries[0].observation.value, '125');
   });
 });

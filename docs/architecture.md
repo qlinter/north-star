@@ -1,10 +1,10 @@
 # 技术架构
 
-更新日期为 2026-12-22，适用 **v0.1.5**。本页维护代码职责、数据路径与兼容约束。产品行为见[使用指南](../README.md)，命令、配置和排障见[运行手册](operations.md)，验收见[维护验收](operations.md#维护验收)。
+更新日期为 2026-12-26，适用 **v0.1.5**。本页维护代码职责、数据路径与兼容约束。产品行为见[使用指南](../README.md)，命令、配置和排障见[运行手册](operations.md)，验收见[维护验收](operations.md#维护验收)。
 
 ## 运行结构
 
-应用使用 Next.js App Router、React、TypeScript 与本地 SQLite，只监听回环地址。根布局提供导航、全局搜索与共享阅读记录。六资产详情与研究主题页 /topics 在构建时静态生成。总览与设置通过市场路由组共享行情 Provider。兼容旧书签的 /research 单独挂载，打开时读取笔记列表和本标签页草稿，选择当前证据或提交时才请求本地行情接口。离开路由组后卸载订阅，已启动 worker 随本机服务运行；构建和隔离 UI 不启动采集。
+应用使用 Next.js App Router、React、TypeScript 与本地 SQLite，只监听回环地址。根布局提供导航、全局搜索与共享阅读记录。六资产详情与研究主题页 /topics 在构建时静态生成。总览与设置通过市场路由组共享行情 Provider。根布局保留本标签页草稿与离页保护。/research 独立挂载，打开时读取笔记列表，选择当前证据或提交时才请求本地行情接口。离开路由组后卸载订阅，已启动 worker 随本机服务运行；构建和隔离 UI 不启动采集。
 
 ```text
 静态配置 → 研究索引与详情 → 主题筛选、全局搜索、片段定位与公开来源
@@ -95,7 +95,9 @@ SQLite 行情层按以下职责组织。连接、schema v4 校验和旧库迁移
 - 观测保留精确十进制、绑定、源时间、获取 / 首次可用时间、修订及响应哈希；修订追加写，重复响应不造新版本。固定证据按 available_at 和固定引用读取，不以后补数据改写旧时点。
 - [笔记引用校验](../src/server/research/journal.ts)由保存和隔离恢复共用，核对快照标的、观测和修订。快照与笔记不可覆盖，编辑追加版本，expected_revision 防覆盖，相同 request_id 幂等；CSV 引用固定输入。归档必须保留旧快照及研究记录的引用闭包。
 - [研究写入](../src/server/research/requests.ts)在同一事务中保存不可变记录与请求结果。历史图表只保存数据集引用。重试先核对请求内容并检查[原始记录](../src/server/db/request-records.ts)。布局与研究分开核对请求编号，完整备份覆盖两类记录。[校验和](../src/server/checksum.ts)按原始文本或字节计算。
-- [笔记编辑器](../src/components/research-journal.tsx)由[草稿逻辑](../src/components/journal/use-journal-draft.ts)管理会话，[编辑与版本面板](../src/components/journal/note-panels.tsx)只负责显示和用户操作。草稿使用独立校验，保留未写完的标题和不可解析原文。提交前在当前标签页草稿上保存请求编号，原文重试可取回同一版。正文变化后不复用旧编号。仅在明确写入成功或用户确认放弃后清理，后续证据与列表请求各自处理。
+- [笔记编辑器](../src/components/research-journal.tsx)由[草稿逻辑](../src/components/journal/use-journal-draft.ts)管理会话，[编辑与版本面板](../src/components/journal/note-panels.tsx)只负责显示和用户操作。草稿使用独立校验，保留未写完的标题和不可解析原文。提交前在当前标签页草稿上保存请求编号，原文重试可取回同一版。正文变化后不复用旧编号。按编辑会话、草稿对象、待确认请求与正文签名核对回执，当前提交成功或用户明确放弃后才清理。返回编辑时保留最新正文，允许在核对已保存内容后接续。后续证据与列表请求各自处理。
+- [笔记查询](../src/server/research/journal.ts)先按笔记 ID 取最新修订，以北京时间日期和标的筛选，通过提交时间和 ID 的双列游标倒序分页。总览只读到期篇数，不传正文。单标的复盘沿用笔记 ID，追加版本并引用新快照，不改变旧版。
+- [浏览器偏好](../src/shared/preferences.ts)导入仅接受指定版本和键，写入前校验格式。原端口导出到新端口时独立于 SQLite、访问基线和草稿。
 - [请求校验](../src/server/data/request-guard.ts)先检查回环地址、Host 和来源。写入入口核实同源且存在令牌后才访问本机令牌。JSON 响应统一禁用缓存。[流式读取](../src/server/limited-body.ts)按实际字节限制请求与上游响应。刷新限 512 字节，[布局与研究](../src/server/research/http.ts)分别限 32 KiB 和 512 KiB，超过限制时取消并返回 413。备份不接受请求正文。
 - JSON 报告和 RSS 缓存复用原子替换及有限重试，失败保留旧文件；备份 / 恢复记录独占创建。运行库、凭证、缓存和私人证据不入 Git。
 
@@ -109,7 +111,7 @@ SQLite 行情层按以下职责组织。连接、schema v4 校验和旧库迁移
 | --- | --- |
 | BTC 历史序列与统计 | 历史采集暂停；适配器、完整日 / 截止点 / 缺口统计及 v1、v2 快照读取保留 |
 | 固定历史 CSV | /api/history/btc/:id?format=csv 导出固定证据 |
-| 固定证据与笔记 | /api/datasets、单条数据集及 /api/research/notes 契约保留；/research 兼容旧书签 |
+| 固定证据与笔记 | /api/datasets、单条数据集及 /api/research/notes 契约保留；/research 可从研究页、标的指南、总览和全局搜索进入 |
 | 历史与布局 API | BTC 历史写入 / 读取、GET/PUT /api/assets/:id/layout 和旧布局修订保留 |
 | BTC 成本组与来源核验 | 同源同日核对、请求预算及追加式核验保留，默认任务暂停 |
 

@@ -25,8 +25,8 @@ assert.equal(report.compatibility.market_readable, true);
 if (process.argv[3] === 'with-journal') {
   assert.equal(report.note_evidence, 'verified');
   assert.equal(report.fixed_evidence, 'verified');
-  assert.equal(report.compatibility.note_revisions, 2);
-  assert.equal(report.compatibility.referenced_observations, 1);
+  assert.equal(report.compatibility.note_revisions, 3);
+  assert.equal(report.compatibility.referenced_observations, 2);
   const notes = (filename) => {
     const db = new Database(filename, { readonly: true, fileMustExist: true });
     try {
@@ -49,9 +49,13 @@ if (process.argv[3] === 'with-journal') {
   assert.deepEqual(restored, notes(path.join(dataDir, 'northstar.sqlite')));
   assert.deepEqual(
     restored.map((row) => JSON.parse(row.note).long_term_facts),
-    ['固定观测与复盘记录', '第二版固定观测与复盘记录'],
+    ['固定观测与复盘记录', '第二版固定观测与复盘记录', '复盘第三版'],
   );
   assert.equal(restored[0].value, '12345.6789');
+  assert.notEqual(
+    JSON.parse(restored[2].note).snapshot_id,
+    JSON.parse(restored[0].note).snapshot_id,
+  );
 } else {
   assert.equal(report.note_evidence, 'no_records');
 }

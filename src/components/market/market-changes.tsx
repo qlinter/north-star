@@ -67,6 +67,7 @@ export function MarketChanges({
         ) : (
           <>
             {starting && <p role="status">行情更新中…</p>}
+            <p className="swipe-hint">左右滑动表格，查看市值和流通量变化 ↔</p>
             <div
               className="table-scroll"
               tabIndex={0}

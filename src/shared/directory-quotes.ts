@@ -14,6 +14,7 @@ export type DirectoryQuotes = {
   asOf: string;
   quotes: {
     slug: string;
+    coverage?: { filled: number; total: number; latest: string | null; source: string };
     price?: DirectoryValue;
     day?: DirectoryValue;
     week?: DirectoryValue;

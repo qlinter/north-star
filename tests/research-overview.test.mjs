@@ -128,6 +128,17 @@ test('directory reads sparse weekly prices from one binding and does not write',
     const btc = quotes.find((q) => q.slug === 'btc');
     assert.equal(btc.price.value, '100');
     assert.equal(btc.points.length, 28);
+    assert.equal(btc.coverage.filled, 2);
+    assert.equal(btc.coverage.total, 28);
+    assert.equal(btc.coverage.latest, btc.price.observed_at);
+    const stale = directoryQuotes(
+      db,
+      new Date(Date.parse(now) + 3600000).toISOString(),
+    ).quotes.find((q) => q.slug === 'btc');
+    assert.equal(stale.price, undefined);
+    assert.deepEqual(stale.points, []);
+    assert.equal(stale.coverage.filled, 2);
+    assert.equal(stale.coverage.latest, btc.price.observed_at);
     assert.equal(btc.points[26], null);
     assert.deepEqual(
       btc.points.filter(Boolean).map((p) => p.y),

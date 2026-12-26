@@ -39,11 +39,15 @@ export function directoryQuotes(
       asOf: now,
       quotes: Array.from(rows, ([slug, row]) => {
         const [price, day, week] = row.cells.map(freshReading);
-        const points = price
+        // Coverage can still explain a stale quote. Never expose stale values as a chart.
+        const sample = price ?? row.price;
+        let latest: string | null = null;
+        const points = sample?.observed_at
           ? Array.from({ length: boundaries.length - 1 }, (_, i) => {
               const until = boundaries[i + 1];
-              const point = read.get(price.id, boundaries[i], until, until, until) as
+              const point = read.get(sample.id, boundaries[i], until, until, until) as
                 { observed_at: string; value: string } | undefined;
+              if (point) latest = point.observed_at;
               return point
                 ? {
                     x: (Date.parse(point.observed_at) - start) / weekMs,
@@ -57,7 +61,15 @@ export function directoryQuotes(
           price: publicValue(price),
           day: publicValue(day),
           week: publicValue(week),
-          points,
+          coverage: sample
+            ? {
+                filled: points.filter(Boolean).length,
+                total: boundaries.length - 1,
+                latest: latest ?? sample.observed_at,
+                source: sample.source,
+              }
+            : undefined,
+          points: price ? points : [],
         };
       }),
     };

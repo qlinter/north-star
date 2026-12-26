@@ -119,13 +119,20 @@ export default async function research({
     'news baseline',
   );
   await evaluate(
-    `(()=>{const key='northstar.content-visit.v1',s=JSON.parse(localStorage.getItem(key));s.news.shift();s.reviews['/assets/eth#metric-tvl']='previous';s.events[Object.keys(s.events)[0]]='previous';localStorage.setItem(key,JSON.stringify(s))})()`,
+    `(()=>{const key='northstar.content-visit.v1',s=JSON.parse(localStorage.getItem(key));s.news.shift();s.reviews['/assets/eth#metric-tvl']='previous';const keys=Object.keys(s.events);s.events[keys[0]]='previous';delete s.events[keys[1]];delete s.events[keys[2]];localStorage.setItem(key,JSON.stringify(s))})()`,
   );
   await navigate('/overview', '.visit-digest');
   await waitFor(
-    "['新增新闻 1 条','事件变更 1 项','关注来源复核 1 项'].every(s=>document.querySelector('.visit-digest').innerText.includes(s))",
+    "['新增新闻 1 条','新增事件 2 项','事件变更 1 项','关注来源复核 1 项'].every(s=>document.querySelector('.visit-digest').innerText.includes(s))",
     'changed content summary',
   );
+  assert.deepEqual(
+    await evaluate(
+      "[...document.querySelectorAll('.digest-list')].map(d=>{d.open=true;return d.querySelectorAll('a[href^=\"/assets/\"]').length})",
+    ),
+    [2, 1, 1],
+  );
+  await screenshot('event-digest.png', false);
   await click('.visit-digest button');
   await waitFor(
     "document.querySelector('.market-changes').open",
